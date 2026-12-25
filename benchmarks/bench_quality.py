@@ -73,7 +73,7 @@ def _build_fixtures() -> list[tuple[str, list[dict[str, Any]], list[dict[str, An
     ]
     fixtures.append(("bipartite-10x10", nodes, edges))
 
-    # 5. Random layered DAG (100 nodes, 220 edges)
+    # 5. Random layered DAG (99 nodes, 220 edges)
     rng = random.Random(7)
     n = 100
     nodes = [{"id": str(i), "width": 84.0, "height": 36.0} for i in range(n)]
@@ -86,7 +86,11 @@ def _build_fixtures() -> list[tuple[str, list[dict[str, Any]], list[dict[str, An
         {"id": f"e{idx}", "source": str(u), "target": str(v)}
         for idx, (u, v) in enumerate(sorted(pair_set))
     ]
-    fixtures.append(("dag-100-220", nodes, edges))
+    # One of the 100 ids gets no edge. Leave it out: py-layerd returns empty positions for a graph
+    # with separate parts, so its row would not be a real comparison.
+    used = {e[end] for e in edges for end in ("source", "target")}
+    nodes = [node for node in nodes if node["id"] in used]
+    fixtures.append(("dag-99-220", nodes, edges))
 
     return fixtures
 
@@ -120,6 +124,8 @@ def evaluate_quality(
     edges: list[dict[str, Any]],
 ) -> dict[str, float | int]:
     """Compute exact overlaps, geometric edge crossings, total edge length, and bounding area."""
+    if len(nodes) > 1 and len({(float(nd["x"]), float(nd["y"])) for nd in nodes}) == 1:
+        raise ValueError("every node is at the same position, so there is no layout to measure")
     overlaps = 0
     eps = 1e-3
     n = len(nodes)

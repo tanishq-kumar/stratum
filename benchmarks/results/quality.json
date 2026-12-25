@@ -5,35 +5,35 @@
     "edges": 30,
     "engines": {
       "Stratum (NS + BK)": {
-        "ms": 0.086,
+        "ms": 0.072,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 7.07,
         "area_kpx2": 322.4
       },
       "Stratum (LP + Simple)": {
-        "ms": 0.067,
+        "ms": 0.057,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 6.8,
         "area_kpx2": 192.2
       },
       "py-layerd (Rust)": {
-        "ms": 0.186,
+        "ms": 0.275,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 6.89,
         "area_kpx2": 229.4
       },
       "elkjs": {
-        "ms": 23.806,
+        "ms": 23.564,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 6.74,
         "area_kpx2": 207.7
       },
       "dagre": {
-        "ms": 14.91,
+        "ms": 17.053,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 6.82,
@@ -47,35 +47,35 @@
     "edges": 62,
     "engines": {
       "Stratum (NS + BK)": {
-        "ms": 0.219,
+        "ms": 0.104,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 10.36,
         "area_kpx2": 1124.7
       },
       "Stratum (LP + Simple)": {
-        "ms": 0.094,
+        "ms": 0.109,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 15.03,
         "area_kpx2": 1124.7
       },
       "py-layerd (Rust)": {
-        "ms": 0.321,
+        "ms": 0.368,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 10.42,
         "area_kpx2": 1124.7
       },
       "elkjs": {
-        "ms": 30.519,
+        "ms": 38.374,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 9.99,
         "area_kpx2": 1124.7
       },
       "dagre": {
-        "ms": 18.307,
+        "ms": 19.372,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 8.7,
@@ -89,35 +89,35 @@
     "edges": 112,
     "engines": {
       "Stratum (NS + BK)": {
-        "ms": 0.134,
+        "ms": 0.239,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 12.99,
         "area_kpx2": 526.7
       },
       "Stratum (LP + Simple)": {
-        "ms": 0.122,
+        "ms": 0.127,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 12.99,
         "area_kpx2": 526.7
       },
       "py-layerd (Rust)": {
-        "ms": 0.394,
+        "ms": 0.39,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 12.99,
         "area_kpx2": 526.7
       },
       "elkjs": {
-        "ms": 36.554,
+        "ms": 33.69,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 12.23,
         "area_kpx2": 526.7
       },
       "dagre": {
-        "ms": 65.966,
+        "ms": 44.941,
         "overlaps": 0,
         "crossings": 0,
         "edge_len_kpx": 11.62,
@@ -131,35 +131,35 @@
     "edges": 40,
     "engines": {
       "Stratum (NS + BK)": {
-        "ms": 0.147,
+        "ms": 0.08,
         "overlaps": 0,
         "crossings": 148,
         "edge_len_kpx": 7.25,
         "area_kpx2": 78.7
       },
       "Stratum (LP + Simple)": {
-        "ms": 0.104,
+        "ms": 0.063,
         "overlaps": 0,
         "crossings": 148,
         "edge_len_kpx": 6.72,
         "area_kpx2": 68.1
       },
       "py-layerd (Rust)": {
-        "ms": 0.34,
+        "ms": 0.223,
         "overlaps": 0,
         "crossings": 150,
         "edge_len_kpx": 7.5,
         "area_kpx2": 83.0
       },
       "elkjs": {
-        "ms": 38.63,
+        "ms": 31.209,
         "overlaps": 0,
         "crossings": 148,
         "edge_len_kpx": 16.42,
         "area_kpx2": 206.8
       },
       "dagre": {
-        "ms": 16.958,
+        "ms": 12.268,
         "overlaps": 0,
         "crossings": 172,
         "edge_len_kpx": 10.15,
@@ -168,44 +168,44 @@
     }
   },
   {
-    "fixture": "dag-100-220",
-    "nodes": 100,
+    "fixture": "dag-99-220",
+    "nodes": 99,
     "edges": 220,
     "engines": {
       "Stratum (NS + BK)": {
-        "ms": 1.044,
+        "ms": 0.582,
         "overlaps": 0,
-        "crossings": 547,
-        "edge_len_kpx": 90.67,
-        "area_kpx2": 4117.8
+        "crossings": 649,
+        "edge_len_kpx": 98.98,
+        "area_kpx2": 4625.4
       },
       "Stratum (LP + Simple)": {
-        "ms": 1.104,
+        "ms": 0.605,
         "overlaps": 0,
-        "crossings": 745,
-        "edge_len_kpx": 83.14,
-        "area_kpx2": 1793.2
+        "crossings": 778,
+        "edge_len_kpx": 82.83,
+        "area_kpx2": 1745.8
       },
       "py-layerd (Rust)": {
-        "ms": 4.868,
-        "overlaps": 4950,
-        "crossings": 0,
-        "edge_len_kpx": 0.0,
-        "area_kpx2": 3.0
+        "ms": 4.396,
+        "overlaps": 0,
+        "crossings": 652,
+        "edge_len_kpx": 101.68,
+        "area_kpx2": 3339.1
       },
       "elkjs": {
-        "ms": 158.272,
+        "ms": 101.983,
         "overlaps": 0,
         "crossings": 547,
         "edge_len_kpx": 116.33,
-        "area_kpx2": 5105.3
+        "area_kpx2": 4900.2
       },
       "dagre": {
-        "ms": 155.049,
+        "ms": 125.421,
         "overlaps": 0,
-        "crossings": 612,
-        "edge_len_kpx": 120.56,
-        "area_kpx2": 6411.5
+        "crossings": 608,
+        "edge_len_kpx": 120.44,
+        "area_kpx2": 6323.8
       }
     }
   }
