@@ -69,11 +69,8 @@ jobs:
           - os: macos-arm64
             runner: macos-latest
             lib: libstratum.dylib
-            platform_tag: macosx_11_0_arm64
-            # Blood only follows MACOSX_DEPLOYMENT_TARGET when the target is named.
-            flags: --target aarch64-apple-darwin
-    env:
-      MACOSX_DEPLOYMENT_TARGET: "11.0"
+            # Blood 0.0.23 always builds for macOS 15.
+            platform_tag: macosx_15_0_arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,7 +99,7 @@ jobs:
         run: |
           uv tool install rust-just
           uv sync --dev
-          just blood_flags="${{ matrix.flags }}" build-release build-cli
+          just build-release build-cli
 
       - name: Test
         run: |
@@ -118,7 +115,7 @@ jobs:
             needs=$(objdump -T "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
             needs=${needs#GLIBC_} allowed=2.34
           else
-            needs=$(vtool -show-build "$LIB" | awk '$1 == "minos" { print $2 }') allowed=11.0
+            needs=$(vtool -show-build "$LIB" | awk '$1 == "minos" { print $2 }') allowed=15.0
           fi
           echo "library needs $needs, wheel promises $allowed"
           [[ -n "$needs" && "$(printf '%s\n' "$needs" "$allowed" | sort -V | tail -1)" == "$allowed" ]]
