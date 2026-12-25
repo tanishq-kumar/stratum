@@ -31,8 +31,14 @@ jobs:
           rm install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
-      - name: Install lld
-        run: sudo apt-get update && sudo apt-get install -y lld
+      # Blood's WebAssembly output needs LLD 23, which is newer than Ubuntu's own.
+      - name: Install LLD 23
+        run: |
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/llvm.asc > /dev/null
+          . /etc/os-release
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/$VERSION_CODENAME/ llvm-toolchain-$VERSION_CODENAME-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update && sudo apt-get install -y lld-23
+          echo "BLOOD_WASM_LD=$(command -v wasm-ld-23)" >> "$GITHUB_ENV"
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 

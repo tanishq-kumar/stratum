@@ -2,6 +2,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 export PATH := env_var("HOME") + "/.blood/bin:" + env_var("PATH")
 
+# Extra flags for release builds, e.g. just blood_flags="--target aarch64-apple-darwin" build-cli
+blood_flags := ""
+
 lib_dir := "packages/python/stratum/_lib"
 lib_name := if os() == "macos" { "libstratum.dylib" } else if os() == "windows" { "stratum.dll" } else { "libstratum.so" }
 
@@ -33,12 +36,12 @@ build:
 # Build optimized release shared library (--opt 3)
 build-release:
     mkdir -p {{lib_dir}}
-    blood build stratum_core --opt 3 --emit cdylib --emit-header {{lib_dir}}/stratum.h -o {{lib_dir}}/{{lib_name}}
+    blood build stratum_core --opt 3 {{blood_flags}} --emit cdylib --emit-header {{lib_dir}}/stratum.h -o {{lib_dir}}/{{lib_name}}
 
 # Build native pure-Blood stratum CLI binary (--opt 3)
 build-cli:
     mkdir -p build/bin
-    blood build stratum_cli.main --opt 3 -o build/bin/stratum
+    blood build stratum_cli.main --opt 3 {{blood_flags}} -o build/bin/stratum
 
 # Build ultra-optimized Blood WASM binaries (--opt z for size, --opt 3 for peak speed)
 build-wasm:
