@@ -1,0 +1,81 @@
+"""Cross-target parity test: Native x86_64 C-ABI (Python) vs Blood WASM (Node.js) (#55)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+import stratum
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+WASM_PATH = REPO_ROOT / "packages" / "js" / "wasm" / "stratum.wasm"
+JS_ENTRY = REPO_ROOT / "packages" / "js" / "src" / "index.mjs"
+
+
+@pytest.mark.skipif(
+    shutil.which("node") is None or not WASM_PATH.exists(),
+    reason="node or compiled packages/js/wasm/stratum.wasm not available",
+)
+def test_native_c_abi_and_wasm_produce_identical_coordinates() -> None:
+    nodes = [
+        {"id": "a", "width": 100.0, "height": 40.0, "layer_constraint": "FIRST"},
+        {"id": "b", "width": 120.0, "height": 50.0},
+        {"id": "c", "width": 90.0, "height": 40.0},
+        {"id": "d", "width": 110.0, "height": 44.0},
+        {"id": "e", "width": 100.0, "height": 40.0, "layer_constraint": "LAST"},
+    ]
+    edges = [
+        {"id": "e0", "source": "a", "target": "b"},
+        {"id": "e1", "source": "a", "target": "c"},
+        {"id": "e2", "source": "b", "target": "d"},
+        {"id": "e3", "source": "c", "target": "d"},
+        {"id": "e4", "source": "a", "target": "e"},
+        {"id": "e5", "source": "b", "target": "b"},  # self-loop
+    ]
+
+    py_res = stratum.layout(
+        nodes,
+        edges,
+        direction="RIGHT",
+        layering="network_simplex",
+        node_placement="brandes_koepf",
+        edge_routing="orthogonal",
+    )
+
+    js_script = f"""
+    import {{ initStratum, layout }} from {json.dumps(str(JS_ENTRY))};
+    await initStratum();
+    const res = layout(
+      {json.dumps(nodes)},
+      {json.dumps(edges)},
+      {{
+        direction: "RIGHT",
+        layering: "network_simplex",
+        nodePlacement: "brandes_koepf",
+        edgeRouting: "orthogonal",
+      }}
+    );
+    console.log(JSON.stringify(res));
+    """
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js_script],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    wasm_res = json.loads(proc.stdout)
+
+    assert py_res["width"] == pytest.approx(wasm_res["width"], abs=1e-9)
+    assert py_res["height"] == pytest.approx(wasm_res["height"], abs=1e-9)
+    for pn, wn in zip(py_res["nodes"], wasm_res["nodes"], strict=True):
+        assert pn["id"] == wn["id"]
+        assert pn["x"] == pytest.approx(wn["x"], abs=1e-9)
+        assert pn["y"] == pytest.approx(wn["y"], abs=1e-9)
+    for pe, we in zip(py_res["edges"], wasm_res["edges"], strict=True):
+        assert len(pe["bends"]) == len(we["bends"])
+        for pb, wb in zip(pe["bends"], we["bends"], strict=True):
+            assert pb[0] == pytest.approx(wb[0], abs=1e-9)
+            assert pb[1] == pytest.approx(wb[1], abs=1e-9)

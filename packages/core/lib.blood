@@ -1,0 +1,48 @@
+namespace stratum_core
+
+@repr(C)
+@derive(Copy)
+pub struct StratumOptions {
+    pub direction: u32
+    pub layering: u32
+    pub node_placement: u32
+    pub crossing_sweeps: u32
+    pub spacing_node_node: f64
+    pub spacing_between_layers: f64
+    pub padding: f64
+    pub edge_routing: u32
+    pub random_seed: u64
+}
+
+@repr(C)
+@derive(Copy)
+pub struct StratumBounds {
+    pub width: f64
+    pub height: f64
+    pub total_bends: u64
+    pub status: i32
+}
+
+@repr(C)
+@derive(Copy)
+pub struct StratumBenchResult {
+    pub median_ns: u64
+    pub algo_heap_bytes: u64
+    pub algo_heap_allocs: u64
+    pub total_bends: u64
+    pub status: i32
+}
+
+pub fn default_options() -> StratumOptions {
+    StratumOptions {
+        direction: 0u32,
+        layering: 0u32,
+        node_placement: 0u32,
+        crossing_sweeps: 7u32,
+        spacing_node_node: 20.0,
+        spacing_between_layers: 20.0,
+        padding: 12.0,
+        edge_routing: 0u32,
+        random_seed: 1u64,
+    }
+}

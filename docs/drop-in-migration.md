@@ -1,0 +1,103 @@
+# Drop-In Migration Guide (`elkjs`, `dagre`, React Flow)
+
+`strtm` ships two optional, zero-dependency compatibility entrypoints (`strtm/elk` and `strtm/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `50.7 KiB` gzipped Blood WebAssembly core.
+
+```bash
+npm install strtm
+```
+
+---
+
+## 1. Migrating from `elkjs` -> `strtm/elk`
+
+Change one import line:
+
+```diff
+- import ELK from "elkjs/lib/elk.bundled.js";
++ import ELK from "strtm/elk";
+
+const elk = new ELK();
+const laidOut = await elk.layout({
+  id: "root",
+  layoutOptions: {
+    "elk.direction": "RIGHT",
+    "elk.layered.layering.strategy": "NETWORK_SIMPLEX",
+    "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+    "elk.spacing.nodeNode": "25",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "40",
+  },
+  children: [
+    { id: "a", width: 120, height: 44, ports: [{ id: "p1", layoutOptions: { "elk.port.side": "EAST" } }] },
+    { id: "b", width: 120, height: 44, ports: [{ id: "p2", layoutOptions: { "elk.port.side": "WEST" } }] },
+  ],
+  edges: [{ id: "e1", sources: ["p1"], targets: ["p2"] }],
+});
+```
+
+### What works out of the box
+- **Auto-initialization**: `await elk.layout(...)` initializes WASM automatically on the first call (idempotent on subsequent calls). For synchronous calls after initialization, use `elkLayout(graph, options)`.
+- **Options** (both `elk.*` and `org.eclipse.elk.*` prefixes, plus `new ELK({ defaultLayoutOptions })`):
+  - `direction` (`RIGHT`, `LEFT`, `DOWN`, `UP`)
+  - `edgeRouting` (`ORTHOGONAL`, `POLYLINE`, `SPLINES`)
+  - `spacing.nodeNode`, `layered.spacing.nodeNodeBetweenLayers`, `padding`
+  - `layered.layering.strategy` (`NETWORK_SIMPLEX`, `LONGEST_PATH`)
+  - `layered.nodePlacement.strategy` (`BRANDES_KOEPF`, `SIMPLE`)
+  - `layered.thoroughness`
+- **Ports & sections**: Resolves port-ID `sources`/`targets`, sets relative `port.x`/`port.y`, and emits `edge.sections` (`startPoint`, `bendPoints`, `endPoint`).
+- **Compound containers**: Recursively lays out nested `children` with relative coordinates.
+
+### Differences to know
+- Stratum implements the **layered (Sugiyama)** algorithm (`elk.algorithm = "layered"`). Non-layered ELK algorithms (`force`, `stress`, `radial`, `mrtree`) are not supported.
+- Cross-container compound edges currently size and position nested containers cleanly without emitting multi-border `INCLUDE_CHILDREN` bend points (planned for `v0.1.x`).
+
+---
+
+## 2. Migrating from `dagre` / `@dagrejs/dagre` -> `strtm/dagre`
+
+Swap the import and call `await dagre.initStratum()` once at app startup:
+
+```diff
+- import dagre from "@dagrejs/dagre";
++ import dagre from "strtm/dagre";
+
++ await dagre.initStratum(); // once at startup (idempotent)
+
+const g = new dagre.graphlib.Graph();
+g.setGraph({ rankdir: "LR", nodesep: 20, ranksep: 40, ranker: "network-simplex" });
+g.setDefaultEdgeLabel(() => ({}));
+g.setNode("a", { width: 120, height: 44 });
+g.setNode("b", { width: 120, height: 44 });
+g.setEdge("a", "b");
+
+dagre.layout(g);
+// g.node("a") -> { width: 120, height: 44, x: <centerX>, y: <centerY> }
+// g.edge("a", "b").points -> [{ x, y }, ...]
+```
+
+### What works out of the box
+- Clean-room `graphlib.Graph` (`directed`, `multigraph`, `compound`, `setGraph`, `setNode`, `node`, `hasNode`, `removeNode`, `nodes`, `nodeCount`, `setEdge`, `edge`, `edges`, `edgeCount`, `setParent`, `parent`, `children`).
+- Exact dagre coordinate convention: **`node.x` and `node.y` are center-origin**, so existing React Flow snippets doing `x: node.x - width / 2` keep working unchanged.
+- `rankdir` (`TB`, `BT`, `LR`, `RL`), `nodesep`, `ranksep`, `marginx`, `marginy`, and `ranker` (`network-simplex`, `longest-path`).
+- Handles 10k–100k+ node graphs without stack overflows.
+
+---
+
+## 3. Direct React Flow / xyflow Migration (Recommended)
+
+If your app only uses `dagre` or `elkjs` inside a `getLayoutedElements(nodes, edges)` helper for React Flow, you can delete the helper completely and call `reactFlow()` directly:
+
+```ts
+import { initStratum, reactFlow } from "strtm";
+
+await initStratum();
+
+const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
+  direction: "RIGHT",
+  layering: "network_simplex",
+  nodePlacement: "brandes_koepf",
+});
+```
+
+- Automatically reads `measured` -> `width`/`height` -> `style` -> defaults.
+- Automatically runs native Blood compound layout when any node has `parentId`.
+- Resolves explicit `ports` and `sourceHandle`/`targetHandle` into `edge.sourcePoint` / `edge.targetPoint` and `edge.bendPoints`.

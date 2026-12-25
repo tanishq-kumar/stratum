@@ -1,0 +1,286 @@
+namespace stratum_core
+
+// Weakly connected component decomposition (flat Union-Find) and parallel
+// per-component layout via Blood structured concurrency (`std.tasks.par_map`).
+
+pub struct ComponentSplit {
+    pub num_components: u64
+    pub node_comp: Vec<u32>
+    pub comp_sizes: Vec<u32>
+}
+
+pub struct Subgraph {
+    pub opts: StratumOptions
+    pub global_nodes: Vec<u32>
+    pub global_edges: Vec<u32>
+    pub node_w: Vec<f64>
+    pub node_h: Vec<f64>
+    pub edge_src: Vec<u32>
+    pub edge_tgt: Vec<u32>
+}
+
+pub struct SubgraphResult {
+    pub global_nodes: Vec<u32>
+    pub global_edges: Vec<u32>
+    pub out_x: Vec<f64>
+    pub out_y: Vec<f64>
+    pub bend_start: Vec<u32>
+    pub bend_len: Vec<u32>
+    pub bend_x: Vec<f64>
+    pub bend_y: Vec<f64>
+    pub width: f64
+    pub height: f64
+    pub status: i32
+}
+
+priv fn dsu_find(mut parent: Vec<u32>, x: u64) -> u64 {
+    let cur = x
+    while parent[cur].to_u64() != cur {
+        let p = parent[cur].to_u64()
+        let gp = parent[p]
+        parent[cur] = gp
+        cur = gp.to_u64()
+    }
+    cur
+}
+
+pub fn find_components(n: u64, edge_src: [u32], edge_tgt: [u32]) -> ComponentSplit {
+    let parent = Vec.with_capacity<u32>(n)
+    let i: u64 = 0u64
+    while i < n {
+        parent.push(i.to_u32())
+        i = i + 1u64
+    }
+
+    let m = edge_src.len()
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let ru = dsu_find(mut parent, u)
+            let rv = dsu_find(mut parent, v)
+            if ru < rv {
+                parent[rv] = ru.to_u32()
+            } else if rv < ru {
+                parent[ru] = rv.to_u32()
+            }
+        }
+        e = e + 1u64
+    }
+
+    let sentinel: u32 = 4294967295u32
+    let root_to_comp = Vec.filled<u32>(n, sentinel)
+    let node_comp = Vec.filled<u32>(n, 0u32)
+    let comp_sizes = Vec.new<u32>()
+    let num_comp: u64 = 0u64
+
+    i = 0u64
+    while i < n {
+        let r = dsu_find(mut parent, i)
+        if root_to_comp[r] == sentinel {
+            root_to_comp[r] = num_comp.to_u32()
+            comp_sizes.push(0u32)
+            num_comp = num_comp + 1u64
+        }
+        let cid = root_to_comp[r]
+        node_comp[i] = cid
+        comp_sizes[cid.to_u64()] = comp_sizes[cid.to_u64()] + 1u32
+        i = i + 1u64
+    }
+
+    ComponentSplit {
+        num_components: num_comp,
+        node_comp: node_comp,
+        comp_sizes: comp_sizes,
+    }
+}
+
+priv fn layout_single_subgraph(sg: Subgraph) -> SubgraphResult {
+    let cn = sg.node_w.len()
+    let cm = sg.edge_src.len()
+    let ox = Vec.filled<f64>(cn, 0.0)
+    let oy = Vec.filled<f64>(cn, 0.0)
+    let bs = Vec.filled<u32>(cm, 0u32)
+    let bl = Vec.filled<u32>(cm, 0u32)
+    let bx = Vec.filled<f64>(cm * 2u64, 0.0)
+    let by = Vec.filled<f64>(cm * 2u64, 0.0)
+
+    let bounds = layout_flat(
+        sg.node_w,
+        sg.node_h,
+        sg.edge_src,
+        sg.edge_tgt,
+        sg.opts,
+        mut ox,
+        mut oy,
+        mut bs,
+        mut bl,
+        mut bx,
+        mut by,
+    )
+
+    SubgraphResult {
+        global_nodes: sg.global_nodes.clone(),
+        global_edges: sg.global_edges.clone(),
+        out_x: ox,
+        out_y: oy,
+        bend_start: bs,
+        bend_len: bl,
+        bend_x: bx,
+        bend_y: by,
+        width: bounds.width,
+        height: bounds.height,
+        status: bounds.status,
+    }
+}
+
+pub fn layout_components_parallel(
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds needs { std.tasks.Tasks } {
+    let n = node_w.len()
+    let m = edge_src.len()
+
+    if node_h.len() != n || out_x.len() < n || out_y.len() < n {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -1i32 }
+    }
+    if edge_tgt.len() != m || out_bend_start.len() < m || out_bend_len.len() < m {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -2i32 }
+    }
+    if n == 0u64 {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: 0i32 }
+    }
+
+    let split = find_components(n, edge_src, edge_tgt)
+    if split.num_components <= 1u64 {
+        return layout_flat(
+            node_w,
+            node_h,
+            edge_src,
+            edge_tgt,
+            opts,
+            mut out_x,
+            mut out_y,
+            mut out_bend_start,
+            mut out_bend_len,
+            mut out_bend_x,
+            mut out_bend_y,
+        )
+    }
+
+    let k = split.num_components
+    let local_idx = Vec.filled<u32>(n, 0u32)
+    let subgraphs = Vec.with_capacity<Subgraph>(k)
+    let c: u64 = 0u64
+    while c < k {
+        let cap = split.comp_sizes[c].to_u64()
+        let inner_opts = opts
+        inner_opts.padding = 0.0
+        subgraphs.push(Subgraph {
+            opts: inner_opts,
+            global_nodes: Vec.with_capacity<u32>(cap),
+            global_edges: Vec.new<u32>(),
+            node_w: Vec.with_capacity<f64>(cap),
+            node_h: Vec.with_capacity<f64>(cap),
+            edge_src: Vec.new<u32>(),
+            edge_tgt: Vec.new<u32>(),
+        })
+        c = c + 1u64
+    }
+
+    let i: u64 = 0u64
+    while i < n {
+        let cid = split.node_comp[i].to_u64()
+        let lidx = subgraphs[cid].global_nodes.len()
+        local_idx[i] = lidx.to_u32()
+        subgraphs[cid].global_nodes.push(i.to_u32())
+        subgraphs[cid].node_w.push(node_w[i])
+        subgraphs[cid].node_h.push(node_h[i])
+        i = i + 1u64
+    }
+
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let cid = split.node_comp[u].to_u64()
+            subgraphs[cid].global_edges.push(e.to_u32())
+            subgraphs[cid].edge_src.push(local_idx[u])
+            subgraphs[cid].edge_tgt.push(local_idx[v])
+        } else {
+            out_bend_start[e] = 0u32
+            out_bend_len[e] = 0u32
+        }
+        e = e + 1u64
+    }
+
+    // Fan out each connected component across Blood's task pool in parallel.
+    let results = std.tasks.par_map(subgraphs, { sg => layout_single_subgraph(sg) })
+
+    // Pack components vertically (or horizontally) with spacing and outer padding.
+    let gap = opts.spacing_between_layers
+    let bend_cap = if out_bend_x.len() < out_bend_y.len() { out_bend_x.len() } else { out_bend_y.len() }
+    let cur_y: f64 = opts.padding
+    let max_w: f64 = 0.0
+    let bend_cursor: u64 = 0u64
+
+    c = 0u64
+    while c < results.len() {
+        let off_x = opts.padding
+        let off_y = cur_y
+        if results[c].width > max_w {
+            max_w = results[c].width
+        }
+
+        let j: u64 = 0u64
+        while j < results[c].global_nodes.len() {
+            let gnode = results[c].global_nodes[j].to_u64()
+            out_x[gnode] = results[c].out_x[j] + off_x
+            out_y[gnode] = results[c].out_y[j] + off_y
+            j = j + 1u64
+        }
+
+        let je: u64 = 0u64
+        while je < results[c].global_edges.len() {
+            let gedge = results[c].global_edges[je].to_u64()
+            let bs = results[c].bend_start[je].to_u64()
+            let bl = results[c].bend_len[je].to_u64()
+            out_bend_start[gedge] = bend_cursor.to_u32()
+            out_bend_len[gedge] = bl.to_u32()
+            let b: u64 = 0u64
+            while b < bl {
+                if bend_cursor + b < bend_cap {
+                    out_bend_x[bend_cursor + b] = results[c].bend_x[bs + b] + off_x
+                    out_bend_y[bend_cursor + b] = results[c].bend_y[bs + b] + off_y
+                }
+                b = b + 1u64
+            }
+            bend_cursor = bend_cursor + bl
+            je = je + 1u64
+        }
+
+        cur_y = cur_y + results[c].height + gap
+        c = c + 1u64
+    }
+
+    let total_w = max_w + 2.0 * opts.padding
+    let total_h = cur_y - gap + opts.padding
+
+    StratumBounds {
+        width: total_w,
+        height: total_h,
+        total_bends: bend_cursor,
+        status: 0i32,
+    }
+}

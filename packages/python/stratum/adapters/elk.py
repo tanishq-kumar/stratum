@@ -1,0 +1,237 @@
+"""ELK JSON graph layout adapter for Stratum.
+
+Supports ELK's standard JSON schema (`id`, `children`, `edges` with `sources`/`targets`,
+`ports`, `labels`, `layoutOptions`) including nested compound containers, and emits
+ELK-compatible `x`, `y`, `width`, `height`, and edge `sections` (`startPoint`,
+`bendPoints`, `endPoint`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from copy import deepcopy
+from typing import Any
+
+from stratum.compound import layout_compound
+from stratum.layout import layout
+from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
+
+
+def _parse_elk_options(raw_opts: Mapping[str, Any] | None) -> dict[str, Any]:
+    if not raw_opts:
+        return {}
+    out: dict[str, Any] = {}
+    direction = raw_opts.get("elk.direction") or raw_opts.get("org.eclipse.elk.direction")
+    if direction is not None:
+        out["direction"] = Direction.parse(str(direction))
+    routing = raw_opts.get("elk.edgeRouting") or raw_opts.get("org.eclipse.elk.edgeRouting")
+    if routing is not None:
+        out["edge_routing"] = EdgeRouting.parse(str(routing))
+    snn = raw_opts.get("elk.spacing.nodeNode") or raw_opts.get("org.eclipse.elk.spacing.nodeNode")
+    if snn is not None:
+        out["spacing_node_node"] = float(snn)
+    sbl = raw_opts.get("elk.layered.spacing.nodeNodeBetweenLayers") or raw_opts.get(
+        "org.eclipse.elk.layered.spacing.nodeNodeBetweenLayers"
+    )
+    if sbl is not None:
+        out["spacing_node_between_layers"] = float(sbl)
+    return out
+
+
+def _flatten_elk_tree(
+    node: Mapping[str, Any],
+    parent_id: str | None,
+    out_nodes: list[dict[str, Any]],
+    out_edges: list[dict[str, Any]],
+    default_w: float,
+    default_h: float,
+) -> bool:
+    """Recursively flatten ELK children & edges; returns True if any nested containers exist."""
+    has_compound = False
+    for child in node.get("children", ()):
+        cid = str(child["id"])
+        entry: dict[str, Any] = {
+            "id": cid,
+            "width": float(child.get("width", default_w)),
+            "height": float(child.get("height", default_h)),
+        }
+        if parent_id is not None:
+            entry["parentId"] = parent_id
+            has_compound = True
+        if child.get("ports"):
+            entry["ports"] = [
+                {
+                    "id": str(p["id"]),
+                    "side": str(
+                        (p.get("layoutOptions") or {}).get("elk.port.side", p.get("side", "EAST"))
+                    ),
+                    **({"offset": float(p["offset"])} if "offset" in p else {}),
+                }
+                for p in child["ports"]
+            ]
+        out_nodes.append(entry)
+        if child.get("children"):
+            has_compound = True
+            _flatten_elk_tree(child, cid, out_nodes, out_edges, default_w, default_h)
+
+    for idx, edge in enumerate(node.get("edges", ())):
+        sources = edge.get("sources")
+        targets = edge.get("targets")
+        src = str(sources[0]) if sources else str(edge["source"])
+        tgt = str(targets[0]) if targets else str(edge["target"])
+        ge: dict[str, Any] = {
+            "id": str(edge.get("id", f"e{len(out_edges)}_{idx}")),
+            "source": src,
+            "target": tgt,
+        }
+        if edge.get("sourcePort") is not None:
+            ge["source_port"] = str(edge["sourcePort"])
+        if edge.get("targetPort") is not None:
+            ge["target_port"] = str(edge["targetPort"])
+        labels = edge.get("labels")
+        if labels and isinstance(labels, list) and isinstance(labels[0], Mapping):
+            lbl = labels[0]
+            if "text" in lbl:
+                ge["label"] = str(lbl["text"])
+            if "width" in lbl:
+                ge["label_width"] = float(lbl["width"])
+            if "height" in lbl:
+                ge["label_height"] = float(lbl["height"])
+        out_edges.append(ge)
+
+    return has_compound
+
+
+def elk_json(
+    graph: Mapping[str, Any],
+    *,
+    direction: str | Direction | None = None,
+    layering: str | Layering = Layering.LONGEST_PATH,
+    node_placement: str | NodePlacement = NodePlacement.SIMPLE,
+    edge_routing: str | EdgeRouting | None = None,
+    spacing_node_node: float | None = None,
+    spacing_node_between_layers: float | None = None,
+    padding: float = 12.0,
+    options: LayoutOptions | None = None,
+    default_width: float = 100.0,
+    default_height: float = 40.0,
+) -> dict[str, Any]:
+    """Lay out an ELK JSON graph and return a positioned copy with ELK `sections`."""
+    out = deepcopy(dict(graph))
+    flat_nodes: list[dict[str, Any]] = []
+    flat_edges: list[dict[str, Any]] = []
+    has_compound = _flatten_elk_tree(
+        graph, None, flat_nodes, flat_edges, default_width, default_height
+    )
+    if not flat_nodes:
+        out["width"] = 0.0
+        out["height"] = 0.0
+        return out
+
+    elk_opts = _parse_elk_options(graph.get("layoutOptions"))
+    eff_dir: str | Direction = (
+        direction if direction is not None else elk_opts.get("direction", Direction.RIGHT)
+    )
+    eff_routing: str | EdgeRouting = (
+        edge_routing
+        if edge_routing is not None
+        else elk_opts.get("edge_routing", EdgeRouting.ORTHOGONAL)
+    )
+    eff_snn = (
+        spacing_node_node
+        if spacing_node_node is not None
+        else float(elk_opts.get("spacing_node_node", 20.0))
+    )
+    eff_sbl = (
+        spacing_node_between_layers
+        if spacing_node_between_layers is not None
+        else float(elk_opts.get("spacing_node_between_layers", 20.0))
+    )
+
+    if has_compound:
+        res = layout_compound(
+            flat_nodes,
+            flat_edges,
+            parent_key="parentId",
+            direction=eff_dir,
+            layering=layering,
+            node_placement=node_placement,
+            edge_routing=eff_routing,
+            spacing_node_node=eff_snn,
+            spacing_node_between_layers=eff_sbl,
+            padding=padding,
+            options=options,
+            relative_children=True,
+        )
+    else:
+        res = layout(
+            flat_nodes,
+            flat_edges,
+            direction=eff_dir,
+            layering=layering,
+            node_placement=node_placement,
+            edge_routing=eff_routing,
+            spacing_node_node=eff_snn,
+            spacing_node_between_layers=eff_sbl,
+            padding=padding,
+            options=options,
+        )
+
+    pos_by_id: dict[str, dict[str, Any]] = {str(n["id"]): n for n in res["nodes"]}
+    edge_by_id: dict[str, dict[str, Any]] = {str(e["id"]): e for e in res["edges"]}
+
+    def _apply_tree(container: dict[str, Any]) -> None:
+        for child in container.get("children", ()):
+            cid = str(child["id"])
+            if cid in pos_by_id:
+                p = pos_by_id[cid]
+                child["x"] = p["x"]
+                child["y"] = p["y"]
+                child["width"] = p["width"]
+                child["height"] = p["height"]
+                if "ports" in p and child.get("ports"):
+                    port_map = {str(pp["id"]): pp for pp in p["ports"]}
+                    for cp in child["ports"]:
+                        cpid = str(cp["id"])
+                        if cpid in port_map:
+                            cp["x"] = port_map[cpid]["x"] - p["x"]
+                            cp["y"] = port_map[cpid]["y"] - p["y"]
+            if child.get("children"):
+                _apply_tree(child)
+
+        for idx, edge in enumerate(container.get("edges", ())):
+            eid = str(edge.get("id", f"e{idx}"))
+            re = edge_by_id.get(eid)
+            if re is None:
+                continue
+            src_id = str(re["source"])
+            tgt_id = str(re["target"])
+            sn = pos_by_id[src_id]
+            tn = pos_by_id[tgt_id]
+            sp = re.get("source_point") or (
+                sn["x"] + sn["width"] * 0.5,
+                sn["y"] + sn["height"] * 0.5,
+            )
+            tp = re.get("target_point") or (
+                tn["x"] + tn["width"] * 0.5,
+                tn["y"] + tn["height"] * 0.5,
+            )
+            section: dict[str, Any] = {
+                "id": f"{eid}_s0",
+                "startPoint": {"x": sp[0], "y": sp[1]},
+                "endPoint": {"x": tp[0], "y": tp[1]},
+            }
+            if re.get("bends"):
+                section["bendPoints"] = [{"x": bx, "y": by} for bx, by in re["bends"]]
+            edge["sections"] = [section]
+            if "label_position" in re and edge.get("labels"):
+                lp = re["label_position"]
+                edge["labels"][0]["x"] = lp["x"]
+                edge["labels"][0]["y"] = lp["y"]
+                edge["labels"][0]["width"] = lp["width"]
+                edge["labels"][0]["height"] = lp["height"]
+
+    _apply_tree(out)
+    out["width"] = res["width"]
+    out["height"] = res["height"]
+    return out

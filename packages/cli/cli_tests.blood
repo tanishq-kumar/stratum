@@ -1,0 +1,24 @@
+namespace stratum_cli
+
+// Tests for native Blood CLI JSON decoding, layout, FIRST/LAST constraints, and SVG rendering (#41).
+
+test "cli: layout_json_graph positions nodes and respects FIRST/LAST constraints" {
+    let raw = "{\"nodes\":[{\"id\":\"a\",\"width\":80,\"height\":40,\"layer_constraint\":\"FIRST\"},{\"id\":\"b\",\"width\":80,\"height\":40},{\"id\":\"c\",\"width\":80,\"height\":40},{\"id\":\"d\",\"width\":80,\"height\":40,\"layer_constraint\":\"LAST\"}],\"edges\":[{\"source\":\"a\",\"target\":\"b\"},{\"source\":\"b\",\"target\":\"c\"},{\"source\":\"a\",\"target\":\"d\"}]}"
+    let opts = stratum_core.default_options()
+    let res = layout_json_graph(raw, opts)?
+    assert res.nodes.len() == 4u64
+    assert res.edges.len() == 3u64
+    assert res.nodes[0u64].x < res.nodes[1u64].x
+    assert res.nodes[3u64].x == res.nodes[2u64].x
+
+    let svg = render_svg_blood(res)?
+    assert svg.len() > 100u64
+}
+
+test "cli: render_svg_blood XML-escapes untrusted node IDs against XSS" {
+    let raw = "{\"nodes\":[{\"id\":\"<script>alert(1)</script>\",\"width\":80,\"height\":40}],\"edges\":[]}"
+    let res = layout_json_graph(raw, stratum_core.default_options())?
+    let svg = render_svg_blood(res)?
+    assert !svg.contains("<script>")
+    assert svg.contains("&lt;script&gt;")
+}

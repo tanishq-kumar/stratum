@@ -1,0 +1,31 @@
+namespace stratum_core
+
+// Tests for native Blood hierarchical compound layout (#53).
+
+test "compound: auto-sizes nested containers and keeps children strictly inside parent bounds" {
+    // Node 0: group A (root) containing children 1 -> 2
+    // Node 3: external root node with cross-boundary edge 2 -> 3
+    let w: Vec<f64> = [40.0, 100.0, 100.0, 90.0]
+    let h: Vec<f64> = [40.0, 40.0, 40.0, 40.0]
+    let parent: Vec<i32> = [-1i32, 0i32, 0i32, -1i32]
+    let src: Vec<u32> = [1u32, 2u32]
+    let tgt: Vec<u32> = [2u32, 3u32]
+    let ox = Vec.filled<f64>(4u64, 0.0)
+    let oy = Vec.filled<f64>(4u64, 0.0)
+    let ow = Vec.filled<f64>(4u64, 0.0)
+    let oh = Vec.filled<f64>(4u64, 0.0)
+
+    let opts = default_options()
+    opts.direction = 0u32
+    let b = layout_compound_flat(w, h, parent, src, tgt, opts, 20.0, 28.0, mut ox, mut oy, mut ow, mut oh)
+    assert b.status == 0i32
+
+    // Children 1 and 2 must be strictly inside group 0 (with header clearance)
+    assert ox[1u64] >= ox[0u64] + 20.0
+    assert oy[1u64] >= oy[0u64] + 48.0
+    assert ox[2u64] + ow[2u64] <= ox[0u64] + ow[0u64] - 19.9
+    assert oy[2u64] + oh[2u64] <= oy[0u64] + oh[0u64] - 19.9
+    // Flow order inside group and across lifted edge 2 -> 3
+    assert ox[1u64] < ox[2u64]
+    assert ox[0u64] + ow[0u64] < ox[3u64]
+}

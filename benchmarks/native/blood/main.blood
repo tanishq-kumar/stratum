@@ -1,0 +1,65 @@
+namespace stratum_race
+
+// Times stratum_core.layout_flat, with a fresh workspace on every run.
+// Usage: stratum_race <graph.txt> <warmups> <iters> <bend_cap>
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let toks = std.text.split_whitespace(std.sys.Fs.read_text(args[0u64])?)
+        let warmups = std.num.parse_u64(args[1u64])?
+        let iters = std.num.parse_u64(args[2u64])?
+        let cap = std.num.parse_u64(args[3u64])?
+        let n = std.num.parse_u64(toks[0u64])?
+        let m = std.num.parse_u64(toks[1u64])?
+        let w = Vec.with_capacity<f64>(n)
+        let h = Vec.with_capacity<f64>(n)
+        let src = Vec.with_capacity<u32>(m)
+        let tgt = Vec.with_capacity<u32>(m)
+        let at: u64 = 2u64
+        while at < 2u64 + n * 2u64 {
+            w.push(std.num.parse_f64(toks[at])?)
+            h.push(std.num.parse_f64(toks[at + 1u64])?)
+            at = at + 2u64
+        }
+        while at < 2u64 + (n + m) * 2u64 {
+            src.push(std.num.parse_u64(toks[at])?.to_u32())
+            tgt.push(std.num.parse_u64(toks[at + 1u64])?.to_u32())
+            at = at + 2u64
+        }
+        let ox = Vec.filled<f64>(n, 0.0)
+        let oy = Vec.filled<f64>(n, 0.0)
+        let bs = Vec.filled<u32>(m, 0u32)
+        let bl = Vec.filled<u32>(m, 0u32)
+        let bx = Vec.filled<f64>(cap, 0.0)
+        let by = Vec.filled<f64>(cap, 0.0)
+        // Network simplex layering, Brandes-Koepf placement, orthogonal edges.
+        let opts = stratum_core.StratumOptions {
+            direction: 0u32,
+            layering: 1u32,
+            node_placement: 1u32,
+            crossing_sweeps: 7u32,
+            spacing_node_node: 20.0,
+            spacing_between_layers: 20.0,
+            padding: 12.0,
+            edge_routing: 0u32,
+            random_seed: 1u64,
+        }
+        let out = std.text.Builder.new()
+        let bends: u64 = 0u64
+        let i: u64 = 0u64
+        while i < warmups + iters {
+            let t0 = std.perf.now_ns()
+            let bounds = stratum_core.layout_flat(w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+            let dt = std.perf.now_ns() - t0
+            if bounds.status != 0i32 { fail std.Malformed { at: i } }
+            bends = bounds.total_bends
+            if i >= warmups {
+                if i > warmups { out.push_str(",") }
+                out.push_u64(dt)
+            }
+            i = i + 1u64
+        }
+        std.sys.Stdio.write_out("{\"times_ns\":[${out.to_str()}],\"bends\":$bends}\n")?
+    }
+}

@@ -1,0 +1,396 @@
+/**
+ * Stratum JS/TS SDK — Drop-in WASM-powered layered graph layout for React Flow, JSON Canvas, and web apps.
+ */
+
+import {
+  initStratum,
+  layoutBuffers,
+  layoutCompoundBuffers,
+  parseConstraint,
+  stratumVersion,
+} from "./wasm.mjs";
+
+export { initStratum, layoutBuffers, layoutCompoundBuffers, stratumVersion };
+
+const PORT_SIDE_ALIASES = {
+  N: "NORTH",
+  TOP: "NORTH",
+  NORTH: "NORTH",
+  S: "SOUTH",
+  BOTTOM: "SOUTH",
+  SOUTH: "SOUTH",
+  E: "EAST",
+  RIGHT: "EAST",
+  EAST: "EAST",
+  W: "WEST",
+  LEFT: "WEST",
+  WEST: "WEST",
+};
+
+function parsePortSide(raw) {
+  const key = String(raw ?? "EAST").trim().toUpperCase();
+  const side = PORT_SIDE_ALIASES[key];
+  if (!side) throw new Error(`unknown port side: ${raw}`);
+  return side;
+}
+
+function portNormal(side) {
+  if (side === "NORTH") return [0, -1];
+  if (side === "SOUTH") return [0, 1];
+  if (side === "EAST") return [1, 0];
+  return [-1, 0];
+}
+
+function resolveNodePorts(nodeX, nodeY, nodeW, nodeH, rawPorts) {
+  if (!rawPorts || rawPorts.length === 0) return [];
+  const parsed = rawPorts.map((p) => ({
+    id: String(p.id),
+    side: parsePortSide(p.side),
+    offset: p.offset != null ? Number(p.offset) : null,
+  }));
+  const bySide = { NORTH: [], SOUTH: [], EAST: [], WEST: [] };
+  for (const spec of parsed) bySide[spec.side].push(spec);
+
+  const resolved = new Map();
+  for (const side of ["NORTH", "SOUTH", "EAST", "WEST"]) {
+    const specs = bySide[side];
+    const count = specs.length;
+    if (count === 0) continue;
+    const span = side === "NORTH" || side === "SOUTH" ? nodeW : nodeH;
+    for (let idx = 0; idx < count; idx++) {
+      const spec = specs[idx];
+      const pos = spec.offset != null ? spec.offset : (span * (idx + 1)) / (count + 1);
+      const clamped = Math.max(0, Math.min(span, pos));
+      let px, py;
+      if (side === "NORTH") {
+        px = nodeX + clamped;
+        py = nodeY;
+      } else if (side === "SOUTH") {
+        px = nodeX + clamped;
+        py = nodeY + nodeH;
+      } else if (side === "EAST") {
+        px = nodeX + nodeW;
+        py = nodeY + clamped;
+      } else {
+        px = nodeX;
+        py = nodeY + clamped;
+      }
+      resolved.set(spec.id, { id: spec.id, side, x: px, y: py });
+    }
+  }
+  return parsed.map((spec) => resolved.get(spec.id));
+}
+
+function attachPortAnchors(bends, srcPort, tgtPort, stubLength = 12) {
+  const out = [];
+  let sourcePoint = null;
+  let targetPoint = null;
+  if (srcPort) {
+    sourcePoint = [srcPort.x, srcPort.y];
+    const [nx, ny] = portNormal(srcPort.side);
+    out.push([srcPort.x + nx * stubLength, srcPort.y + ny * stubLength]);
+  }
+  for (const b of bends) out.push(b);
+  if (tgtPort) {
+    targetPoint = [tgtPort.x, tgtPort.y];
+    const [nx, ny] = portNormal(tgtPort.side);
+    out.push([tgtPort.x + nx * stubLength, tgtPort.y + ny * stubLength]);
+  }
+  return { bends: out, sourcePoint, targetPoint };
+}
+
+/**
+ * High-level graph layout returning positioned nodes and routed edges.
+ */
+export function layout(nodes, edges, options = {}) {
+  if (!nodes || nodes.length === 0) {
+    return { nodes: [], edges: [], width: 0, height: 0 };
+  }
+
+  const n = nodes.length;
+  const m = edges.length;
+  const widths = new Float64Array(n);
+  const heights = new Float64Array(n);
+  const constraints = new Uint8Array(n);
+  let hasConstraints = false;
+
+  const idToIdx = new Map();
+  const ids = new Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const node = nodes[i];
+    const sid = String(node.id);
+    idToIdx.set(sid, i);
+    ids[i] = sid;
+    widths[i] = Number(node.width ?? 100);
+    heights[i] = Number(node.height ?? 40);
+    const lc = parseConstraint(node.layerConstraint ?? node.layer_constraint);
+    constraints[i] = lc;
+    if (lc !== 0) hasConstraints = true;
+  }
+
+  const edgeSrc = new Uint32Array(m);
+  const edgeTgt = new Uint32Array(m);
+  const edgeIds = new Array(m);
+
+  for (let i = 0; i < m; i++) {
+    const e = edges[i];
+    const s = idToIdx.get(String(e.source));
+    const t = idToIdx.get(String(e.target));
+    if (s === undefined) throw new Error(`unknown source node id: ${e.source}`);
+    if (t === undefined) throw new Error(`unknown target node id: ${e.target}`);
+    edgeSrc[i] = s;
+    edgeTgt[i] = t;
+    edgeIds[i] = String(e.id ?? `e${i}`);
+  }
+
+  const res = layoutBuffers(widths, heights, edgeSrc, edgeTgt, {
+    ...options,
+    constraints: hasConstraints ? constraints : null,
+  });
+
+  const [ox, oy] = options.offset ?? [0, 0];
+  const outNodes = new Array(n);
+  let hasAnyPorts = false;
+  const nodePortMaps = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const nx = res.x[i] + ox;
+    const ny = res.y[i] + oy;
+    const entry = {
+      id: ids[i],
+      x: nx,
+      y: ny,
+      width: widths[i],
+      height: heights[i],
+    };
+    const rawPorts = nodes[i].ports;
+    if (rawPorts && rawPorts.length > 0) {
+      hasAnyPorts = true;
+      const resolved = resolveNodePorts(nx, ny, widths[i], heights[i], rawPorts);
+      entry.ports = resolved;
+      nodePortMaps[i] = new Map(resolved.map((p) => [p.id, p]));
+    }
+    outNodes[i] = entry;
+  }
+
+  const outEdges = new Array(m);
+  for (let i = 0; i < m; i++) {
+    const start = res.bendStart[i];
+    const len = res.bendLen[i];
+    let bends = new Array(len);
+    for (let k = 0; k < len; k++) {
+      bends[k] = [res.bendX[start + k] + ox, res.bendY[start + k] + oy];
+    }
+    const edgeOut = {
+      id: edgeIds[i],
+      source: ids[edgeSrc[i]],
+      target: ids[edgeTgt[i]],
+      bends,
+    };
+    if (hasAnyPorts) {
+      const rawE = edges[i];
+      const srcPortId = rawE.sourcePort ?? rawE.sourceHandle;
+      const tgtPortId = rawE.targetPort ?? rawE.targetHandle;
+      const srcPort = srcPortId != null ? nodePortMaps[edgeSrc[i]]?.get(String(srcPortId)) ?? null : null;
+      const tgtPort = tgtPortId != null ? nodePortMaps[edgeTgt[i]]?.get(String(tgtPortId)) ?? null : null;
+      if (srcPort || tgtPort) {
+        const anchored = attachPortAnchors(bends, srcPort, tgtPort);
+        edgeOut.bends = anchored.bends;
+        if (anchored.sourcePoint) edgeOut.sourcePoint = anchored.sourcePoint;
+        if (anchored.targetPoint) edgeOut.targetPoint = anchored.targetPoint;
+      }
+    }
+    outEdges[i] = edgeOut;
+  }
+
+  return {
+    nodes: outNodes,
+    edges: outEdges,
+    width: res.width,
+    height: res.height,
+  };
+}
+
+function resolveReactFlowSize(node, defaultW, defaultH) {
+  if (node.measured && node.measured.width != null && node.measured.height != null) {
+    return [Number(node.measured.width), Number(node.measured.height)];
+  }
+  if (node.width != null && node.height != null) {
+    return [Number(node.width), Number(node.height)];
+  }
+  if (node.style && node.style.width != null && node.style.height != null) {
+    return [Number(node.style.width), Number(node.style.height)];
+  }
+  return [defaultW, defaultH];
+}
+
+export function layoutCompound(nodes, edges, options = {}) {
+  if (!nodes || nodes.length === 0) {
+    return { nodes: [], edges: [], width: 0, height: 0 };
+  }
+  const parentKey = options.parentKey ?? "parentId";
+  const relativeChildren = options.relativeChildren ?? false;
+  const n = nodes.length;
+  const m = edges.length;
+  const widths = new Float64Array(n);
+  const heights = new Float64Array(n);
+  const parentIdx = new Int32Array(n).fill(-1);
+  const idToIdx = new Map();
+  const ids = new Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const sid = String(nodes[i].id);
+    idToIdx.set(sid, i);
+    ids[i] = sid;
+    widths[i] = Number(nodes[i].width ?? 100);
+    heights[i] = Number(nodes[i].height ?? 40);
+  }
+  for (let i = 0; i < n; i++) {
+    const pid = nodes[i][parentKey];
+    if (pid != null && idToIdx.has(String(pid))) {
+      parentIdx[i] = idToIdx.get(String(pid));
+    }
+  }
+
+  const edgeSrc = new Uint32Array(m);
+  const edgeTgt = new Uint32Array(m);
+  for (let i = 0; i < m; i++) {
+    const s = idToIdx.get(String(edges[i].source));
+    const t = idToIdx.get(String(edges[i].target));
+    if (s === undefined) throw new Error(`unknown source node id: ${edges[i].source}`);
+    if (t === undefined) throw new Error(`unknown target node id: ${edges[i].target}`);
+    edgeSrc[i] = s;
+    edgeTgt[i] = t;
+  }
+
+  const res = layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options);
+  const [ox, oy] = options.offset ?? [0, 0];
+  const outNodes = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const pi = parentIdx[i];
+    const x = relativeChildren && pi >= 0 ? res.x[i] - res.x[pi] : res.x[i] + ox;
+    const y = relativeChildren && pi >= 0 ? res.y[i] - res.y[pi] : res.y[i] + oy;
+    outNodes[i] = {
+      id: ids[i],
+      x,
+      y,
+      width: res.width[i],
+      height: res.height[i],
+    };
+  }
+  const outEdges = edges.map((e, idx) => ({
+    id: String(e.id ?? `e${idx}`),
+    source: String(e.source),
+    target: String(e.target),
+    bends: [],
+  }));
+  return { nodes: outNodes, edges: outEdges, width: res.totalWidth, height: res.totalHeight };
+}
+
+/**
+ * Drop-in React Flow (xyflow) adapter — auto-enables native Blood compound layout when
+ * any node carries `parentId`, preserves all node/edge fields, and writes `position` + `measured`.
+ */
+export function reactFlow(nodes, edges, options = {}) {
+  const defaultW = options.defaultWidth ?? 150;
+  const defaultH = options.defaultHeight ?? 50;
+  if (!nodes || nodes.length === 0) {
+    return { nodes: [], edges: edges.map((e) => ({ ...e })) };
+  }
+
+  let hasParents = false;
+  const genericNodes = nodes.map((n) => {
+    const [width, height] = resolveReactFlowSize(n, defaultW, defaultH);
+    const out = { id: String(n.id), width, height };
+    if (n.layerConstraint != null) out.layerConstraint = n.layerConstraint;
+    if (n.ports != null) out.ports = n.ports;
+    if (n.parentId != null) {
+      out.parentId = String(n.parentId);
+      hasParents = true;
+    }
+    return out;
+  });
+
+  const genericEdges = edges.map((e, idx) => {
+    const out = {
+      id: String(e.id ?? `e${idx}`),
+      source: String(e.source),
+      target: String(e.target),
+    };
+    if (e.sourceHandle != null) out.sourceHandle = String(e.sourceHandle);
+    if (e.targetHandle != null) out.targetHandle = String(e.targetHandle);
+    if (e.sourcePort != null) out.sourcePort = String(e.sourcePort);
+    if (e.targetPort != null) out.targetPort = String(e.targetPort);
+    return out;
+  });
+
+  const res = hasParents
+    ? layoutCompound(genericNodes, genericEdges, { ...options, relativeChildren: true })
+    : layout(genericNodes, genericEdges, options);
+  const posById = new Map(res.nodes.map((n) => [n.id, n]));
+  const edgeById = new Map(res.edges.map((e) => [e.id, e]));
+
+  const outNodes = nodes.map((n) => {
+    const p = posById.get(String(n.id));
+    const out = {
+      ...n,
+      position: { x: p.x, y: p.y },
+      measured: { width: p.width, height: p.height },
+    };
+    if (p.ports) out.ports = p.ports;
+    return out;
+  });
+
+  const outEdges = edges.map((e, idx) => {
+    const eid = String(e.id ?? `e${idx}`);
+    const re = edgeById.get(eid);
+    const bends = re ? re.bends : [];
+    const out =
+      bends.length > 0
+        ? {
+            ...e,
+            bends,
+            bendPoints: bends.map(([x, y]) => ({ x, y })),
+          }
+        : { ...e };
+    if (re?.sourcePoint) out.sourcePoint = { x: re.sourcePoint[0], y: re.sourcePoint[1] };
+    if (re?.targetPoint) out.targetPoint = { x: re.targetPoint[0], y: re.targetPoint[1] };
+    return out;
+  });
+
+  return { nodes: outNodes, edges: outEdges, width: res.width, height: res.height };
+}
+
+export const fromXyflow = reactFlow;
+
+/**
+ * Drop-in JSON Canvas 1.0 (Obsidian Canvas) adapter.
+ */
+export function jsonCanvas(canvas, options = {}) {
+  const rawNodes = canvas.nodes ?? [];
+  const rawEdges = canvas.edges ?? [];
+  if (rawNodes.length === 0) return { ...canvas, nodes: [], edges: [...rawEdges] };
+
+  const genericNodes = rawNodes.map((n) => ({
+    id: String(n.id),
+    width: Number(n.width ?? 250),
+    height: Number(n.height ?? 120),
+  }));
+  const genericEdges = rawEdges.map((e, idx) => ({
+    id: String(e.id ?? `e${idx}`),
+    source: String(e.fromNode),
+    target: String(e.toNode),
+  }));
+
+  const res = layout(genericNodes, genericEdges, options);
+  const posById = new Map(res.nodes.map((n) => [n.id, n]));
+
+  return {
+    ...canvas,
+    nodes: rawNodes.map((n) => {
+      const p = posById.get(String(n.id));
+      return { ...n, x: Math.round(p.x), y: Math.round(p.y) };
+    }),
+    edges: rawEdges.map((e) => ({ ...e })),
+  };
+}

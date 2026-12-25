@@ -1,0 +1,148 @@
+namespace stratum_core
+
+// Reusable flat Structure-of-Arrays (SoA) scratch workspace.
+// Keeping capacity across calls allows repeated layouts to run with zero heap allocations.
+
+pub struct LayoutWorkspace {
+    pub prim_size: Vec<f64>
+    pub sec_size: Vec<f64>
+    pub out_deg: Vec<u32>
+    pub out_off: Vec<u32>
+    pub out_to: Vec<u32>
+    pub out_eid: Vec<u32>
+    pub cursor: Vec<u32>
+    pub color: Vec<u8>
+    pub reversed: Vec<u8>
+    pub dfs_node: Vec<u32>
+    pub dfs_edge: Vec<u32>
+    pub dag_out_deg: Vec<u32>
+    pub dag_in_deg: Vec<u32>
+    pub dag_out_off: Vec<u32>
+    pub dag_in_off: Vec<u32>
+    pub dag_out_to: Vec<u32>
+    pub dag_in_from: Vec<u32>
+    pub out_cur: Vec<u32>
+    pub in_cur: Vec<u32>
+    pub rem_in: Vec<u32>
+    pub queue: Vec<u32>
+    pub layer: Vec<u32>
+    pub layer_count: Vec<u32>
+    pub layer_off: Vec<u32>
+    pub layer_nodes: Vec<u32>
+    pub layer_cur: Vec<u32>
+    pub pos_in_layer: Vec<u32>
+    pub bary: Vec<f64>
+    pub layer_max_prim: Vec<f64>
+    pub layer_total_sec: Vec<f64>
+    pub layer_prim_pos: Vec<f64>
+    pub prim_coord: Vec<f64>
+    pub sec_coord: Vec<f64>
+    // Brandes-Kopf scratch arrays (allocated lazily only when BK placement is used).
+    pub bk_root: Vec<u32>
+    pub bk_align: Vec<u32>
+    pub bk_sink: Vec<u32>
+    pub bk_shift: Vec<f64>
+    pub bk_x: Vec<f64>
+    pub bk_placed: Vec<u8>
+    pub bk_pass0: Vec<f64>
+    pub bk_pass1: Vec<f64>
+    pub bk_pass2: Vec<f64>
+    pub bk_pass3: Vec<f64>
+    pub bk_nbrs: Vec<u32>
+    // Long-edge dummy splitting metadata (zero allocations when graph has no long edges).
+    pub edge_dummy_start: Vec<u32>
+    pub edge_dummy_count: Vec<u32>
+    pub ext_out_x: Vec<f64>
+    pub ext_out_y: Vec<f64>
+    // Self-loop staggering counter (length n, zero allocations on warmed workspace).
+    pub self_loop_count: Vec<u32>
+    // Best-of-K crossing minimization snapshot buffers.
+    pub best_layer_nodes: Vec<u32>
+    pub best_pos_in_layer: Vec<u32>
+}
+
+pub fn workspace_new() -> LayoutWorkspace {
+    LayoutWorkspace {
+        prim_size: Vec.new<f64>(),
+        sec_size: Vec.new<f64>(),
+        out_deg: Vec.new<u32>(),
+        out_off: Vec.new<u32>(),
+        out_to: Vec.new<u32>(),
+        out_eid: Vec.new<u32>(),
+        cursor: Vec.new<u32>(),
+        color: Vec.new<u8>(),
+        reversed: Vec.new<u8>(),
+        dfs_node: Vec.new<u32>(),
+        dfs_edge: Vec.new<u32>(),
+        dag_out_deg: Vec.new<u32>(),
+        dag_in_deg: Vec.new<u32>(),
+        dag_out_off: Vec.new<u32>(),
+        dag_in_off: Vec.new<u32>(),
+        dag_out_to: Vec.new<u32>(),
+        dag_in_from: Vec.new<u32>(),
+        out_cur: Vec.new<u32>(),
+        in_cur: Vec.new<u32>(),
+        rem_in: Vec.new<u32>(),
+        queue: Vec.new<u32>(),
+        layer: Vec.new<u32>(),
+        layer_count: Vec.new<u32>(),
+        layer_off: Vec.new<u32>(),
+        layer_nodes: Vec.new<u32>(),
+        layer_cur: Vec.new<u32>(),
+        pos_in_layer: Vec.new<u32>(),
+        bary: Vec.new<f64>(),
+        layer_max_prim: Vec.new<f64>(),
+        layer_total_sec: Vec.new<f64>(),
+        layer_prim_pos: Vec.new<f64>(),
+        prim_coord: Vec.new<f64>(),
+        sec_coord: Vec.new<f64>(),
+        bk_root: Vec.new<u32>(),
+        bk_align: Vec.new<u32>(),
+        bk_sink: Vec.new<u32>(),
+        bk_shift: Vec.new<f64>(),
+        bk_x: Vec.new<f64>(),
+        bk_placed: Vec.new<u8>(),
+        bk_pass0: Vec.new<f64>(),
+        bk_pass1: Vec.new<f64>(),
+        bk_pass2: Vec.new<f64>(),
+        bk_pass3: Vec.new<f64>(),
+        bk_nbrs: Vec.new<u32>(),
+        edge_dummy_start: Vec.new<u32>(),
+        edge_dummy_count: Vec.new<u32>(),
+        ext_out_x: Vec.new<f64>(),
+        ext_out_y: Vec.new<f64>(),
+        self_loop_count: Vec.new<u32>(),
+        best_layer_nodes: Vec.new<u32>(),
+        best_pos_in_layer: Vec.new<u32>(),
+    }
+}
+
+pub fn reset_fill_u32(mut v: Vec<u32>, len: u64, val: u32) {
+    v.clear()
+    v.reserve(len)
+    let i: u64 = 0u64
+    while i < len {
+        v.push(val)
+        i = i + 1u64
+    }
+}
+
+pub fn reset_fill_u8(mut v: Vec<u8>, len: u64, val: u8) {
+    v.clear()
+    v.reserve(len)
+    let i: u64 = 0u64
+    while i < len {
+        v.push(val)
+        i = i + 1u64
+    }
+}
+
+pub fn reset_fill_f64(mut v: Vec<f64>, len: u64, val: f64) {
+    v.clear()
+    v.reserve(len)
+    let i: u64 = 0u64
+    while i < len {
+        v.push(val)
+        i = i + 1u64
+    }
+}

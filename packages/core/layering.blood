@@ -1,0 +1,269 @@
+namespace stratum_core
+
+// Phase 2: Layer Assignment
+// - strategy 0: Kahn topological longest-path + source pull-down
+// - strategy 1: Network Simplex tight-span refinement (minimizes total edge span
+//               sum(layer[v] - layer[u]) subject to layer[v] >= layer[u] + 1)
+// Plus flat CSR layer-bucket construction (zero Vec<Vec<u32>> fragmentation).
+
+pub fn assign_layers(mut ws: LayoutWorkspace, n: u64, strategy: u32) -> u64 {
+    let empty: Vec<u8> = Vec.new<u8>()
+    assign_layers_constrained(mut ws, n, strategy, empty)
+}
+
+pub fn assign_layers_constrained(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    strategy: u32,
+    constraints: [u8],
+) -> u64 {
+    ws.rem_in.clear()
+    ws.rem_in.reserve(n)
+    ws.queue.clear()
+    ws.queue.reserve(n)
+
+    let i: u64 = 0u64
+    while i < n {
+        ws.rem_in.push(ws.dag_in_deg[i])
+        if ws.dag_in_deg[i] == 0u32 {
+            ws.queue.push(i.to_u32())
+        }
+        i = i + 1u64
+    }
+
+    reset_fill_u32(mut ws.layer, n, 0u32)
+    let q_head: u64 = 0u64
+    let max_layer: u32 = 0u32
+    while q_head < ws.queue.len() {
+        let u = ws.queue[q_head].to_u64()
+        q_head = q_head + 1u64
+        let lu = ws.layer[u]
+        if lu > max_layer {
+            max_layer = lu
+        }
+        let idx = ws.dag_out_off[u].to_u64()
+        let end_idx = ws.dag_out_off[u + 1u64].to_u64()
+        while idx < end_idx {
+            let v = ws.dag_out_to[idx].to_u64()
+            if lu + 1u32 > ws.layer[v] {
+                ws.layer[v] = lu + 1u32
+            }
+            if ws.rem_in[v] > 0u32 {
+                ws.rem_in[v] = ws.rem_in[v] - 1u32
+                if ws.rem_in[v] == 0u32 {
+                    ws.queue.push(v.to_u32())
+                }
+            }
+            idx = idx + 1u64
+        }
+    }
+
+    // Pull source nodes closer to their earliest successor to shorten long edges.
+    let ridx = ws.queue.len()
+    while ridx > 0u64 {
+        ridx = ridx - 1u64
+        let u = ws.queue[ridx].to_u64()
+        let start_o = ws.dag_out_off[u].to_u64()
+        let end_o = ws.dag_out_off[u + 1u64].to_u64()
+        if ws.dag_in_deg[u] == 0u32 && start_o < end_o {
+            let min_succ: u32 = max_layer + 1u32
+            let idx = start_o
+            while idx < end_o {
+                let v = ws.dag_out_to[idx].to_u64()
+                if ws.layer[v] < min_succ {
+                    min_succ = ws.layer[v]
+                }
+                idx = idx + 1u64
+            }
+            if min_succ > 0u32 && min_succ - 1u32 > ws.layer[u] {
+                ws.layer[u] = min_succ - 1u32
+            }
+        }
+    }
+
+    if strategy == 1u32 {
+        max_layer = refine_network_simplex(mut ws, n, max_layer)
+    }
+
+    if constraints.len() == n {
+        // Apply FIRST (1) and LAST (2) layer pinning constraints in-place (zero allocations).
+        let has_first = false
+        let has_last = false
+        let ci: u64 = 0u64
+        while ci < n {
+            if constraints[ci] == 1u8 {
+                ws.layer[ci] = 0u32
+                has_first = true
+            } else if constraints[ci] == 2u8 {
+                has_last = true
+            }
+            ci = ci + 1u64
+        }
+
+        if has_first {
+            // Ensure successors of FIRST nodes sit at layer >= 1.
+            ci = 0u64
+            while ci < n {
+                if constraints[ci] == 1u8 {
+                    let s = ws.dag_out_off[ci].to_u64()
+                    let e = ws.dag_out_off[ci + 1u64].to_u64()
+                    while s < e {
+                        let v = ws.dag_out_to[s].to_u64()
+                        if ws.layer[v] == 0u32 && constraints[v] != 1u8 {
+                            ws.layer[v] = 1u32
+                            if 1u32 > max_layer {
+                                max_layer = 1u32
+                            }
+                        }
+                        s = s + 1u64
+                    }
+                }
+                ci = ci + 1u64
+            }
+        }
+
+        if has_last {
+            // Pin LAST nodes to the final layer (at least layer 1 if any FIRST node exists).
+            if has_first && max_layer == 0u32 {
+                max_layer = 1u32
+            }
+            ci = 0u64
+            while ci < n {
+                if constraints[ci] == 2u8 {
+                    ws.layer[ci] = max_layer
+                }
+                ci = ci + 1u64
+            }
+        }
+    }
+
+    max_layer.to_u64() + 1u64
+}
+
+// Iterative tight-span refinement (Network Simplex rank tightening):
+// Moves each node within its feasible rank window [max_pred + 1, min_succ - 1]
+// in the direction of its degree gradient (out_deg - in_deg) until convergence.
+priv fn refine_network_simplex(mut ws: LayoutWorkspace, n: u64, init_max: u32) -> u32 {
+    let max_iters: u64 = 16u64
+    let iter: u64 = 0u64
+    while iter < max_iters {
+        let changed = false
+        // Forward + backward sweeps over topological order.
+        let forward = (iter % 2u64) == 0u64
+        let step: u64 = 0u64
+        while step < ws.queue.len() {
+            let qpos = if forward { step } else { ws.queue.len() - 1u64 - step }
+            let u = ws.queue[qpos].to_u64()
+            let in_s = ws.dag_in_off[u].to_u64()
+            let in_e = ws.dag_in_off[u + 1u64].to_u64()
+            let out_s = ws.dag_out_off[u].to_u64()
+            let out_e = ws.dag_out_off[u + 1u64].to_u64()
+            let in_d = in_e - in_s
+            let out_d = out_e - out_s
+
+            if in_d > 0u64 || out_d > 0u64 {
+                let lo: u32 = 0u32
+                if in_d > 0u64 {
+                    let idx = in_s
+                    while idx < in_e {
+                        let p = ws.dag_in_from[idx].to_u64()
+                        if ws.layer[p] + 1u32 > lo {
+                            lo = ws.layer[p] + 1u32
+                        }
+                        idx = idx + 1u64
+                    }
+                }
+
+                let hi: u32 = init_max + 1u32
+                if out_d > 0u64 {
+                    let idx = out_s
+                    while idx < out_e {
+                        let c = ws.dag_out_to[idx].to_u64()
+                        if ws.layer[c] > 0u32 && ws.layer[c] - 1u32 < hi {
+                            hi = ws.layer[c] - 1u32
+                        }
+                        idx = idx + 1u64
+                    }
+                } else {
+                    hi = lo
+                }
+
+                if lo <= hi {
+                    let target = if out_d > in_d {
+                        hi
+                    } else if in_d > out_d {
+                        lo
+                    } else {
+                        ws.layer[u]
+                    }
+                    if target != ws.layer[u] {
+                        ws.layer[u] = target
+                        changed = true
+                    }
+                }
+            }
+            step = step + 1u64
+        }
+        if !changed {
+            break
+        }
+        iter = iter + 1u64
+    }
+
+    // Normalize minimum layer to 0 and compute final max_layer.
+    let min_l: u32 = 4294967295u32
+    let i: u64 = 0u64
+    while i < n {
+        if ws.layer[i] < min_l {
+            min_l = ws.layer[i]
+        }
+        i = i + 1u64
+    }
+    let final_max: u32 = 0u32
+    i = 0u64
+    while i < n {
+        ws.layer[i] = ws.layer[i] - min_l
+        if ws.layer[i] > final_max {
+            final_max = ws.layer[i]
+        }
+        i = i + 1u64
+    }
+    final_max
+}
+
+pub fn build_layer_buckets(mut ws: LayoutWorkspace, n: u64, num_layers: u64) {
+    reset_fill_u32(mut ws.layer_count, num_layers, 0u32)
+    let i: u64 = 0u64
+    while i < n {
+        let l = ws.layer[i].to_u64()
+        ws.layer_count[l] = ws.layer_count[l] + 1u32
+        i = i + 1u64
+    }
+
+    reset_fill_u32(mut ws.layer_off, num_layers + 1u64, 0u32)
+    let l_idx: u64 = 0u64
+    while l_idx < num_layers {
+        ws.layer_off[l_idx + 1u64] = ws.layer_off[l_idx] + ws.layer_count[l_idx]
+        l_idx = l_idx + 1u64
+    }
+
+    reset_fill_u32(mut ws.layer_nodes, n, 0u32)
+    ws.layer_cur.clear()
+    ws.layer_cur.reserve(num_layers)
+    l_idx = 0u64
+    while l_idx < num_layers {
+        ws.layer_cur.push(ws.layer_off[l_idx])
+        l_idx = l_idx + 1u64
+    }
+
+    reset_fill_u32(mut ws.pos_in_layer, n, 0u32)
+    i = 0u64
+    while i < n {
+        let l = ws.layer[i].to_u64()
+        let slot = ws.layer_cur[l].to_u64()
+        ws.layer_nodes[slot] = i.to_u32()
+        ws.pos_in_layer[i] = (slot - ws.layer_off[l].to_u64()).to_u32()
+        ws.layer_cur[l] = ws.layer_cur[l] + 1u32
+        i = i + 1u64
+    }
+}

@@ -1,0 +1,64 @@
+namespace stratum_core
+
+// Tests for exact adjacent-swap transpose crossing minimization and zero-alloc guarantee (#43).
+
+@budget(max_heap_allocs: 0)
+priv fn run_warmed_transpose_layout(
+    mut ws: LayoutWorkspace,
+    w: [f64],
+    h: [f64],
+    src: [u32],
+    tgt: [u32],
+    opts: StratumOptions,
+    mut ox: [f64],
+    mut oy: [f64],
+    mut bs: [u32],
+    mut bl: [u32],
+    mut bx: [f64],
+    mut by: [f64],
+) -> StratumBounds {
+    layout_flat_with_workspace(mut ws, w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+}
+
+test "crossing: transpose pass untangles crossed two-layer edges cleanly" {
+    // Layer 0: nodes 0, 1. Layer 1: nodes 2, 3.
+    // Edges: 0 -> 3 and 1 -> 2 (initial order [2, 3] has 1 crossing; untangled order [3, 2] has 0).
+    let w: Vec<f64> = [60.0, 60.0, 60.0, 60.0]
+    let h: Vec<f64> = [30.0, 30.0, 30.0, 30.0]
+    let src: Vec<u32> = [0u32, 1u32]
+    let tgt: Vec<u32> = [3u32, 2u32]
+    let ox = Vec.filled<f64>(4u64, 0.0)
+    let oy = Vec.filled<f64>(4u64, 0.0)
+    let bs = Vec.filled<u32>(2u64, 0u32)
+    let bl = Vec.filled<u32>(2u64, 0u32)
+    let bx = Vec.filled<f64>(8u64, 0.0)
+    let by = Vec.filled<f64>(8u64, 0.0)
+
+    let opts = default_options()
+    opts.direction = 0u32
+    let b = layout_flat(w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    assert b.status == 0i32
+    // Verify 0 crossings: (oy[0] - oy[1]) and (oy[3] - oy[2]) must have the same sign!
+    let same_order = (oy[0u64] < oy[1u64] && oy[3u64] < oy[2u64])
+        || (oy[0u64] > oy[1u64] && oy[3u64] > oy[2u64])
+    assert same_order
+}
+
+test "crossing: transpose pass preserves 0 heap allocations on warmed workspace" {
+    let ws = workspace_new()
+    let w: Vec<f64> = [60.0, 60.0, 60.0, 60.0, 60.0, 60.0]
+    let h: Vec<f64> = [30.0, 30.0, 30.0, 30.0, 30.0, 30.0]
+    let src: Vec<u32> = [0u32, 0u32, 1u32, 1u32, 2u32, 3u32]
+    let tgt: Vec<u32> = [3u32, 4u32, 2u32, 3u32, 5u32, 5u32]
+    let ox = Vec.filled<f64>(6u64, 0.0)
+    let oy = Vec.filled<f64>(6u64, 0.0)
+    let bs = Vec.filled<u32>(6u64, 0u32)
+    let bl = Vec.filled<u32>(6u64, 0u32)
+    let bx = Vec.filled<f64>(24u64, 0.0)
+    let by = Vec.filled<f64>(24u64, 0.0)
+    let opts = default_options()
+
+    let _ = layout_flat_with_workspace(mut ws, w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    let b = run_warmed_transpose_layout(mut ws, w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    assert b.status == 0i32
+}

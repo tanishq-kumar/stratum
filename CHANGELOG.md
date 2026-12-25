@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to Stratum will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-26
+
+### Added
+
+#### Blood Core (`stratum_core`)
+- Modular 5-phase Sugiyama layered graph layout engine compiled from one Blood core (`packages/core/`) with minimal capability declaration (`caps: [.Scheduler]`).
+- **P1 Cycle Breaking**: Iterative 3-color DFS (stack-safe on 100k+ chains).
+- **P2 Layer Assignment**: Kahn longest-path with source pull-down, Network Simplex tight-span refinement, and zero-allocation `FIRST` / `LAST` layer pinning constraints.
+- **Long-Edge Dummy Splitting**: Obstacle-free multi-segment dummy corridors with bounded mega-graph expansion.
+- **P3 Crossing Minimization**: Two-sided barycenter sweeps, exact adjacent-swap transpose post-pass, and zero-allocation multi-seed best-of-2 selection.
+- **P4 Coordinate Assignment**: Balanced simple placement and 4-pass Brandes-Kopf alignment/compaction/legalization across all 4 directions (`RIGHT`, `LEFT`, `DOWN`, `UP`).
+- **P5 Edge Routing**: Orthogonal channel routing, polylines, cubic Bezier splines, concentric exterior self-loop arches, and parallel/antiparallel multi-edge lane separation.
+- **Hierarchical Compound Layout**: Native bottom-up container sizing (`group_padding`, `group_header_height`) and LCA cross-container edge lifting.
+- **Structured Concurrency & Reuse**: Flat Union-Find connected components with `std.tasks.par_map` and `@budget(max_heap_allocs: 0)` verified workspace reuse.
+- **Input Sanitization**: Defends against `NaN`, `Inf`, and negative node dimensions, padding, and spacing across all targets.
+- **C-ABI & WebAssembly Exports**: Direct C11 shared library (`libstratum.so` / `.dylib` / `.dll` + `stratum.h`) and zero-import `wasm32` (`stratum.wasm` / `stratum.fast.wasm`).
+
+#### JS / TypeScript WebAssembly SDK (`strtm`)
+- Zero-import WebAssembly builds: `stratum.wasm` (`50.7 KiB` gzipped `--opt z`) and `stratum.fast.wasm` (`67.9 KiB` gzipped `--opt 3`) with persistent linear-memory scratch arena and OOM guards.
+- Idempotent `initStratum()`, zero-copy-style TypedArray `layoutBuffers()`, `layout()`, `layoutCompound()`, `reactFlow()` / `fromXyflow()` (with `parentId` compound containers and explicit `ports` / `sourceHandle` / `targetHandle`), and `jsonCanvas()`.
+- Optional zero-dependency drop-in compatibility entrypoints: `strtm/elk` (`ELK` / `elkLayout`) and `strtm/dagre` (`graphlib.Graph` / `dagre.layout`).
+- Full TypeScript definitions (`index.d.ts`, `elk.d.ts`, `dagre.d.ts`).
+
+#### Python SDK (`strtm`)
+- Zero-copy PEP 3118 `layout_buffers()` (with optional `constraints` buffer) and fast C-backed `layout()` / `layout_compound()`.
+- Explicit node `PortSpec` / `PortSide` anchors, collision-free `EdgeLabelBox` placement, `LayerConstraint` (`FIRST` / `LAST`), and standalone SVG exporter (`to_svg`, `"blood" | "dark" | "light"` themes).
+- Ecosystem adapters: `react_flow` / `from_xyflow`, `json_canvas`, `elk_json`, `from_dot` / `to_dot` / `dot_layout`, `from_networkx`, `from_onnx`, `from_pytorch_fx`, and `to_mermaid` (with newline injection sanitization).
+
+#### Native Blood CLI (`stratum`)
+- Standalone `536 KB` native binary with `version`, `bench`, and `layout` commands (`-o`, `--svg`, `--direction`, `--layering`, `--placement`, `--routing`).
+- XML-escaped SVG output, 64 MiB stdin and 500k bench node safety caps, strict edge node validation, and non-zero exit codes on invalid usage.
+
+#### Benchmarks & Verification
+- Native Blood & Python vs `py-layerd` (`benchmarks/README.md`), JS/WASM drop-in & LLM-scale up to 1M ops (`benchmarks/BENCHMARK_JS_WASM.md`), and Pareto layout quality vs `elkjs` / `dagre` (`benchmarks/BENCHMARK_QUALITY.md`).
+- 27 Blood tests (including 6 `std.Tape` property-based suites), 41 Python tests, and 17 JS/WASM tests.

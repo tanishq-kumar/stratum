@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-artifacts:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux-x86_64
+            runner: ubuntu-latest
+            lib_name: libstratum.so
+            platform_tag: manylinux_2_28_x86_64
+            build_wasm: true
+          - os: macos-arm64
+            runner: macos-latest
+            lib_name: libstratum.dylib
+            platform_tag: macosx_11_0_arm64
+            build_wasm: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blood toolchain
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install lld (Linux)
+        if: matrix.build_wasm
+        run: sudo apt-get update && sudo apt-get install -y lld
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Build native C-ABI library & CLI
+        run: |
+          mkdir -p packages/python/stratum/_lib build/bin
+          blood build stratum_core --opt 3 --emit cdylib \
+            --emit-header packages/python/stratum/_lib/stratum.h \
+            -o "packages/python/stratum/_lib/${{ matrix.lib_name }}"
+          blood build stratum_cli.main --opt 3 -o "build/bin/stratum-${{ matrix.os }}"
+
+      - name: Build WebAssembly artifacts
+        if: matrix.build_wasm
+        run: |
+          mkdir -p packages/js/wasm
+          WASM_LD="$(command -v wasm-ld)"
+          BLOOD_WASM_LD="$WASM_LD" blood build stratum_core \
+            --target wasm32-unknown-unknown --emit cdylib --opt z --lto full \
+            -o packages/js/wasm/stratum.wasm
+          BLOOD_WASM_LD="$WASM_LD" blood build stratum_core \
+            --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full \
+            -o packages/js/wasm/stratum.fast.wasm
+
+      - name: Run Blood & Python test suites
+        run: |
+          blood test
+          uv sync --dev
+          uv run pytest
+
+      - name: Build platform Python wheel
+        run: |
+          uv build --wheel --out-dir dist
+          uv run --with wheel python -m wheel tags --remove --platform-tag "${{ matrix.platform_tag }}" dist/*.whl
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}
+          path: dist/*.whl
+
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.os }}
+          path: |
+            build/bin/stratum-${{ matrix.os }}
+            packages/python/stratum/_lib/stratum.h
+            packages/js/wasm/stratum.wasm
+            packages/js/wasm/stratum.fast.wasm
+          if-no-files-found: ignore
+
+  publish-pypi:
+    name: Publish to PyPI (Trusted Publishing)
+    needs: build-artifacts
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - name: Download all wheels
+        uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: Create GitHub Release
+    needs: build-artifacts
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*

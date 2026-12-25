@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { describe, it, before } from "node:test";
+import { performance } from "node:perf_hooks";
+
+import {
+  initStratum,
+  jsonCanvas,
+  layout,
+  layoutBuffers,
+  reactFlow,
+  stratumVersion,
+} from "../src/index.mjs";
+
+describe("strtm (Blood WASM)", () => {
+  before(async () => {
+    const ver = await initStratum({ variant: "fast" });
+    assert.equal(ver, 1);
+  });
+
+  it("reports ABI version 1", () => {
+    assert.equal(stratumVersion(), 1);
+  });
+
+  it("lays out a DAG with FIRST/LAST constraints and self-loops", () => {
+    const res = layout(
+      [
+        { id: "start", width: 100, height: 40, layerConstraint: "FIRST" },
+        { id: "mid", width: 100, height: 40 },
+        { id: "end", width: 100, height: 40 },
+        { id: "pinned", width: 100, height: 40, layerConstraint: "LAST" },
+      ],
+      [
+        { source: "start", target: "mid" },
+        { source: "mid", target: "end" },
+        { source: "start", target: "pinned" },
+        { source: "mid", target: "mid" }, // self-loop
+      ],
+      { direction: "RIGHT", layering: "network_simplex", nodePlacement: "brandes_koepf" },
+    );
+
+    const byId = new Map(res.nodes.map((n) => [n.id, n]));
+    assert.ok(byId.get("start").x < byId.get("mid").x);
+    assert.ok(byId.get("mid").x < byId.get("end").x);
+    assert.equal(byId.get("pinned").x, byId.get("end").x);
+    assert.equal(res.edges[3].bends.length, 4); // exterior self-loop arch
+  });
+
+  it("adapts React Flow nodes and edges cleanly", () => {
+    const rfNodes = [
+      { id: "1", data: { label: "A" }, measured: { width: 140, height: 48 } },
+      { id: "2", data: { label: "B" }, measured: { width: 140, height: 48 } },
+    ];
+    const rfEdges = [{ id: "e1-2", source: "1", target: "2" }];
+    const out = reactFlow(rfNodes, rfEdges, { direction: "DOWN" });
+
+    assert.equal(out.nodes[0].data.label, "A");
+    assert.ok(out.nodes[1].position.y > out.nodes[0].position.y);
+    assert.ok(out.edges[0].bendPoints.length >= 2);
+  });
+
+  it("handles React Flow compound parentId containers natively in Blood WASM", () => {
+    const rfNodes = [
+      { id: "grp", type: "group", width: 40, height: 40 },
+      { id: "a", parentId: "grp", measured: { width: 100, height: 40 } },
+      { id: "b", parentId: "grp", measured: { width: 100, height: 40 } },
+      { id: "out", measured: { width: 100, height: 40 } },
+    ];
+    const rfEdges = [
+      { id: "e1", source: "a", target: "b" },
+      { id: "e2", source: "b", target: "out" },
+    ];
+    const res = reactFlow(rfNodes, rfEdges, { direction: "RIGHT" });
+    const byId = new Map(res.nodes.map((n) => [n.id, n]));
+    assert.ok(byId.get("grp").measured.width > 200);
+    assert.ok(byId.get("b").position.x > byId.get("a").position.x);
+    assert.ok(byId.get("out").position.x > byId.get("grp").position.x + byId.get("grp").measured.width);
+  });
+
+  it("adapts JSON Canvas 1.0 cleanly", () => {
+    const canvas = {
+      nodes: [
+        { id: "a", type: "text", text: "Hello", width: 200, height: 80 },
+        { id: "b", type: "text", text: "World", width: 200, height: 80 },
+      ],
+      edges: [{ id: "e1", fromNode: "a", toNode: "b" }],
+    };
+    const out = jsonCanvas(canvas, { direction: "RIGHT" });
+    assert.ok(out.nodes[1].x > out.nodes[0].x);
+  });
+
+  it("lays out 10,000 nodes via TypedArray layoutBuffers in milliseconds", () => {
+    const n = 10_000;
+    const m = 19_996;
+    const widths = new Float64Array(n).fill(100);
+    const heights = new Float64Array(n).fill(40);
+    const src = new Uint32Array(m);
+    const tgt = new Uint32Array(m);
+    let idx = 0;
+    for (let i = 0; i < n - 1; i++) {
+      src[idx] = i;
+      tgt[idx] = i + 1;
+      idx++;
+      if (i + 3 < n) {
+        src[idx] = i;
+        tgt[idx] = i + 3;
+        idx++;
+      }
+    }
+
+    // Warmup
+    layoutBuffers(widths, heights, src, tgt);
+    const t0 = performance.now();
+    const res = layoutBuffers(widths, heights, src, tgt);
+    const dt = performance.now() - t0;
+
+    assert.equal(res.x.length, n);
+    assert.ok(res.width > 0 && res.height > 0);
+    assert.ok(dt < 200, `expected < 200ms in WASM, got ${dt.toFixed(2)}ms`);
+    console.log(`  [WASM bench] layered-10k (10,000n / 19,996e): ${dt.toFixed(2)} ms`);
+  });
+
+  it("makes initStratum() idempotent when called repeatedly", async () => {
+    const v1 = await initStratum({ variant: "fast" });
+    const v2 = await initStratum({ variant: "fast" });
+    assert.equal(v1, 1);
+    assert.equal(v2, 1);
+  });
+
+  it("sanitizes NaN, Infinity, and negative node dimensions safely", () => {
+    const res = layout(
+      [
+        { id: "a", width: Number.NaN, height: -20 },
+        { id: "b", width: Number.POSITIVE_INFINITY, height: 40 },
+      ],
+      [{ source: "a", target: "b" }],
+      { padding: -10, spacingNodeNode: Number.NaN },
+    );
+    assert.ok(Number.isFinite(res.width) && res.width > 0);
+    assert.ok(Number.isFinite(res.height) && res.height > 0);
+    for (const n of res.nodes) {
+      assert.ok(Number.isFinite(n.x) && n.x >= 0);
+      assert.ok(Number.isFinite(n.y) && n.y >= 0);
+    }
+  });
+
+  it("resolves explicit ports and sourceHandle/targetHandle in reactFlow()", () => {
+    const rfNodes = [
+      {
+        id: "src",
+        measured: { width: 120, height: 60 },
+        ports: [{ id: "out-top", side: "EAST", offset: 15 }],
+      },
+      {
+        id: "dst",
+        measured: { width: 120, height: 60 },
+        ports: [{ id: "in-mid", side: "WEST" }],
+      },
+    ];
+    const rfEdges = [
+      { id: "e1", source: "src", target: "dst", sourceHandle: "out-top", targetHandle: "in-mid" },
+    ];
+    const out = reactFlow(rfNodes, rfEdges, { direction: "RIGHT" });
+    const srcNode = out.nodes[0];
+    const dstNode = out.nodes[1];
+    assert.equal(srcNode.ports.length, 1);
+    assert.equal(out.edges[0].sourcePoint.x, srcNode.position.x + 120);
+    assert.equal(out.edges[0].sourcePoint.y, srcNode.position.y + 15);
+    assert.equal(out.edges[0].targetPoint.x, dstNode.position.x);
+    assert.equal(out.edges[0].targetPoint.y, dstNode.position.y + 30);
+  });
+});

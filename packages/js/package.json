@@ -1,0 +1,55 @@
+{
+  "name": "strtm",
+  "version": "0.1.0",
+  "description": "Ultra-low-RAM, high-performance layered (Sugiyama) graph layout engine compiled from Blood to WebAssembly — drop-in replacement for dagre and elkjs.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs"
+    },
+    "./elk": {
+      "types": "./src/elk.d.ts",
+      "import": "./src/elk.mjs"
+    },
+    "./dagre": {
+      "types": "./src/dagre.d.ts",
+      "import": "./src/dagre.mjs"
+    },
+    "./wasm/stratum.wasm": "./wasm/stratum.wasm",
+    "./wasm/stratum.fast.wasm": "./wasm/stratum.fast.wasm"
+  },
+  "files": [
+    "src/",
+    "wasm/"
+  ],
+  "keywords": [
+    "graph",
+    "layout",
+    "sugiyama",
+    "layered",
+    "wasm",
+    "blood",
+    "react-flow",
+    "xyflow",
+    "json-canvas",
+    "elkjs",
+    "dagre"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/tanishq-kumar/stratum",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tanishq-kumar/stratum.git",
+    "directory": "packages/js"
+  },
+  "bugs": {
+    "url": "https://github.com/tanishq-kumar/stratum/issues"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,0 +1,591 @@
+"""Low-level ctypes bridge to the Blood-compiled libstratum shared library."""
+
+from __future__ import annotations
+
+import ctypes
+import sys
+from array import array
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from stratum.options import LayoutOptions
+
+BufferLike = Any
+
+
+@dataclass(frozen=True, slots=True)
+class BufferLayoutResult:
+    """Zero-copy contiguous buffer output from the Blood layout core."""
+
+    x: array[float]
+    y: array[float]
+    bend_start: array[int]
+    bend_len: array[int]
+    bend_x: array[float]
+    bend_y: array[float]
+    width: float
+    height: float
+
+
+def _as_c_double_ptr(buf: BufferLike, count: int) -> Any:
+    if count == 0:
+        return None
+    mv = memoryview(buf)
+    if mv.format != "d" or not mv.c_contiguous:
+        raise ValueError(f"expected contiguous float64 ('d') buffer, got format={mv.format!r}")
+    if len(mv) != count:
+        raise ValueError(f"buffer length mismatch: {len(mv)} != {count}")
+    if mv.readonly:
+        return (ctypes.c_double * count).from_buffer_copy(mv)
+    return (ctypes.c_double * count).from_buffer(mv)
+
+
+def _as_c_u32_ptr(buf: BufferLike, count: int) -> Any:
+    if count == 0:
+        return None
+    mv = memoryview(buf)
+    if mv.format != "I" or not mv.c_contiguous:
+        raise ValueError(f"expected contiguous uint32 ('I') buffer, got format={mv.format!r}")
+    if len(mv) != count:
+        raise ValueError(f"buffer length mismatch: {len(mv)} != {count}")
+    if mv.readonly:
+        return (ctypes.c_uint32 * count).from_buffer_copy(mv)
+    return (ctypes.c_uint32 * count).from_buffer(mv)
+
+
+def _as_c_u8_ptr(buf: BufferLike, count: int) -> Any:
+    if count == 0:
+        return None
+    mv = memoryview(buf)
+    if mv.format != "B" or not mv.c_contiguous:
+        raise ValueError(f"expected contiguous uint8 ('B') buffer, got format={mv.format!r}")
+    if len(mv) != count:
+        raise ValueError(f"buffer length mismatch: {len(mv)} != {count}")
+    if mv.readonly:
+        return (ctypes.c_uint8 * count).from_buffer_copy(mv)
+    return (ctypes.c_uint8 * count).from_buffer(mv)
+
+
+class _StratumOptionsC(ctypes.Structure):
+    _fields_ = [
+        ("direction", ctypes.c_uint32),
+        ("layering", ctypes.c_uint32),
+        ("node_placement", ctypes.c_uint32),
+        ("crossing_sweeps", ctypes.c_uint32),
+        ("spacing_node_node", ctypes.c_double),
+        ("spacing_between_layers", ctypes.c_double),
+        ("padding", ctypes.c_double),
+        ("edge_routing", ctypes.c_uint32),
+        ("random_seed", ctypes.c_uint64),
+    ]
+
+
+class _StratumBoundsC(ctypes.Structure):
+    _fields_ = [
+        ("width", ctypes.c_double),
+        ("height", ctypes.c_double),
+        ("total_bends", ctypes.c_uint64),
+        ("status", ctypes.c_int32),
+    ]
+
+
+assert ctypes.sizeof(_StratumOptionsC) == 56, (
+    f"StratumOptions ABI mismatch: {ctypes.sizeof(_StratumOptionsC)} != 56"
+)
+assert ctypes.sizeof(_StratumBoundsC) == 32, (
+    f"StratumBounds ABI mismatch: {ctypes.sizeof(_StratumBoundsC)} != 32"
+)
+
+
+class StratumNativeError(RuntimeError):
+    """Raised when the Blood native library reports a trap or status error."""
+
+
+def _lib_filename() -> str:
+    if sys.platform == "darwin":
+        return "libstratum.dylib"
+    if sys.platform == "win32":
+        return "stratum.dll"
+    return "libstratum.so"
+
+
+_LIB: ctypes.CDLL | None = None
+
+
+def _load_lib() -> ctypes.CDLL:
+    global _LIB
+    if _LIB is not None:
+        return _LIB
+    lib_path = Path(__file__).resolve().parent / "_lib" / _lib_filename()
+    if not lib_path.exists():
+        raise FileNotFoundError(
+            f"Stratum native library not found at {lib_path}. Run `just build` first."
+        )
+    lib = ctypes.CDLL(str(lib_path))
+
+    lib.stratum_version.argtypes = []
+    lib.stratum_version.restype = ctypes.c_uint32
+
+    lib.blood_last_trap_code.argtypes = []
+    lib.blood_last_trap_code.restype = ctypes.c_int32
+
+    lib.blood_last_trap_msg.argtypes = []
+    lib.blood_last_trap_msg.restype = ctypes.c_char_p
+
+    c_dbl_p = ctypes.POINTER(ctypes.c_double)
+    c_u32_p = ctypes.POINTER(ctypes.c_uint32)
+    layout_argtypes: list[Any] = [
+        c_dbl_p,
+        ctypes.c_size_t,  # node_w
+        c_dbl_p,
+        ctypes.c_size_t,  # node_h
+        c_u32_p,
+        ctypes.c_size_t,  # edge_src
+        c_u32_p,
+        ctypes.c_size_t,  # edge_tgt
+        ctypes.POINTER(_StratumOptionsC),
+        c_dbl_p,
+        ctypes.c_size_t,  # out_x
+        c_dbl_p,
+        ctypes.c_size_t,  # out_y
+        c_u32_p,
+        ctypes.c_size_t,  # out_bend_start
+        c_u32_p,
+        ctypes.c_size_t,  # out_bend_len
+        c_dbl_p,
+        ctypes.c_size_t,  # out_bend_x
+        c_dbl_p,
+        ctypes.c_size_t,  # out_bend_y
+    ]
+    lib.stratum_layout_flat.argtypes = layout_argtypes
+    lib.stratum_layout_flat.restype = _StratumBoundsC
+    lib.stratum_layout_parallel.argtypes = layout_argtypes
+    lib.stratum_layout_parallel.restype = _StratumBoundsC
+    c_u8_p = ctypes.POINTER(ctypes.c_uint8)
+    constrained_argtypes: list[Any] = [
+        *layout_argtypes[:8],
+        c_u8_p,
+        ctypes.c_size_t,  # constraints
+        *layout_argtypes[8:],
+    ]
+    lib.stratum_layout_constrained.argtypes = constrained_argtypes
+    lib.stratum_layout_constrained.restype = _StratumBoundsC
+
+    _LIB = lib
+    return lib
+
+
+def native_version() -> int:
+    """Return the ABI version compiled into libstratum."""
+    return int(_load_lib().stratum_version())
+
+
+def run_layout_flat(
+    widths: list[float],
+    heights: list[float],
+    edge_src: list[int],
+    edge_tgt: list[int],
+    options: LayoutOptions,
+    *,
+    parallel: bool = False,
+    constraints: list[int] | None = None,
+) -> tuple[
+    list[float],
+    list[float],
+    list[int],
+    list[int],
+    list[float],
+    list[float],
+    float,
+    float,
+]:
+    """Execute the Blood layout kernel over contiguous C-backed array buffers."""
+    lib = _load_lib()
+    n = len(widths)
+    m = len(edge_src)
+    bend_cap = m * 2
+
+    w_arr = array("d", widths)
+    h_arr = array("d", heights)
+    src_arr = array("I", edge_src)
+    tgt_arr = array("I", edge_tgt)
+
+    c_w = (ctypes.c_double * n).from_buffer(w_arr) if n else None
+    c_h = (ctypes.c_double * n).from_buffer(h_arr) if n else None
+    c_src = (ctypes.c_uint32 * m).from_buffer(src_arr) if m else None
+    c_tgt = (ctypes.c_uint32 * m).from_buffer(tgt_arr) if m else None
+
+    out_x_arr = array("d", [0.0]) * n
+    out_y_arr = array("d", [0.0]) * n
+    out_bs_arr = array("I", [0]) * m
+    out_bl_arr = array("I", [0]) * m
+    out_bx_arr = array("d", [0.0]) * bend_cap
+    out_by_arr = array("d", [0.0]) * bend_cap
+
+    out_x = (ctypes.c_double * n).from_buffer(out_x_arr) if n else None
+    out_y = (ctypes.c_double * n).from_buffer(out_y_arr) if n else None
+    out_bs = (ctypes.c_uint32 * m).from_buffer(out_bs_arr) if m else None
+    out_bl = (ctypes.c_uint32 * m).from_buffer(out_bl_arr) if m else None
+    out_bx = (ctypes.c_double * bend_cap).from_buffer(out_bx_arr) if bend_cap else None
+    out_by = (ctypes.c_double * bend_cap).from_buffer(out_by_arr) if bend_cap else None
+
+    c_opts = _StratumOptionsC(
+        direction=int(options.direction),
+        layering=int(options.layering),
+        node_placement=int(options.node_placement),
+        crossing_sweeps=options.crossing_sweeps,
+        spacing_node_node=options.spacing_node_node,
+        spacing_between_layers=options.spacing_between_layers,
+        padding=options.padding,
+        edge_routing=int(options.edge_routing),
+        random_seed=options.random_seed,
+    )
+
+    use_constrained = constraints is not None and len(constraints) == n and any(constraints)
+    c_arr = array("B", constraints) if use_constrained and constraints else None
+    c_constraints = (ctypes.c_uint8 * n).from_buffer(c_arr) if c_arr is not None else None
+
+    if use_constrained:
+        bounds = lib.stratum_layout_constrained(
+            c_w,
+            n,
+            c_h,
+            n,
+            c_src,
+            m,
+            c_tgt,
+            m,
+            c_constraints,
+            n,
+            ctypes.byref(c_opts),
+            out_x,
+            n,
+            out_y,
+            n,
+            out_bs,
+            m,
+            out_bl,
+            m,
+            out_bx,
+            bend_cap,
+            out_by,
+            bend_cap,
+        )
+    else:
+        entry = lib.stratum_layout_parallel if parallel else lib.stratum_layout_flat
+        bounds = entry(
+            c_w,
+            n,
+            c_h,
+            n,
+            c_src,
+            m,
+            c_tgt,
+            m,
+            ctypes.byref(c_opts),
+            out_x,
+            n,
+            out_y,
+            n,
+            out_bs,
+            m,
+            out_bl,
+            m,
+            out_bx,
+            bend_cap,
+            out_by,
+            bend_cap,
+        )
+
+    trap_code = int(lib.blood_last_trap_code())
+    if trap_code != 0:
+        raw_msg = lib.blood_last_trap_msg()
+        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
+        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+
+    if bounds.status != 0:
+        raise StratumNativeError(f"stratum_layout_flat failed with status {bounds.status}")
+
+    total_bends = int(bounds.total_bends)
+    if total_bends > bend_cap:
+        # Re-run once with exact bend buffer size for long-edge dummy chains or self-loops.
+        del out_bx, out_by
+        out_bx_arr = array("d", [0.0]) * total_bends
+        out_by_arr = array("d", [0.0]) * total_bends
+        out_bx = (ctypes.c_double * total_bends).from_buffer(out_bx_arr)
+        out_by = (ctypes.c_double * total_bends).from_buffer(out_by_arr)
+        if use_constrained:
+            bounds = lib.stratum_layout_constrained(
+                c_w,
+                n,
+                c_h,
+                n,
+                c_src,
+                m,
+                c_tgt,
+                m,
+                c_constraints,
+                n,
+                ctypes.byref(c_opts),
+                out_x,
+                n,
+                out_y,
+                n,
+                out_bs,
+                m,
+                out_bl,
+                m,
+                out_bx,
+                total_bends,
+                out_by,
+                total_bends,
+            )
+        else:
+            bounds = entry(
+                c_w,
+                n,
+                c_h,
+                n,
+                c_src,
+                m,
+                c_tgt,
+                m,
+                ctypes.byref(c_opts),
+                out_x,
+                n,
+                out_y,
+                n,
+                out_bs,
+                m,
+                out_bl,
+                m,
+                out_bx,
+                total_bends,
+                out_by,
+                total_bends,
+            )
+        if bounds.status != 0:
+            raise StratumNativeError(
+                f"stratum_layout_flat retry failed with status {bounds.status}"
+            )
+
+    del out_bx, out_by
+    if total_bends < len(out_bx_arr):
+        del out_bx_arr[total_bends:]
+        del out_by_arr[total_bends:]
+
+    return (
+        out_x_arr.tolist(),
+        out_y_arr.tolist(),
+        out_bs_arr.tolist(),
+        out_bl_arr.tolist(),
+        out_bx_arr.tolist(),
+        out_by_arr.tolist(),
+        float(bounds.width),
+        float(bounds.height),
+    )
+
+
+def run_layout_buffers(
+    widths: BufferLike,
+    heights: BufferLike,
+    edge_src: BufferLike,
+    edge_tgt: BufferLike,
+    options: LayoutOptions | None = None,
+    *,
+    parallel: bool = False,
+    constraints: BufferLike | None = None,
+) -> BufferLayoutResult:
+    """Zero-copy layout over contiguous float64, uint32, and optional uint8 buffers.
+
+    Accepts ``array.array``, ``memoryview``, NumPy ``ndarray`` (float64/uint32/uint8),
+    or any C-contiguous PEP 3118 buffer without copying through Python lists.
+    """
+    lib = _load_lib()
+    opts = options or LayoutOptions()
+
+    w_mv = memoryview(widths)
+    h_mv = memoryview(heights)
+    s_mv = memoryview(edge_src)
+    t_mv = memoryview(edge_tgt)
+
+    n = len(w_mv)
+    m = len(s_mv)
+    if len(h_mv) != n:
+        raise ValueError(f"widths ({n}) and heights ({len(h_mv)}) length mismatch")
+    if len(t_mv) != m:
+        raise ValueError(f"edge_src ({m}) and edge_tgt ({len(t_mv)}) length mismatch")
+
+    c_w = _as_c_double_ptr(widths, n)
+    c_h = _as_c_double_ptr(heights, n)
+    c_src = _as_c_u32_ptr(edge_src, m)
+    c_tgt = _as_c_u32_ptr(edge_tgt, m)
+    c_constraints = _as_c_u8_ptr(constraints, n) if constraints is not None else None
+    use_constrained = c_constraints is not None and n > 0
+
+    out_x_arr = array("d", [0.0]) * n
+    out_y_arr = array("d", [0.0]) * n
+    out_bs_arr = array("I", [0]) * m
+    out_bl_arr = array("I", [0]) * m
+    bend_cap = m * 2
+    out_bx_arr = array("d", [0.0]) * bend_cap
+    out_by_arr = array("d", [0.0]) * bend_cap
+
+    c_ox = (ctypes.c_double * n).from_buffer(out_x_arr) if n else None
+    c_oy = (ctypes.c_double * n).from_buffer(out_y_arr) if n else None
+    c_bs = (ctypes.c_uint32 * m).from_buffer(out_bs_arr) if m else None
+    c_bl = (ctypes.c_uint32 * m).from_buffer(out_bl_arr) if m else None
+    c_bx = (ctypes.c_double * bend_cap).from_buffer(out_bx_arr) if bend_cap else None
+    c_by = (ctypes.c_double * bend_cap).from_buffer(out_by_arr) if bend_cap else None
+
+    c_opts = _StratumOptionsC(
+        direction=int(opts.direction),
+        layering=int(opts.layering),
+        node_placement=int(opts.node_placement),
+        crossing_sweeps=opts.crossing_sweeps,
+        spacing_node_node=opts.spacing_node_node,
+        spacing_between_layers=opts.spacing_between_layers,
+        padding=opts.padding,
+        edge_routing=int(opts.edge_routing),
+        random_seed=opts.random_seed,
+    )
+
+    if use_constrained:
+        bounds = lib.stratum_layout_constrained(
+            c_w,
+            n,
+            c_h,
+            n,
+            c_src,
+            m,
+            c_tgt,
+            m,
+            c_constraints,
+            n,
+            ctypes.byref(c_opts),
+            c_ox,
+            n,
+            c_oy,
+            n,
+            c_bs,
+            m,
+            c_bl,
+            m,
+            c_bx,
+            bend_cap,
+            c_by,
+            bend_cap,
+        )
+    else:
+        entry = lib.stratum_layout_parallel if parallel else lib.stratum_layout_flat
+        bounds = entry(
+            c_w,
+            n,
+            c_h,
+            n,
+            c_src,
+            m,
+            c_tgt,
+            m,
+            ctypes.byref(c_opts),
+            c_ox,
+            n,
+            c_oy,
+            n,
+            c_bs,
+            m,
+            c_bl,
+            m,
+            c_bx,
+            bend_cap,
+            c_by,
+            bend_cap,
+        )
+
+    trap_code = int(lib.blood_last_trap_code())
+    if trap_code != 0:
+        raw_msg = lib.blood_last_trap_msg()
+        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
+        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+
+    if bounds.status != 0:
+        raise StratumNativeError(f"stratum_layout_flat failed with status {bounds.status}")
+
+    total_bends = int(bounds.total_bends)
+    if total_bends > bend_cap:
+        del c_bx, c_by
+        out_bx_arr = array("d", [0.0]) * total_bends
+        out_by_arr = array("d", [0.0]) * total_bends
+        c_bx = (ctypes.c_double * total_bends).from_buffer(out_bx_arr)
+        c_by = (ctypes.c_double * total_bends).from_buffer(out_by_arr)
+        if use_constrained:
+            bounds = lib.stratum_layout_constrained(
+                c_w,
+                n,
+                c_h,
+                n,
+                c_src,
+                m,
+                c_tgt,
+                m,
+                c_constraints,
+                n,
+                ctypes.byref(c_opts),
+                c_ox,
+                n,
+                c_oy,
+                n,
+                c_bs,
+                m,
+                c_bl,
+                m,
+                c_bx,
+                total_bends,
+                c_by,
+                total_bends,
+            )
+        else:
+            bounds = entry(
+                c_w,
+                n,
+                c_h,
+                n,
+                c_src,
+                m,
+                c_tgt,
+                m,
+                ctypes.byref(c_opts),
+                c_ox,
+                n,
+                c_oy,
+                n,
+                c_bs,
+                m,
+                c_bl,
+                m,
+                c_bx,
+                total_bends,
+                c_by,
+                total_bends,
+            )
+        if bounds.status != 0:
+            raise StratumNativeError(
+                f"stratum_layout_flat retry failed with status {bounds.status}"
+            )
+
+    del c_bx, c_by
+    if total_bends < len(out_bx_arr):
+        del out_bx_arr[total_bends:]
+        del out_by_arr[total_bends:]
+
+    return BufferLayoutResult(
+        x=out_x_arr,
+        y=out_y_arr,
+        bend_start=out_bs_arr,
+        bend_len=out_bl_arr,
+        bend_x=out_bx_arr,
+        bend_y=out_by_arr,
+        width=float(bounds.width),
+        height=float(bounds.height),
+    )

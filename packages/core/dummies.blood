@@ -1,0 +1,168 @@
+namespace stratum_core
+
+// Long-Edge Dummy Splitting (#15):
+// Splits DAG edges with layer span > 1 into compact dummy nodes (size 0x0) in each
+// intermediate layer, rebuilding the DAG CSR into a proper layered graph where every
+// edge connects adjacent layers (layer[v] == layer[u] + 1).
+//
+// Fast path: if no edge has span > 1, returns `n` immediately with zero extra work.
+
+pub fn split_long_edges(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+) -> u64 {
+    let m = edge_src.len()
+    reset_fill_u32(mut ws.edge_dummy_start, m, 0u32)
+    reset_fill_u32(mut ws.edge_dummy_count, m, 0u32)
+
+    // Bound dummy expansion so mega-graphs with global skip connections stay O(n) time & RAM
+    // while all normal/interactive graphs (n <= 2048) get full obstacle-free dummy splitting.
+    let max_edge_dummies: u64 = if n <= 2048u64 { 64u64 } else { 4u64 }
+    let max_total_dummies: u64 = if n <= 2048u64 { 16384u64 } else { 4096u64 }
+
+    // Pass 1: count total dummy nodes needed.
+    let total_dummies: u64 = 0u64
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let a = if ws.reversed[e] == 1u8 { v } else { u }
+            let b = if ws.reversed[e] == 1u8 { u } else { v }
+            if ws.layer[b] > ws.layer[a] + 1u32 {
+                let cnt = (ws.layer[b] - ws.layer[a] - 1u32).to_u64()
+                if cnt <= max_edge_dummies && total_dummies + cnt <= max_total_dummies {
+                    ws.edge_dummy_start[e] = (n + total_dummies).to_u32()
+                    ws.edge_dummy_count[e] = cnt.to_u32()
+                    total_dummies = total_dummies + cnt
+                }
+            }
+        }
+        e = e + 1u64
+    }
+
+    if total_dummies == 0u64 {
+        return n
+    }
+
+    let ext_n = n + total_dummies
+
+    // Extend node arrays (prim_size, sec_size, layer) with compact 0x0 dummy nodes.
+    ws.prim_size.reserve(total_dummies)
+    ws.sec_size.reserve(total_dummies)
+    ws.layer.reserve(total_dummies)
+
+    e = 0u64
+    while e < m {
+        let cnt = ws.edge_dummy_count[e].to_u64()
+        if cnt > 0u64 {
+            let u = edge_src[e].to_u64()
+            let v = edge_tgt[e].to_u64()
+            let a = if ws.reversed[e] == 1u8 { v } else { u }
+            let base_layer = ws.layer[a]
+            let d: u64 = 0u64
+            while d < cnt {
+                ws.prim_size.push(0.0)
+                ws.sec_size.push(0.0)
+                ws.layer.push(base_layer + 1u32 + d.to_u32())
+                d = d + 1u64
+            }
+        }
+        e = e + 1u64
+    }
+
+    // Rebuild proper-layered forward & backward DAG CSRs over ext_n nodes.
+    reset_fill_u32(mut ws.dag_out_deg, ext_n, 0u32)
+    reset_fill_u32(mut ws.dag_in_deg, ext_n, 0u32)
+
+    e = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let a = if ws.reversed[e] == 1u8 { v } else { u }
+            let b = if ws.reversed[e] == 1u8 { u } else { v }
+            let cnt = ws.edge_dummy_count[e].to_u64()
+            if cnt == 0u64 {
+                ws.dag_out_deg[a] = ws.dag_out_deg[a] + 1u32
+                ws.dag_in_deg[b] = ws.dag_in_deg[b] + 1u32
+            } else {
+                let d0 = ws.edge_dummy_start[e].to_u64()
+                ws.dag_out_deg[a] = ws.dag_out_deg[a] + 1u32
+                ws.dag_in_deg[d0] = ws.dag_in_deg[d0] + 1u32
+                let d: u64 = 0u64
+                while d + 1u64 < cnt {
+                    ws.dag_out_deg[d0 + d] = ws.dag_out_deg[d0 + d] + 1u32
+                    ws.dag_in_deg[d0 + d + 1u64] = ws.dag_in_deg[d0 + d + 1u64] + 1u32
+                    d = d + 1u64
+                }
+                let dlast = d0 + cnt - 1u64
+                ws.dag_out_deg[dlast] = ws.dag_out_deg[dlast] + 1u32
+                ws.dag_in_deg[b] = ws.dag_in_deg[b] + 1u32
+            }
+        }
+        e = e + 1u64
+    }
+
+    reset_fill_u32(mut ws.dag_out_off, ext_n + 1u64, 0u32)
+    reset_fill_u32(mut ws.dag_in_off, ext_n + 1u64, 0u32)
+    let i: u64 = 0u64
+    while i < ext_n {
+        ws.dag_out_off[i + 1u64] = ws.dag_out_off[i] + ws.dag_out_deg[i]
+        ws.dag_in_off[i + 1u64] = ws.dag_in_off[i] + ws.dag_in_deg[i]
+        i = i + 1u64
+    }
+
+    let ext_m = ws.dag_out_off[ext_n].to_u64()
+    reset_fill_u32(mut ws.dag_out_to, ext_m, 0u32)
+    reset_fill_u32(mut ws.dag_in_from, ext_m, 0u32)
+
+    ws.out_cur.clear()
+    ws.out_cur.reserve(ext_n)
+    ws.in_cur.clear()
+    ws.in_cur.reserve(ext_n)
+    i = 0u64
+    while i < ext_n {
+        ws.out_cur.push(ws.dag_out_off[i])
+        ws.in_cur.push(ws.dag_in_off[i])
+        i = i + 1u64
+    }
+
+    e = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let a = if ws.reversed[e] == 1u8 { v } else { u }
+            let b = if ws.reversed[e] == 1u8 { u } else { v }
+            let cnt = ws.edge_dummy_count[e].to_u64()
+            if cnt == 0u64 {
+                push_dag_arc(mut ws, a, b)
+            } else {
+                let d0 = ws.edge_dummy_start[e].to_u64()
+                push_dag_arc(mut ws, a, d0)
+                let d: u64 = 0u64
+                while d + 1u64 < cnt {
+                    push_dag_arc(mut ws, d0 + d, d0 + d + 1u64)
+                    d = d + 1u64
+                }
+                push_dag_arc(mut ws, d0 + cnt - 1u64, b)
+            }
+        }
+        e = e + 1u64
+    }
+
+    ext_n
+}
+
+priv fn push_dag_arc(mut ws: LayoutWorkspace, a: u64, b: u64) {
+    let os = ws.out_cur[a].to_u64()
+    ws.dag_out_to[os] = b.to_u32()
+    ws.out_cur[a] = ws.out_cur[a] + 1u32
+
+    let islot = ws.in_cur[b].to_u64()
+    ws.dag_in_from[islot] = a.to_u32()
+    ws.in_cur[b] = ws.in_cur[b] + 1u32
+}

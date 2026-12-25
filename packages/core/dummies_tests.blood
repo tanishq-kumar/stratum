@@ -1,0 +1,92 @@
+namespace stratum_core
+
+// Tests for long-edge dummy splitting and obstacle-free multi-segment routing (#15).
+
+priv fn point_inside_box(px: f64, py: f64, x: f64, y: f64, w: f64, h: f64) -> bool {
+    let eps = 1e-6
+    px > x + eps && px < x + w - eps && py > y + eps && py < y + h - eps
+}
+
+test "dummies: 3-layer bypass edge routes around middle node without intersecting it" {
+    // 0 -> 1 -> 2 -> 3 plus long edge 0 -> 3 (span = 3, needs 2 dummy nodes in layers 1 & 2).
+    let n: u64 = 4u64
+    let w: Vec<f64> = [100.0, 100.0, 100.0, 100.0]
+    let h: Vec<f64> = [40.0, 40.0, 40.0, 40.0]
+    let src: Vec<u32> = [0u32, 1u32, 2u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32, 3u32]
+    let m = src.len()
+
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(16u64, 0.0)
+    let by = Vec.filled<f64>(16u64, 0.0)
+
+    let res = layout_flat(w, h, src, tgt, default_options(), mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    assert res.status == 0i32
+
+    // Edge 3 (0 -> 3) spans layers 0 -> 3 so it must have exactly 2 dummy waypoints.
+    assert bl[3u64] == 2u32
+    let start = bs[3u64].to_u64()
+    let d0x = bx[start]
+    let d0y = by[start]
+    let d1x = bx[start + 1u64]
+    let d1y = by[start + 1u64]
+
+    // Dummy waypoints must advance monotonically along X and stay strictly outside all real nodes!
+    assert d0x < d1x
+    let i: u64 = 0u64
+    while i < n {
+        assert !point_inside_box(d0x, d0y, ox[i], oy[i], w[i], h[i])
+        assert !point_inside_box(d1x, d1y, ox[i], oy[i], w[i], h[i])
+        i = i + 1u64
+    }
+}
+
+test "property: long-edge dummy waypoints never fall inside any real node" (seed: u64, mut random: std.Tape) {
+    let n = random.pick(12u64) + 3u64
+    let m = random.pick(20u64) + 2u64
+    let w = Vec.with_capacity<f64>(n)
+    let h = Vec.with_capacity<f64>(n)
+    let i: u64 = 0u64
+    while i < n {
+        w.push((random.pick(80u64) + 20u64).to_f64())
+        h.push((random.pick(50u64) + 20u64).to_f64())
+        i = i + 1u64
+    }
+    let src = Vec.with_capacity<u32>(m)
+    let tgt = Vec.with_capacity<u32>(m)
+    let e: u64 = 0u64
+    while e < m {
+        let a = random.pick(n - 1u64)
+        let b = a + 1u64 + random.pick(n - 1u64 - a)
+        src.push(a.to_u32())
+        tgt.push(b.to_u32())
+        e = e + 1u64
+    }
+
+    let opts = default_options()
+    opts.direction = random.pick(4u64).to_u32()
+    opts.edge_routing = 1u32 // polyline: only long-edge dummy waypoints emit bends
+
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(m * n, 0.0)
+    let by = Vec.filled<f64>(m * n, 0.0)
+
+    let res = layout_flat(w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    assert res.status == 0i32
+
+    let b: u64 = 0u64
+    while b < res.total_bends {
+        i = 0u64
+        while i < n {
+            assert !point_inside_box(bx[b], by[b], ox[i], oy[i], w[i], h[i])
+            i = i + 1u64
+        }
+        b = b + 1u64
+    }
+}

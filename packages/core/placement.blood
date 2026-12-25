@@ -1,0 +1,377 @@
+namespace stratum_core
+
+// Phase 4: Coordinate Assignment
+// - node_placement == 0: Balanced centered overlap-free packing
+// - node_placement == 1: Brandes-Kopf (4-direction median alignment + compaction + balance)
+// Plus direction transforms for RIGHT / LEFT / DOWN / UP.
+
+@derive(Copy)
+pub struct CanvasSize {
+    pub width: f64
+    pub height: f64
+}
+
+pub fn assign_coordinates(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    num_layers: u64,
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+) -> CanvasSize {
+    let vertical = opts.direction == 2u32 || opts.direction == 3u32
+    let reverse_primary = opts.direction == 1u32 || opts.direction == 3u32
+
+    reset_fill_f64(mut ws.layer_max_prim, num_layers, 0.0)
+    reset_fill_f64(mut ws.layer_total_sec, num_layers, 0.0)
+    let max_layer_sec: f64 = 0.0
+
+    let l_idx: u64 = 0u64
+    while l_idx < num_layers {
+        let start = ws.layer_off[l_idx].to_u64()
+        let end_l = ws.layer_off[l_idx + 1u64].to_u64()
+        let mp: f64 = 0.0
+        let ts: f64 = 0.0
+        let k = start
+        while k < end_l {
+            let u = ws.layer_nodes[k].to_u64()
+            if ws.prim_size[u] > mp {
+                mp = ws.prim_size[u]
+            }
+            if k > start {
+                ts = ts + opts.spacing_node_node
+            }
+            ts = ts + ws.sec_size[u]
+            k = k + 1u64
+        }
+        ws.layer_max_prim[l_idx] = mp
+        ws.layer_total_sec[l_idx] = ts
+        if ts > max_layer_sec {
+            max_layer_sec = ts
+        }
+        l_idx = l_idx + 1u64
+    }
+
+    reset_fill_f64(mut ws.layer_prim_pos, num_layers, 0.0)
+    let cur_prim: f64 = opts.padding
+    l_idx = 0u64
+    while l_idx < num_layers {
+        ws.layer_prim_pos[l_idx] = cur_prim
+        cur_prim = cur_prim + ws.layer_max_prim[l_idx] + opts.spacing_between_layers
+        l_idx = l_idx + 1u64
+    }
+    let total_prim = cur_prim - opts.spacing_between_layers + opts.padding
+
+    reset_fill_f64(mut ws.prim_coord, n, 0.0)
+    reset_fill_f64(mut ws.sec_coord, n, 0.0)
+
+    // Primary axis coordinates: centered inside each layer band.
+    l_idx = 0u64
+    while l_idx < num_layers {
+        let start = ws.layer_off[l_idx].to_u64()
+        let end_l = ws.layer_off[l_idx + 1u64].to_u64()
+        let p_base = ws.layer_prim_pos[l_idx]
+        let p_max = ws.layer_max_prim[l_idx]
+        let k = start
+        while k < end_l {
+            let u = ws.layer_nodes[k].to_u64()
+            ws.prim_coord[u] = p_base + (p_max - ws.prim_size[u]) * 0.5
+            k = k + 1u64
+        }
+        l_idx = l_idx + 1u64
+    }
+
+    // Secondary axis coordinates.
+    let total_sec: f64 = if opts.node_placement == 1u32 {
+        place_brandes_koepf(mut ws, n, num_layers, opts.spacing_node_node, opts.padding)
+    } else {
+        place_simple_centered(mut ws, num_layers, max_layer_sec, opts.spacing_node_node, opts.padding)
+    }
+
+    reset_fill_f64(mut ws.ext_out_x, n, 0.0)
+    reset_fill_f64(mut ws.ext_out_y, n, 0.0)
+    let i: u64 = 0u64
+    while i < n {
+        let p_val = if reverse_primary {
+            total_prim - ws.prim_coord[i] - ws.prim_size[i]
+        } else {
+            ws.prim_coord[i]
+        }
+        let xv = if vertical { ws.sec_coord[i] } else { p_val }
+        let yv = if vertical { p_val } else { ws.sec_coord[i] }
+        ws.ext_out_x[i] = xv
+        ws.ext_out_y[i] = yv
+        if i < out_x.len() {
+            out_x[i] = xv
+            out_y[i] = yv
+        }
+        i = i + 1u64
+    }
+
+    CanvasSize {
+        width: if vertical { total_sec } else { total_prim },
+        height: if vertical { total_prim } else { total_sec },
+    }
+}
+
+priv fn place_simple_centered(
+    mut ws: LayoutWorkspace,
+    num_layers: u64,
+    max_layer_sec: f64,
+    spacing: f64,
+    padding: f64,
+) -> f64 {
+    let l_idx: u64 = 0u64
+    while l_idx < num_layers {
+        let start = ws.layer_off[l_idx].to_u64()
+        let end_l = ws.layer_off[l_idx + 1u64].to_u64()
+        let cur_s = padding + (max_layer_sec - ws.layer_total_sec[l_idx]) * 0.5
+        let k = start
+        while k < end_l {
+            let u = ws.layer_nodes[k].to_u64()
+            ws.sec_coord[u] = cur_s
+            cur_s = cur_s + ws.sec_size[u] + spacing
+            k = k + 1u64
+        }
+        l_idx = l_idx + 1u64
+    }
+    max_layer_sec + 2.0 * padding
+}
+
+// Brandes-Kopf 4-pass alignment + compaction + median-of-4 balance + overlap legalization.
+priv fn place_brandes_koepf(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    num_layers: u64,
+    spacing: f64,
+    padding: f64,
+) -> f64 {
+    reset_fill_f64(mut ws.bk_pass0, n, 0.0)
+    reset_fill_f64(mut ws.bk_pass1, n, 0.0)
+    reset_fill_f64(mut ws.bk_pass2, n, 0.0)
+    reset_fill_f64(mut ws.bk_pass3, n, 0.0)
+
+    bk_single_pass(mut ws, n, num_layers, spacing, true, true)
+    let i: u64 = 0u64
+    while i < n { ws.bk_pass0[i] = ws.bk_x[i]; i = i + 1u64 }
+
+    bk_single_pass(mut ws, n, num_layers, spacing, true, false)
+    i = 0u64
+    while i < n { ws.bk_pass1[i] = ws.bk_x[i]; i = i + 1u64 }
+
+    bk_single_pass(mut ws, n, num_layers, spacing, false, true)
+    i = 0u64
+    while i < n { ws.bk_pass2[i] = ws.bk_x[i]; i = i + 1u64 }
+
+    bk_single_pass(mut ws, n, num_layers, spacing, false, false)
+    i = 0u64
+    while i < n { ws.bk_pass3[i] = ws.bk_x[i]; i = i + 1u64 }
+
+    // Balance: average of the two middle values across the 4 passes per node.
+    i = 0u64
+    while i < n {
+        let a = ws.bk_pass0[i]
+        let b = ws.bk_pass1[i]
+        let c = ws.bk_pass2[i]
+        let d = ws.bk_pass3[i]
+        // 4-element sorting network to get the middle two values (b, c).
+        if a > b { let t = a; a = b; b = t }
+        if c > d { let t = c; c = d; d = t }
+        if a > c { let t = a; a = c; c = t }
+        if b > d { let t = b; b = d; d = t }
+        if b > c { let t = b; b = c; c = t }
+        ws.sec_coord[i] = (b + c) * 0.5
+        i = i + 1u64
+    }
+
+    // Legalize per-layer order to strictly guarantee zero overlaps + normalize to padding.
+    let l_idx: u64 = 0u64
+    while l_idx < num_layers {
+        let start = ws.layer_off[l_idx].to_u64()
+        let end_l = ws.layer_off[l_idx + 1u64].to_u64()
+        if start + 1u64 < end_l {
+            let k = start + 1u64
+            while k < end_l {
+                let prev = ws.layer_nodes[k - 1u64].to_u64()
+                let cur = ws.layer_nodes[k].to_u64()
+                let min_pos = ws.sec_coord[prev] + ws.sec_size[prev] + spacing
+                if ws.sec_coord[cur] < min_pos {
+                    ws.sec_coord[cur] = min_pos
+                }
+                k = k + 1u64
+            }
+        }
+        l_idx = l_idx + 1u64
+    }
+
+    let min_s: f64 = 1e30
+    i = 0u64
+    while i < n {
+        if ws.sec_coord[i] < min_s {
+            min_s = ws.sec_coord[i]
+        }
+        i = i + 1u64
+    }
+    let max_end: f64 = 0.0
+    i = 0u64
+    while i < n {
+        ws.sec_coord[i] = ws.sec_coord[i] - min_s + padding
+        let end_s = ws.sec_coord[i] + ws.sec_size[i]
+        if end_s > max_end {
+            max_end = end_s
+        }
+        i = i + 1u64
+    }
+    max_end + padding
+}
+
+priv fn bk_single_pass(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    num_layers: u64,
+    spacing: f64,
+    downward: bool,
+    left_to_right: bool,
+) {
+    reset_fill_u32(mut ws.bk_root, n, 0u32)
+    reset_fill_u32(mut ws.bk_align, n, 0u32)
+    let i: u64 = 0u64
+    while i < n {
+        ws.bk_root[i] = i.to_u32()
+        ws.bk_align[i] = i.to_u32()
+        i = i + 1u64
+    }
+
+    // 1. Vertical alignment: align each node with its upper (or lower) median neighbor.
+    let step: u64 = 1u64
+    while step < num_layers {
+        let l = if downward { step } else { num_layers - 1u64 - step }
+        let start = ws.layer_off[l].to_u64()
+        let end_l = ws.layer_off[l + 1u64].to_u64()
+        let layer_len = end_l - start
+        let r_bound: i64 = if left_to_right { -1i64 } else { 2147483647i64 }
+
+        let idx_in_l: u64 = 0u64
+        while idx_in_l < layer_len {
+            let k = if left_to_right { start + idx_in_l } else { end_l - 1u64 - idx_in_l }
+            let v = ws.layer_nodes[k].to_u64()
+
+            // Collect adjacent-layer neighbors sorted by pos_in_layer.
+            ws.bk_nbrs.clear()
+            if downward {
+                let e = ws.dag_in_off[v].to_u64()
+                let e_end = ws.dag_in_off[v + 1u64].to_u64()
+                while e < e_end {
+                    let u = ws.dag_in_from[e].to_u64()
+                    if ws.layer[u].to_u64() + 1u64 == l {
+                        ws.bk_nbrs.push(u.to_u32())
+                    }
+                    e = e + 1u64
+                }
+            } else {
+                let e = ws.dag_out_off[v].to_u64()
+                let e_end = ws.dag_out_off[v + 1u64].to_u64()
+                while e < e_end {
+                    let u = ws.dag_out_to[e].to_u64()
+                    if ws.layer[u].to_u64() == l + 1u64 {
+                        ws.bk_nbrs.push(u.to_u32())
+                    }
+                    e = e + 1u64
+                }
+            }
+
+            let d = ws.bk_nbrs.len()
+            if d > 0u64 {
+                // Sort neighbors by pos_in_layer.
+                let a: u64 = 1u64
+                while a < d {
+                    let kn = ws.bk_nbrs[a]
+                    let kp = ws.pos_in_layer[kn.to_u64()]
+                    let j = a
+                    while j > 0u64 && ws.pos_in_layer[ws.bk_nbrs[j - 1u64].to_u64()] > kp {
+                        ws.bk_nbrs[j] = ws.bk_nbrs[j - 1u64]
+                        j = j - 1u64
+                    }
+                    ws.bk_nbrs[j] = kn
+                    a = a + 1u64
+                }
+
+                let m1 = (d - 1u64) / 2u64
+                let m2 = d / 2u64
+                let first_m = if left_to_right { m1 } else { m2 }
+                let second_m = if left_to_right { m2 } else { m1 }
+
+                let try_idx: u64 = 0u64
+                while try_idx < 2u64 {
+                    let mi = if try_idx == 0u64 { first_m } else { second_m }
+                    if try_idx == 0u64 || first_m != second_m {
+                        let u = ws.bk_nbrs[mi].to_u64()
+                        let upos = ws.pos_in_layer[u].to_i64()
+                        let valid = if left_to_right { upos > r_bound } else { upos < r_bound }
+                        if ws.bk_align[v].to_u64() == v && valid {
+                            ws.bk_align[u] = v.to_u32()
+                            ws.bk_root[v] = ws.bk_root[u]
+                            ws.bk_align[v] = ws.bk_root[v]
+                            r_bound = upos
+                            break
+                        }
+                    }
+                    try_idx = try_idx + 1u64
+                }
+            }
+            idx_in_l = idx_in_l + 1u64
+        }
+        step = step + 1u64
+    }
+
+    // 2. Horizontal compaction: assign coordinates per block respecting layer order.
+    reset_fill_f64(mut ws.bk_x, n, 0.0)
+    reset_fill_u8(mut ws.bk_placed, n, 0u8)
+
+    let l_idx: u64 = 0u64
+    while l_idx < num_layers {
+        let l = if downward { l_idx } else { num_layers - 1u64 - l_idx }
+        let start = ws.layer_off[l].to_u64()
+        let end_l = ws.layer_off[l + 1u64].to_u64()
+        let layer_len = end_l - start
+        let cursor: f64 = 0.0
+        let idx_in_l: u64 = 0u64
+        while idx_in_l < layer_len {
+            let k = if left_to_right { start + idx_in_l } else { end_l - 1u64 - idx_in_l }
+            let v = ws.layer_nodes[k].to_u64()
+            let r = ws.bk_root[v].to_u64()
+            let pos = if ws.bk_placed[r] == 1u8 {
+                let candidate = ws.bk_x[r]
+                if candidate > cursor { candidate } else { cursor }
+            } else {
+                cursor
+            }
+            ws.bk_x[r] = pos
+            ws.bk_placed[r] = 1u8
+            ws.bk_x[v] = pos
+            cursor = pos + ws.sec_size[v] + spacing
+            idx_in_l = idx_in_l + 1u64
+        }
+        l_idx = l_idx + 1u64
+    }
+
+    // Propagate final root coordinates and flip sign for right-to-left passes.
+    let max_x: f64 = 0.0
+    i = 0u64
+    while i < n {
+        let r = ws.bk_root[i].to_u64()
+        ws.bk_x[i] = ws.bk_x[r]
+        let end_x = ws.bk_x[i] + ws.sec_size[i]
+        if end_x > max_x {
+            max_x = end_x
+        }
+        i = i + 1u64
+    }
+    if !left_to_right {
+        i = 0u64
+        while i < n {
+            ws.bk_x[i] = max_x - ws.bk_x[i] - ws.sec_size[i]
+            i = i + 1u64
+        }
+    }
+}

@@ -1,0 +1,256 @@
+/**
+ * Clean-room ELK JSON compatible adapter for Stratum (Blood WASM).
+ *
+ * Usage:
+ *   import ELK from "strtm/elk";
+ *   const elk = new ELK();
+ *   const laidOut = await elk.layout(elkGraph);
+ */
+
+import { initStratum, layout, layoutCompound } from "./index.mjs";
+
+function getOpt(opts, shortKey, longKey) {
+  if (!opts) return undefined;
+  if (opts[shortKey] !== undefined) return opts[shortKey];
+  if (longKey && opts[longKey] !== undefined) return opts[longKey];
+  return undefined;
+}
+
+function parseElkPadding(raw) {
+  if (raw == null) return undefined;
+  if (typeof raw === "number") return raw;
+  const s = String(raw).trim();
+  const num = Number(s);
+  if (Number.isFinite(num)) return num;
+  const matches = s.match(/[-+]?\d*\.?\d+/g);
+  if (matches && matches.length > 0) {
+    const vals = matches.map(Number).filter(Number.isFinite);
+    if (vals.length > 0) return Math.max(...vals);
+  }
+  return undefined;
+}
+
+function parseElkOptions(rawOpts) {
+  const out = {};
+  if (!rawOpts) return out;
+
+  const dir = getOpt(rawOpts, "elk.direction", "org.eclipse.elk.direction");
+  if (dir != null) out.direction = String(dir);
+
+  const routing = getOpt(rawOpts, "elk.edgeRouting", "org.eclipse.elk.edgeRouting");
+  if (routing != null) out.edgeRouting = String(routing);
+
+  const snn = getOpt(rawOpts, "elk.spacing.nodeNode", "org.eclipse.elk.spacing.nodeNode");
+  if (snn != null) out.spacingNodeNode = Number(snn);
+
+  const sbl = getOpt(
+    rawOpts,
+    "elk.layered.spacing.nodeNodeBetweenLayers",
+    "org.eclipse.elk.layered.spacing.nodeNodeBetweenLayers",
+  );
+  if (sbl != null) out.spacingBetweenLayers = Number(sbl);
+
+  const layering = getOpt(
+    rawOpts,
+    "elk.layered.layering.strategy",
+    "org.eclipse.elk.layered.layering.strategy",
+  );
+  if (layering != null) {
+    const norm = String(layering).toUpperCase();
+    if (norm.includes("SIMPLEX")) out.layering = "NETWORK_SIMPLEX";
+    else if (norm.includes("LONGEST")) out.layering = "LONGEST_PATH";
+  }
+
+  const placement = getOpt(
+    rawOpts,
+    "elk.layered.nodePlacement.strategy",
+    "org.eclipse.elk.layered.nodePlacement.strategy",
+  );
+  if (placement != null) {
+    const norm = String(placement).toUpperCase();
+    if (norm.includes("BRANDES") || norm.includes("KOEPF")) out.nodePlacement = "BRANDES_KOEPF";
+    else if (norm.includes("SIMPLE")) out.nodePlacement = "SIMPLE";
+  }
+
+  const thoroughness = getOpt(
+    rawOpts,
+    "elk.layered.thoroughness",
+    "org.eclipse.elk.layered.thoroughness",
+  );
+  if (thoroughness != null) out.thoroughness = Number(thoroughness);
+
+  const pad = parseElkPadding(getOpt(rawOpts, "elk.padding", "org.eclipse.elk.padding"));
+  if (pad != null) out.padding = pad;
+
+  return out;
+}
+
+function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW, defaultH) {
+  let hasCompound = false;
+  const children = node.children ?? [];
+  for (const child of children) {
+    const cid = String(child.id);
+    const entry = {
+      id: cid,
+      width: Number(child.width ?? defaultW),
+      height: Number(child.height ?? defaultH),
+    };
+    if (parentId !== null) {
+      entry.parentId = parentId;
+      hasCompound = true;
+    }
+    if (Array.isArray(child.ports) && child.ports.length > 0) {
+      entry.ports = child.ports.map((p) => {
+        const pid = String(p.id);
+        portOwner.set(pid, cid);
+        const side =
+          getOpt(p.layoutOptions, "elk.port.side", "org.eclipse.elk.port.side") ??
+          p.side ??
+          "EAST";
+        const spec = { id: pid, side: String(side) };
+        if (p.offset != null) spec.offset = Number(p.offset);
+        return spec;
+      });
+    }
+    outNodes.push(entry);
+    if (Array.isArray(child.children) && child.children.length > 0) {
+      hasCompound = true;
+      flattenElkTree(child, cid, outNodes, outEdges, portOwner, defaultW, defaultH);
+    }
+  }
+
+  const edges = node.edges ?? [];
+  for (let idx = 0; idx < edges.length; idx++) {
+    const edge = edges[idx];
+    const rawSrc = Array.isArray(edge.sources) && edge.sources.length > 0 ? String(edge.sources[0]) : String(edge.source);
+    const rawTgt = Array.isArray(edge.targets) && edge.targets.length > 0 ? String(edge.targets[0]) : String(edge.target);
+
+    const srcOwner = portOwner.get(rawSrc);
+    const tgtOwner = portOwner.get(rawTgt);
+    const ge = {
+      id: String(edge.id ?? `e${outEdges.length}_${idx}`),
+      source: srcOwner ?? rawSrc,
+      target: tgtOwner ?? rawTgt,
+    };
+    if (edge.sourcePort != null) ge.sourcePort = String(edge.sourcePort);
+    else if (srcOwner) ge.sourcePort = rawSrc;
+
+    if (edge.targetPort != null) ge.targetPort = String(edge.targetPort);
+    else if (tgtOwner) ge.targetPort = rawTgt;
+
+    outEdges.push(ge);
+  }
+
+  return hasCompound;
+}
+
+/**
+ * Synchronous ELK JSON layout (requires `await initStratum()` beforehand).
+ */
+export function elkLayout(graph, options = {}) {
+  const out = structuredClone(graph);
+  const defaultW = options.defaultWidth ?? 100;
+  const defaultH = options.defaultHeight ?? 40;
+  const flatNodes = [];
+  const flatEdges = [];
+  const portOwner = new Map();
+
+  const hasCompound = flattenElkTree(graph, null, flatNodes, flatEdges, portOwner, defaultW, defaultH);
+  if (flatNodes.length === 0) {
+    out.width = 0;
+    out.height = 0;
+    return out;
+  }
+
+  const mergedRawOpts = {
+    ...(graph.layoutOptions ?? {}),
+    ...(options.layoutOptions ?? {}),
+  };
+  const stratumOpts = {
+    ...parseElkOptions(mergedRawOpts),
+    ...options,
+  };
+
+  const res = hasCompound
+    ? layoutCompound(flatNodes, flatEdges, { ...stratumOpts, parentKey: "parentId", relativeChildren: true })
+    : layout(flatNodes, flatEdges, stratumOpts);
+
+  const posById = new Map(res.nodes.map((n) => [n.id, n]));
+  const edgeById = new Map(res.edges.map((e) => [e.id, e]));
+
+  let edgeCursor = 0;
+  function applyTree(container) {
+    for (const child of container.children ?? []) {
+      const cid = String(child.id);
+      const p = posById.get(cid);
+      if (p) {
+        child.x = p.x;
+        child.y = p.y;
+        child.width = p.width;
+        child.height = p.height;
+        if (p.ports && Array.isArray(child.ports)) {
+          const pMap = new Map(p.ports.map((pp) => [pp.id, pp]));
+          for (const cp of child.ports) {
+            const rp = pMap.get(String(cp.id));
+            if (rp) {
+              cp.x = rp.x - p.x;
+              cp.y = rp.y - p.y;
+            }
+          }
+        }
+      }
+      if (Array.isArray(child.children) && child.children.length > 0) {
+        applyTree(child);
+      }
+    }
+
+    const edges = container.edges ?? [];
+    for (let idx = 0; idx < edges.length; idx++) {
+      const edge = edges[idx];
+      const eid = String(edge.id ?? `e${edgeCursor}_${idx}`);
+      edgeCursor++;
+      const re = edgeById.get(eid);
+      if (!re) continue;
+      const sn = posById.get(re.source);
+      const tn = posById.get(re.target);
+      const sp = re.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
+      const tp = re.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
+      const section = {
+        id: `${eid}_s0`,
+        startPoint: { x: sp[0], y: sp[1] },
+        endPoint: { x: tp[0], y: tp[1] },
+      };
+      if (re.bends && re.bends.length > 0) {
+        section.bendPoints = re.bends.map(([x, y]) => ({ x, y }));
+      }
+      edge.sections = [section];
+    }
+  }
+
+  applyTree(out);
+  out.width = res.width;
+  out.height = res.height;
+  return out;
+}
+
+/**
+ * Drop-in ELK-compatible class that auto-initializes Stratum WASM on first `layout()` call.
+ */
+export class ELK {
+  constructor(options = {}) {
+    this._defaultLayoutOptions = options.defaultLayoutOptions ?? {};
+    this._variant = options.variant === "fast" ? "fast" : "size";
+  }
+
+  async layout(graph, args = {}) {
+    await initStratum({ variant: this._variant });
+    const mergedLayoutOptions = {
+      ...this._defaultLayoutOptions,
+      ...(graph.layoutOptions ?? {}),
+      ...(args.layoutOptions ?? {}),
+    };
+    return elkLayout(graph, { ...args, layoutOptions: mergedLayoutOptions });
+  }
+}
+
+export default ELK;

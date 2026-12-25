@@ -1,0 +1,8 @@
+Package {
+    name: "stratum_race"
+    version: "0.1.0"
+    entry: "stratum_race.main"
+    deps: [
+        Dep { name: "stratum_core", source: .Path { path: "../../../packages/core" }, allow_ffi: true, caps: [.Scheduler] },
+    ]
+}

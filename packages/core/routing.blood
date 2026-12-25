@@ -1,0 +1,238 @@
+namespace stratum_core
+
+// Phase 5: Edge Routing
+// - Self-loops (u == v): 4 exterior bend points arching cleanly outside the node boundary,
+//   staggered concentrically when a node has multiple self-loops.
+// - Parallel & antiparallel multi-edges: detected via existing CSR (zero allocations) and
+//   fanned into distinct perpendicular lanes so edges never overlap.
+// - Long edges (dummy_count > 0): emit multi-segment obstacle-free dummy waypoints
+//   in flow order from original edge_src[e] to edge_tgt[e].
+// - Short edges (dummy_count == 0):
+//   - edge_routing == 0: Channel-separated orthogonal routing (2 bend points)
+//   - edge_routing == 1: Polyline (0 bend points, or 1 offset midpoint for multi-edges)
+//   - edge_routing == 2: Cubic Bezier splines (2 control points)
+
+@derive(Copy)
+priv struct PairSlot {
+    rank: u64
+    total: u64
+}
+
+// Counts parallel (u -> v) and antiparallel (v -> u) edges sharing the same undirected endpoint
+// pair using the existing initial CSR without allocating any scratch memory.
+priv fn find_multi_edge_slot(ws: LayoutWorkspace, u: u64, v: u64, eid: u64) -> PairSlot {
+    let du = ws.out_off[u + 1u64].to_u64() - ws.out_off[u].to_u64()
+    let dv = ws.out_off[v + 1u64].to_u64() - ws.out_off[v].to_u64()
+    // Fast path for single outgoing edge with no reverse edge, or very high-degree hubs.
+    if (du == 1u64 && dv == 0u64) || (du + dv > 64u64) {
+        return PairSlot { rank: 0u64, total: 1u64 }
+    }
+
+    let rank: u64 = 0u64
+    let total: u64 = 0u64
+
+    let idx = ws.out_off[u].to_u64()
+    let end_u = ws.out_off[u + 1u64].to_u64()
+    while idx < end_u {
+        if ws.out_to[idx].to_u64() == v {
+            total = total + 1u64
+            if ws.out_eid[idx].to_u64() < eid {
+                rank = rank + 1u64
+            }
+        }
+        idx = idx + 1u64
+    }
+
+    let jdx = ws.out_off[v].to_u64()
+    let end_v = ws.out_off[v + 1u64].to_u64()
+    while jdx < end_v {
+        if ws.out_to[jdx].to_u64() == u {
+            total = total + 1u64
+            if ws.out_eid[jdx].to_u64() < eid {
+                rank = rank + 1u64
+            }
+        }
+        jdx = jdx + 1u64
+    }
+
+    if total == 0u64 {
+        PairSlot { rank: 0u64, total: 1u64 }
+    } else {
+        PairSlot { rank: rank, total: total }
+    }
+}
+
+pub fn route_edges(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    ext_n: u64,
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    out_x: [f64],
+    out_y: [f64],
+    edge_routing: u32,
+    vertical: bool,
+    spacing_between_layers: f64,
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let m = edge_src.len()
+    let bend_cap = if out_bend_x.len() < out_bend_y.len() { out_bend_x.len() } else { out_bend_y.len() }
+    let bend_cursor: u64 = 0u64
+    let channel_span = spacing_between_layers * 0.4
+    let multi_spacing = 16.0
+
+    reset_fill_u32(mut ws.self_loop_count, n, 0u32)
+
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        out_bend_start[e] = bend_cursor.to_u32()
+
+        if u < n && v < n && u == v {
+            // Self-loop: 4 exterior bend points forming a clean arch outside the node.
+            let loop_idx = ws.self_loop_count[u].to_u64()
+            ws.self_loop_count[u] = (loop_idx + 1u64).to_u32()
+            let pad = 18.0 + loop_idx.to_f64() * 14.0
+            let nx = out_x[u]
+            let ny = out_y[u]
+            let nw = node_w[u]
+            let nh = node_h[u]
+
+            if bend_cursor + 4u64 <= bend_cap {
+                if vertical {
+                    // Arch outside the right side of node u
+                    let rx = nx + nw + pad
+                    let near_x = nx + nw + 4.0
+                    let y1 = ny + nh * 0.25
+                    let y2 = ny + nh * 0.75
+                    out_bend_x[bend_cursor] = near_x
+                    out_bend_y[bend_cursor] = y1
+                    out_bend_x[bend_cursor + 1u64] = rx
+                    out_bend_y[bend_cursor + 1u64] = y1
+                    out_bend_x[bend_cursor + 2u64] = rx
+                    out_bend_y[bend_cursor + 2u64] = y2
+                    out_bend_x[bend_cursor + 3u64] = near_x
+                    out_bend_y[bend_cursor + 3u64] = y2
+                } else {
+                    // Arch above the top side of node u
+                    let ty = ny - pad
+                    let near_y = ny - 4.0
+                    let x1 = nx + nw * 0.75
+                    let x2 = nx + nw * 0.25
+                    out_bend_x[bend_cursor] = x1
+                    out_bend_y[bend_cursor] = near_y
+                    out_bend_x[bend_cursor + 1u64] = x1
+                    out_bend_y[bend_cursor + 1u64] = ty
+                    out_bend_x[bend_cursor + 2u64] = x2
+                    out_bend_y[bend_cursor + 2u64] = ty
+                    out_bend_x[bend_cursor + 3u64] = x2
+                    out_bend_y[bend_cursor + 3u64] = near_y
+                }
+            }
+            out_bend_len[e] = 4u32
+            bend_cursor = bend_cursor + 4u64
+        } else if u < n && v < n {
+            let slot = find_multi_edge_slot(ws, u, v, e)
+            let multi_off = if slot.total > 1u64 {
+                (slot.rank.to_f64() - (slot.total - 1u64).to_f64() * 0.5) * multi_spacing
+            } else {
+                0.0
+            }
+
+            let dcnt = if ext_n > n { ws.edge_dummy_count[e].to_u64() } else { 0u64 }
+            if dcnt > 0u64 {
+                // Multi-segment route through intermediate layer dummy corridors.
+                let d0 = ws.edge_dummy_start[e].to_u64()
+                let is_rev = ws.reversed[e] == 1u8
+                let k: u64 = 0u64
+                while k < dcnt {
+                    let d_idx = if is_rev { d0 + dcnt - 1u64 - k } else { d0 + k }
+                    if bend_cursor + k < bend_cap {
+                        if vertical {
+                            out_bend_x[bend_cursor + k] = ws.ext_out_x[d_idx] + multi_off
+                            out_bend_y[bend_cursor + k] = ws.ext_out_y[d_idx]
+                        } else {
+                            out_bend_x[bend_cursor + k] = ws.ext_out_x[d_idx]
+                            out_bend_y[bend_cursor + k] = ws.ext_out_y[d_idx] + multi_off
+                        }
+                    }
+                    k = k + 1u64
+                }
+                out_bend_len[e] = dcnt.to_u32()
+                bend_cursor = bend_cursor + dcnt
+            } else if edge_routing != 1u32 {
+                let sx = out_x[u] + node_w[u] * 0.5
+                let sy = out_y[u] + node_h[u] * 0.5
+                let tx = out_x[v] + node_w[v] * 0.5
+                let ty = out_y[v] + node_h[v] * 0.5
+
+                if bend_cursor + 2u64 <= bend_cap {
+                    if edge_routing == 2u32 {
+                        if vertical {
+                            let dy = (ty - sy) * 0.4
+                            out_bend_x[bend_cursor] = sx + multi_off * 1.5
+                            out_bend_y[bend_cursor] = sy + dy
+                            out_bend_x[bend_cursor + 1u64] = tx + multi_off * 1.5
+                            out_bend_y[bend_cursor + 1u64] = ty - dy
+                        } else {
+                            let dx = (tx - sx) * 0.4
+                            out_bend_x[bend_cursor] = sx + dx
+                            out_bend_y[bend_cursor] = sy + multi_off * 1.5
+                            out_bend_x[bend_cursor + 1u64] = tx - dx
+                            out_bend_y[bend_cursor + 1u64] = ty + multi_off * 1.5
+                        }
+                    } else {
+                        let lane = if slot.total > 1u64 {
+                            multi_off
+                        } else {
+                            ((e % 5u64).to_f64() - 2.0) * 0.25 * channel_span
+                        }
+                        if vertical {
+                            let mid_y = (sy + ty) * 0.5 + lane
+                            out_bend_x[bend_cursor] = sx + multi_off
+                            out_bend_y[bend_cursor] = mid_y
+                            out_bend_x[bend_cursor + 1u64] = tx + multi_off
+                            out_bend_y[bend_cursor + 1u64] = mid_y
+                        } else {
+                            let mid_x = (sx + tx) * 0.5 + lane
+                            out_bend_x[bend_cursor] = mid_x
+                            out_bend_y[bend_cursor] = sy + multi_off
+                            out_bend_x[bend_cursor + 1u64] = mid_x
+                            out_bend_y[bend_cursor + 1u64] = ty + multi_off
+                        }
+                    }
+                }
+                out_bend_len[e] = 2u32
+                bend_cursor = bend_cursor + 2u64
+            } else if slot.total > 1u64 {
+                // Polyline multi-edge: emit 1 perpendicular midpoint bend so parallel edges separate cleanly.
+                let mx = (out_x[u] + node_w[u] * 0.5 + out_x[v] + node_w[v] * 0.5) * 0.5
+                let my = (out_y[u] + node_h[u] * 0.5 + out_y[v] + node_h[v] * 0.5) * 0.5
+                if bend_cursor < bend_cap {
+                    if vertical {
+                        out_bend_x[bend_cursor] = mx + multi_off
+                        out_bend_y[bend_cursor] = my
+                    } else {
+                        out_bend_x[bend_cursor] = mx
+                        out_bend_y[bend_cursor] = my + multi_off
+                    }
+                }
+                out_bend_len[e] = 1u32
+                bend_cursor = bend_cursor + 1u64
+            } else {
+                out_bend_len[e] = 0u32
+            }
+        } else {
+            out_bend_len[e] = 0u32
+        }
+        e = e + 1u64
+    }
+
+    bend_cursor
+}

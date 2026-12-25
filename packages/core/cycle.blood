@@ -1,0 +1,46 @@
+namespace stratum_core
+
+// Phase 1: Cycle Breaking via iterative 3-color DFS (0 = white, 1 = gray, 2 = black).
+// Marks back-edges in `ws.reversed` without recursion stack overflow on deep chains.
+
+pub fn break_cycles(mut ws: LayoutWorkspace, n: u64, m: u64) {
+    reset_fill_u8(mut ws.color, n, 0u8)
+    reset_fill_u8(mut ws.reversed, m, 0u8)
+    ws.dfs_node.clear()
+    ws.dfs_node.reserve(n)
+    ws.dfs_edge.clear()
+    ws.dfs_edge.reserve(n)
+
+    let root: u64 = 0u64
+    while root < n {
+        if ws.color[root] == 0u8 {
+            ws.color[root] = 1u8
+            ws.dfs_node.push(root.to_u32())
+            ws.dfs_edge.push(ws.out_off[root])
+
+            while ws.dfs_node.len() > 0u64 {
+                let top = ws.dfs_node.len() - 1u64
+                let u = ws.dfs_node[top].to_u64()
+                let idx = ws.dfs_edge[top].to_u64()
+                let end_idx = ws.out_off[u + 1u64].to_u64()
+                if idx < end_idx {
+                    ws.dfs_edge[top] = (idx + 1u64).to_u32()
+                    let v = ws.out_to[idx].to_u64()
+                    let eid = ws.out_eid[idx].to_u64()
+                    if ws.color[v] == 1u8 {
+                        ws.reversed[eid] = 1u8
+                    } else if ws.color[v] == 0u8 {
+                        ws.color[v] = 1u8
+                        ws.dfs_node.push(v.to_u32())
+                        ws.dfs_edge.push(ws.out_off[v])
+                    }
+                } else {
+                    ws.color[u] = 2u8
+                    ws.dfs_node.truncate(top)
+                    ws.dfs_edge.truncate(top)
+                }
+            }
+        }
+        root = root + 1u64
+    }
+}

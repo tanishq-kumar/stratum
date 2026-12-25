@@ -1,0 +1,132 @@
+namespace stratum_core
+
+// Compressed Sparse Row (CSR) adjacency builders for raw and acyclic graphs.
+
+// Builds the initial outgoing CSR from raw edge arrays, skipping self-loops
+// and out-of-range endpoints. Returns the count of valid edges.
+pub fn build_initial_csr(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+) -> u64 {
+    let m = edge_src.len()
+    reset_fill_u32(mut ws.out_deg, n, 0u32)
+
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            ws.out_deg[u] = ws.out_deg[u] + 1u32
+        }
+        e = e + 1u64
+    }
+
+    reset_fill_u32(mut ws.out_off, n + 1u64, 0u32)
+    let i: u64 = 0u64
+    while i < n {
+        ws.out_off[i + 1u64] = ws.out_off[i] + ws.out_deg[i]
+        i = i + 1u64
+    }
+
+    let valid_m = ws.out_off[n].to_u64()
+    reset_fill_u32(mut ws.out_to, valid_m, 0u32)
+    reset_fill_u32(mut ws.out_eid, valid_m, 0u32)
+
+    ws.cursor.clear()
+    ws.cursor.reserve(n)
+    i = 0u64
+    while i < n {
+        ws.cursor.push(ws.out_off[i])
+        i = i + 1u64
+    }
+
+    e = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let slot = ws.cursor[u].to_u64()
+            ws.out_to[slot] = v.to_u32()
+            ws.out_eid[slot] = e.to_u32()
+            ws.cursor[u] = ws.cursor[u] + 1u32
+        }
+        e = e + 1u64
+    }
+
+    valid_m
+}
+
+// Builds forward and backward CSRs for the acyclic graph after back-edges are marked in `ws.reversed`.
+pub fn build_dag_csr(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    valid_m: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+) {
+    let m = edge_src.len()
+    reset_fill_u32(mut ws.dag_out_deg, n, 0u32)
+    reset_fill_u32(mut ws.dag_in_deg, n, 0u32)
+
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            if ws.reversed[e] == 1u8 {
+                let tmp = u
+                u = v
+                v = tmp
+            }
+            ws.dag_out_deg[u] = ws.dag_out_deg[u] + 1u32
+            ws.dag_in_deg[v] = ws.dag_in_deg[v] + 1u32
+        }
+        e = e + 1u64
+    }
+
+    reset_fill_u32(mut ws.dag_out_off, n + 1u64, 0u32)
+    reset_fill_u32(mut ws.dag_in_off, n + 1u64, 0u32)
+    let i: u64 = 0u64
+    while i < n {
+        ws.dag_out_off[i + 1u64] = ws.dag_out_off[i] + ws.dag_out_deg[i]
+        ws.dag_in_off[i + 1u64] = ws.dag_in_off[i] + ws.dag_in_deg[i]
+        i = i + 1u64
+    }
+
+    reset_fill_u32(mut ws.dag_out_to, valid_m, 0u32)
+    reset_fill_u32(mut ws.dag_in_from, valid_m, 0u32)
+
+    ws.out_cur.clear()
+    ws.out_cur.reserve(n)
+    ws.in_cur.clear()
+    ws.in_cur.reserve(n)
+    i = 0u64
+    while i < n {
+        ws.out_cur.push(ws.dag_out_off[i])
+        ws.in_cur.push(ws.dag_in_off[i])
+        i = i + 1u64
+    }
+
+    e = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            if ws.reversed[e] == 1u8 {
+                let tmp = u
+                u = v
+                v = tmp
+            }
+            let os = ws.out_cur[u].to_u64()
+            ws.dag_out_to[os] = v.to_u32()
+            ws.out_cur[u] = ws.out_cur[u] + 1u32
+
+            let islot = ws.in_cur[v].to_u64()
+            ws.dag_in_from[islot] = u.to_u32()
+            ws.in_cur[v] = ws.in_cur[v] + 1u32
+        }
+        e = e + 1u64
+    }
+}

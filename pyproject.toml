@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "strtm"
+version = "0.1.0"
+description = "Ultra-low-RAM, high-performance layered (Sugiyama) graph layout engine written in Blood with zero-copy Python C-ABI bindings, WebAssembly JS/TS SDK, and native CLI"
+readme = "README.md"
+authors = [{ name = "Tanishq Kumar" }]
+license = { text = "MIT" }
+requires-python = ">=3.11"
+keywords = ["graph", "layout", "sugiyama", "layered", "blood", "wasm", "react-flow", "json-canvas", "onnx", "pytorch"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/tanishq-kumar/stratum"
+Repository = "https://github.com/tanishq-kumar/stratum"
+Issues = "https://github.com/tanishq-kumar/stratum/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-benchmark>=4.0.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["packages/python/stratum"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "RUF", "PIE", "RET"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "packages/python"
+
+[tool.pytest.ini_options]
+testpaths = ["packages/python/tests"]
+pythonpath = ["packages/python"]

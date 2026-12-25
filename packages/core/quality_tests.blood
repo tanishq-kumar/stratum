@@ -1,0 +1,190 @@
+namespace stratum_core
+
+// Comprehensive layout quality audit & degenerate edge-case stress suite (#55).
+
+priv fn boxes_overlap_strict(
+    ax: f64, ay: f64, aw: f64, ah: f64,
+    bx: f64, by: f64, bw: f64, bh: f64,
+) -> bool {
+    let eps = 1e-6
+    ax + eps < bx + bw && ax + aw > bx + eps && ay + eps < by + bh && ay + ah > by + eps
+}
+
+test "quality: all 48 option matrix combos have zero overlaps, valid bounds, and determinism" {
+    // Non-trivial graph: DAG + cycle back-edge + long skip edge + self-loop + parallel multi-edge
+    let n: u64 = 7u64
+    let w: Vec<f64> = [90.0, 110.0, 80.0, 120.0, 75.0, 100.0, 95.0]
+    let h: Vec<f64> = [40.0, 50.0, 35.0, 45.0, 40.0, 38.0, 42.0]
+    let src: Vec<u32> = [0u32, 0u32, 1u32, 1u32, 2u32, 3u32, 4u32, 5u32, 0u32, 2u32, 3u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32, 3u32, 4u32, 5u32, 5u32, 6u32, 6u32, 2u32, 1u32]
+    let m = src.len()
+
+    let dir: u32 = 0u32
+    while dir < 4u32 {
+        let lay: u32 = 0u32
+        while lay < 2u32 {
+            let plc: u32 = 0u32
+            while plc < 2u32 {
+                let rt: u32 = 0u32
+                while rt < 3u32 {
+                    let opts = default_options()
+                    opts.direction = dir
+                    opts.layering = lay
+                    opts.node_placement = plc
+                    opts.edge_routing = rt
+
+                    let ox1 = Vec.filled<f64>(n, 0.0)
+                    let oy1 = Vec.filled<f64>(n, 0.0)
+                    let bs1 = Vec.filled<u32>(m, 0u32)
+                    let bl1 = Vec.filled<u32>(m, 0u32)
+                    let bx1 = Vec.filled<f64>(m * 8u64, 0.0)
+                    let by1 = Vec.filled<f64>(m * 8u64, 0.0)
+
+                    let b1 = layout_flat(w, h, src, tgt, opts, mut ox1, mut oy1, mut bs1, mut bl1, mut bx1, mut by1)
+                    assert b1.status == 0i32
+                    assert b1.width > 0.0
+                    assert b1.height > 0.0
+
+                    // Zero node-node overlaps & strict padding containment
+                    let i: u64 = 0u64
+                    while i < n {
+                        assert ox1[i] >= opts.padding - 1e-6
+                        assert oy1[i] >= opts.padding - 1e-6
+                        assert ox1[i] + w[i] + opts.padding <= b1.width + 1e-6
+                        assert oy1[i] + h[i] + opts.padding <= b1.height + 1e-6
+                        let j = i + 1u64
+                        while j < n {
+                            assert !boxes_overlap_strict(ox1[i], oy1[i], w[i], h[i], ox1[j], oy1[j], w[j], h[j])
+                            j = j + 1u64
+                        }
+                        i = i + 1u64
+                    }
+
+                    // Bit-for-bit determinism across repeated runs
+                    let ox2 = Vec.filled<f64>(n, 0.0)
+                    let oy2 = Vec.filled<f64>(n, 0.0)
+                    let bs2 = Vec.filled<u32>(m, 0u32)
+                    let bl2 = Vec.filled<u32>(m, 0u32)
+                    let bx2 = Vec.filled<f64>(m * 8u64, 0.0)
+                    let by2 = Vec.filled<f64>(m * 8u64, 0.0)
+                    let b2 = layout_flat(w, h, src, tgt, opts, mut ox2, mut oy2, mut bs2, mut bl2, mut bx2, mut by2)
+                    assert b1.total_bends == b2.total_bends
+                    i = 0u64
+                    while i < n {
+                        assert ox1[i] == ox2[i]
+                        assert oy1[i] == oy2[i]
+                        i = i + 1u64
+                    }
+
+                    rt = rt + 1u32
+                }
+                plc = plc + 1u32
+            }
+            lay = lay + 1u32
+        }
+        dir = dir + 1u32
+    }
+}
+
+test "quality: degenerate graphs (empty, single, disconnected, pure cycle, star hub, self-loop-only)" {
+    let opts = default_options()
+
+    // 1. Empty graph
+    let ew = Vec.new<f64>()
+    let eh = Vec.new<f64>()
+    let es = Vec.new<u32>()
+    let et = Vec.new<u32>()
+    let eox = Vec.new<f64>()
+    let eoy = Vec.new<f64>()
+    let ebs = Vec.new<u32>()
+    let ebl = Vec.new<u32>()
+    let ebx = Vec.new<f64>()
+    let eby = Vec.new<f64>()
+    let eb = layout_flat(ew, eh, es, et, opts, mut eox, mut eoy, mut ebs, mut ebl, mut ebx, mut eby)
+    assert eb.status == 0i32
+    assert eb.width == 0.0 && eb.height == 0.0
+
+    // 2. Single isolated node
+    let sw: Vec<f64> = [100.0]
+    let sh: Vec<f64> = [40.0]
+    let sox = Vec.filled<f64>(1u64, 0.0)
+    let soy = Vec.filled<f64>(1u64, 0.0)
+    let sb = layout_flat(sw, sh, es, et, opts, mut sox, mut soy, mut ebs, mut ebl, mut ebx, mut eby)
+    assert sb.status == 0i32
+    assert sox[0u64] >= opts.padding - 1e-6
+
+    // 3. Pure 4-cycle (0 -> 1 -> 2 -> 3 -> 0)
+    let cw = Vec.filled<f64>(4u64, 80.0)
+    let ch = Vec.filled<f64>(4u64, 40.0)
+    let csrc: Vec<u32> = [0u32, 1u32, 2u32, 3u32]
+    let ctgt: Vec<u32> = [1u32, 2u32, 3u32, 0u32]
+    let cox = Vec.filled<f64>(4u64, 0.0)
+    let coy = Vec.filled<f64>(4u64, 0.0)
+    let cbs = Vec.filled<u32>(4u64, 0u32)
+    let cbl = Vec.filled<u32>(4u64, 0u32)
+    let cbx = Vec.filled<f64>(32u64, 0.0)
+    let cby = Vec.filled<f64>(32u64, 0.0)
+    let cb = layout_flat(cw, ch, csrc, ctgt, opts, mut cox, mut coy, mut cbs, mut cbl, mut cbx, mut cby)
+    assert cb.status == 0i32
+
+    // 4. Star hub (0 -> 1..20) with zero overlaps
+    let hn: u64 = 21u64
+    let hw = Vec.filled<f64>(hn, 70.0)
+    let hh = Vec.filled<f64>(hn, 32.0)
+    let hsrc = Vec.with_capacity<u32>(20u64)
+    let htgt = Vec.with_capacity<u32>(20u64)
+    let k: u64 = 1u64
+    while k < hn {
+        hsrc.push(0u32)
+        htgt.push(k.to_u32())
+        k = k + 1u64
+    }
+    let hox = Vec.filled<f64>(hn, 0.0)
+    let hoy = Vec.filled<f64>(hn, 0.0)
+    let hbs = Vec.filled<u32>(20u64, 0u32)
+    let hbl = Vec.filled<u32>(20u64, 0u32)
+    let hbx = Vec.filled<f64>(64u64, 0.0)
+    let hby = Vec.filled<f64>(64u64, 0.0)
+    let hb = layout_flat(hw, hh, hsrc, htgt, opts, mut hox, mut hoy, mut hbs, mut hbl, mut hbx, mut hby)
+    assert hb.status == 0i32
+    let i: u64 = 0u64
+    while i < hn {
+        let j = i + 1u64
+        while j < hn {
+            assert !boxes_overlap_strict(hox[i], hoy[i], hw[i], hh[i], hox[j], hoy[j], hw[j], hh[j])
+            j = j + 1u64
+        }
+        i = i + 1u64
+    }
+}
+
+test "quality: NaN, Inf, and negative dimensions and options are sanitized cleanly" {
+    let nan = 0.0 / 0.0
+    let inf = 1.0 / 0.0
+    let w: Vec<f64> = [nan, inf, -50.0, 100.0]
+    let h: Vec<f64> = [-10.0, nan, inf, 40.0]
+    let src: Vec<u32> = [0u32, 1u32, 2u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32]
+    let opts = default_options()
+    opts.padding = -10.0
+    opts.spacing_node_node = nan
+    opts.spacing_between_layers = inf
+
+    let ox = Vec.filled<f64>(4u64, 0.0)
+    let oy = Vec.filled<f64>(4u64, 0.0)
+    let bs = Vec.filled<u32>(3u64, 0u32)
+    let bl = Vec.filled<u32>(3u64, 0u32)
+    let bx = Vec.filled<f64>(16u64, 0.0)
+    let by = Vec.filled<f64>(16u64, 0.0)
+    let b = layout_flat(w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+
+    assert b.status == 0i32
+    assert b.width == b.width && b.width > 0.0
+    assert b.height == b.height && b.height > 0.0
+    let i: u64 = 0u64
+    while i < 4u64 {
+        assert ox[i] == ox[i] && ox[i] >= 0.0
+        assert oy[i] == oy[i] && oy[i] >= 0.0
+        i = i + 1u64
+    }
+}

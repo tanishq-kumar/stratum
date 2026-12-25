@@ -1,0 +1,208 @@
+namespace stratum_core
+
+// Top-level 5-phase layered layout pipeline orchestrator.
+// Directions:     0 = RIGHT, 1 = LEFT, 2 = DOWN, 3 = UP
+// Layering:       0 = longest_path, 1 = network_simplex
+// Node placement: 0 = simple, 1 = brandes_koepf
+// Edge routing:   0 = orthogonal, 1 = polyline, 2 = splines
+
+pub fn layout_flat(
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds {
+    let ws = workspace_new()
+    layout_flat_with_workspace(
+        mut ws,
+        node_w,
+        node_h,
+        edge_src,
+        edge_tgt,
+        opts,
+        mut out_x,
+        mut out_y,
+        mut out_bend_start,
+        mut out_bend_len,
+        mut out_bend_x,
+        mut out_bend_y,
+    )
+}
+
+pub fn layout_flat_with_workspace(
+    mut ws: LayoutWorkspace,
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds {
+    let empty: Vec<u8> = Vec.new<u8>()
+    layout_flat_constrained_with_workspace(
+        mut ws,
+        node_w,
+        node_h,
+        edge_src,
+        edge_tgt,
+        empty,
+        opts,
+        mut out_x,
+        mut out_y,
+        mut out_bend_start,
+        mut out_bend_len,
+        mut out_bend_x,
+        mut out_bend_y,
+    )
+}
+
+pub fn layout_flat_constrained(
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    constraints: [u8],
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds {
+    let ws = workspace_new()
+    layout_flat_constrained_with_workspace(
+        mut ws,
+        node_w,
+        node_h,
+        edge_src,
+        edge_tgt,
+        constraints,
+        opts,
+        mut out_x,
+        mut out_y,
+        mut out_bend_start,
+        mut out_bend_len,
+        mut out_bend_x,
+        mut out_bend_y,
+    )
+}
+
+priv fn sanitize_non_neg(v: f64, fallback: f64) -> f64 {
+    // Reject NaN (v != v), Infinity (v - v != 0.0), or negative dimensions.
+    if v != v || (v - v) != 0.0 || v < 0.0 {
+        fallback
+    } else {
+        v
+    }
+}
+
+pub fn layout_flat_constrained_with_workspace(
+    mut ws: LayoutWorkspace,
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    constraints: [u8],
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds {
+    let n = node_w.len()
+    let m = edge_src.len()
+
+    if node_h.len() != n || out_x.len() < n || out_y.len() < n {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -1i32 }
+    }
+    if edge_tgt.len() != m || out_bend_start.len() < m || out_bend_len.len() < m {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -2i32 }
+    }
+    if n == 0u64 {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: 0i32 }
+    }
+
+    let safe_opts = opts
+    safe_opts.padding = sanitize_non_neg(opts.padding, 12.0)
+    safe_opts.spacing_node_node = sanitize_non_neg(opts.spacing_node_node, 20.0)
+    safe_opts.spacing_between_layers = sanitize_non_neg(opts.spacing_between_layers, 20.0)
+
+    let vertical = safe_opts.direction == 2u32 || safe_opts.direction == 3u32
+
+    // Orient node dimensions along primary (flow) and secondary (cross) axes (sanitizing NaN/Inf/negatives).
+    ws.prim_size.clear()
+    ws.prim_size.reserve(n)
+    ws.sec_size.clear()
+    ws.sec_size.reserve(n)
+    let i: u64 = 0u64
+    while i < n {
+        let sw = sanitize_non_neg(node_w[i], 0.0)
+        let sh = sanitize_non_neg(node_h[i], 0.0)
+        if vertical {
+            ws.prim_size.push(sh)
+            ws.sec_size.push(sw)
+        } else {
+            ws.prim_size.push(sw)
+            ws.sec_size.push(sh)
+        }
+        i = i + 1u64
+    }
+
+    // Build initial CSR -> Phase 1 (cycle breaking) -> Acyclic CSR
+    let valid_m = build_initial_csr(mut ws, n, edge_src, edge_tgt)
+    break_cycles(mut ws, n, m)
+    build_dag_csr(mut ws, n, valid_m, edge_src, edge_tgt)
+
+    // Phase 2: Layering (with optional FIRST/LAST constraints) -> Long-edge dummy splitting -> Flat CSR layer buckets
+    let num_layers = assign_layers_constrained(mut ws, n, safe_opts.layering, constraints)
+    let ext_n = split_long_edges(mut ws, n, edge_src, edge_tgt)
+    build_layer_buckets(mut ws, ext_n, num_layers)
+
+    // Phase 3: Crossing minimization (including dummy nodes)
+    minimize_crossings(mut ws, ext_n, num_layers, safe_opts.crossing_sweeps.to_u64())
+
+    // Phase 4: Coordinate assignment & direction transform (writes real nodes to out_x/y and all ext_n to ws.ext_out_x/y)
+    let canvas = assign_coordinates(mut ws, ext_n, num_layers, safe_opts, mut out_x, mut out_y)
+
+    // Phase 5: Edge routing (self-loops, multi-edge channels, dummy waypoints, orthogonal/spline/polyline)
+    let total_bends = route_edges(
+        mut ws,
+        n,
+        ext_n,
+        node_w,
+        node_h,
+        edge_src,
+        edge_tgt,
+        out_x,
+        out_y,
+        safe_opts.edge_routing,
+        vertical,
+        safe_opts.spacing_between_layers,
+        mut out_bend_start,
+        mut out_bend_len,
+        mut out_bend_x,
+        mut out_bend_y,
+    )
+
+    StratumBounds {
+        width: canvas.width,
+        height: canvas.height,
+        total_bends: total_bends,
+        status: 0i32,
+    }
+}

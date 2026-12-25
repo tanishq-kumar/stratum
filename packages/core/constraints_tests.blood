@@ -1,0 +1,75 @@
+namespace stratum_core
+
+// Tests for FIRST / LAST layer pinning constraints and zero-alloc guarantee (#37).
+
+@budget(max_heap_allocs: 0)
+priv fn run_warmed_constrained_layout(
+    mut ws: LayoutWorkspace,
+    w: [f64],
+    h: [f64],
+    src: [u32],
+    tgt: [u32],
+    constraints: [u8],
+    opts: StratumOptions,
+    mut ox: [f64],
+    mut oy: [f64],
+    mut bs: [u32],
+    mut bl: [u32],
+    mut bx: [f64],
+    mut by: [f64],
+) -> StratumBounds {
+    layout_flat_constrained_with_workspace(
+        mut ws, w, h, src, tgt, constraints, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
+    )
+}
+
+test "constraints: FIRST pins source to layer 0 and LAST pins sink to final layer" {
+    // Chain 0 -> 1 -> 2 -> 3 plus side node 4 (isolated or short branch 0 -> 4)
+    // Pin node 4 to LAST (2) and node 0 to FIRST (1) -> node 4 must align at same X as node 3!
+    let w: Vec<f64> = [80.0, 80.0, 80.0, 80.0, 80.0]
+    let h: Vec<f64> = [40.0, 40.0, 40.0, 40.0, 40.0]
+    let src: Vec<u32> = [0u32, 1u32, 2u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32, 4u32]
+    let constraints: Vec<u8> = [1u8, 0u8, 0u8, 0u8, 2u8]
+    let ox = Vec.filled<f64>(5u64, 0.0)
+    let oy = Vec.filled<f64>(5u64, 0.0)
+    let bs = Vec.filled<u32>(4u64, 0u32)
+    let bl = Vec.filled<u32>(4u64, 0u32)
+    let bx = Vec.filled<f64>(32u64, 0.0)
+    let by = Vec.filled<f64>(32u64, 0.0)
+
+    let opts = default_options()
+    opts.direction = 0u32
+    let b = layout_flat_constrained(w, h, src, tgt, constraints, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+
+    assert b.status == 0i32
+    // Node 0 is in layer 0 (leftmost), node 4 (pinned LAST) aligns with node 3 (final layer)!
+    assert ox[0u64] < ox[1u64]
+    assert ox[4u64] == ox[3u64]
+    assert ox[4u64] > ox[2u64]
+}
+
+test "constraints: FIRST/LAST pinning keeps 0 heap allocations on warmed workspace" {
+    let ws = workspace_new()
+    let w: Vec<f64> = [80.0, 80.0, 80.0, 80.0]
+    let h: Vec<f64> = [40.0, 40.0, 40.0, 40.0]
+    let src: Vec<u32> = [0u32, 1u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32]
+    let constraints: Vec<u8> = [1u8, 0u8, 0u8, 2u8]
+    let ox = Vec.filled<f64>(4u64, 0.0)
+    let oy = Vec.filled<f64>(4u64, 0.0)
+    let bs = Vec.filled<u32>(3u64, 0u32)
+    let bl = Vec.filled<u32>(3u64, 0u32)
+    let bx = Vec.filled<f64>(16u64, 0.0)
+    let by = Vec.filled<f64>(16u64, 0.0)
+    let opts = default_options()
+
+    let _ = layout_flat_constrained_with_workspace(
+        mut ws, w, h, src, tgt, constraints, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
+    )
+    let b = run_warmed_constrained_layout(
+        mut ws, w, h, src, tgt, constraints, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
+    )
+    assert b.status == 0i32
+    assert ox[3u64] == ox[2u64]
+}

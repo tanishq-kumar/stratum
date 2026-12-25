@@ -1,0 +1,33 @@
+# Multi-agent orchestration scratch board (local only)
+.context/
+
+# Local showcase video scripts & rendered media (not pushed to main)
+packages/video/
+benchmarks/media/
+
+# Build outputs
+build/
+dist/
+*.egg-info/
+packages/python/stratum/_lib/*.so
+packages/python/stratum/_lib/*.dylib
+packages/python/stratum/_lib/*.dll
+packages/python/stratum/_lib/*.h
+packages/js/wasm/*.wasm
+
+# JavaScript
+node_modules/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# OS / Editor
+.DS_Store
+*.swp

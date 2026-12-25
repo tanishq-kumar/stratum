@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="496" viewBox="0 0 800 496" role="img" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-weight="600">
+<title>Synthetic Wide &amp; Stress: peak memory of the whole Python process. shorter is better. × is against py-layerd.</title>
+<defs><pattern id="stratum_blood" width="8" height="16" patternUnits="userSpaceOnUse" shape-rendering="crispEdges"><path fill="#dc1f3a" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1z"/><path fill="#7a0a1c" d="M3 0h1v1h-1zM7 0h1v1h-1zM2 9h1v1h-1zM6 9h1v1h-1zM1 10h1v1h-1zM5 10h1v1h-1zM0 11h1v1h-1zM2 11h1v1h-1zM4 11h1v1h-1zM6 11h1v1h-1zM1 12h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM7 12h1v1h-1zM0 13h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM3 13h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM6 13h1v1h-1zM7 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1z"/><path fill="#f6eee2" d="M0 2h1v1h-1zM2 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1z"/><path fill="#ff687a" d="M1 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1z"/><path fill="#34040e" d="M0 15h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM4 15h1v1h-1zM6 15h1v1h-1z"/></pattern><pattern id="stratum_blood_reuse" width="8" height="16" patternUnits="userSpaceOnUse" shape-rendering="crispEdges"><path fill="#ff687a" d="M0 0h1v1h-1zM4 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM1 9h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1z"/><path fill="#dc1f3a" d="M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM0 1h1v1h-1zM2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM5 6h1v1h-1zM7 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM1 8h1v1h-1zM3 8h1v1h-1zM5 8h1v1h-1zM7 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM7 10h1v1h-1zM0 11h1v1h-1zM1 11h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM6 11h1v1h-1zM7 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM5 13h1v1h-1zM7 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1z"/><path fill="#f6eee2" d="M0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1z"/><path fill="#7a0a1c" d="M0 13h1v1h-1zM2 13h1v1h-1zM4 13h1v1h-1zM6 13h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM5 14h1v1h-1zM7 14h1v1h-1zM0 15h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM5 15h1v1h-1zM6 15h1v1h-1zM7 15h1v1h-1z"/></pattern><pattern id="stratum_blood_default" width="8" height="16" patternUnits="userSpaceOnUse" shape-rendering="crispEdges"><path fill="#dc1f3a" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM4 13h1v1h-1zM5 13h1v1h-1zM7 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1z"/></pattern><pattern id="stratum_py_buffers" width="8" height="16" patternUnits="userSpaceOnUse" shape-rendering="crispEdges"><path fill="#dc1f3a" d="M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM0 12h1v1h-1zM2 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM5 13h1v1h-1zM7 13h1v1h-1zM0 14h1v1h-1zM2 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM1 15h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM7 15h1v1h-1z"/></pattern><pattern id="stratum_py" width="8" height="16" patternUnits="userSpaceOnUse" shape-rendering="crispEdges"><path fill="#dc1f3a" d="M0 0h1v1h-1zM2 0h1v1h-1zM4 0h1v1h-1zM2 2h1v1h-1zM6 2h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1zM0 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM2 14h1v1h-1zM6 14h1v1h-1z"/></pattern></defs>
+<text x="8.0" y="24.0" fill="#f6eee2" font-size="17" font-weight="800">Synthetic Wide &amp; Stress</text>
+<text x="8.0" y="43.0" fill="#ff687a" font-size="12" >peak memory of the whole Python process. shorter is better. × is against py-layerd.</text>
+<text x="8.0" y="73.0" fill="#f6eee2" font-size="14" >bipartite-32x32<tspan dx="9" fill="#ff687a" font-weight="500">64 nodes</tspan></text>
+<path d="M158.0 78V144" stroke="#dc1f3a"/>
+<path d="M246.9 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M335.7 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M424.6 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M513.5 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<text x="148.0" y="94.0" fill="#f6eee2" font-size="12" text-anchor="end">python zero-copy</text>
+<g transform="translate(159 82)"><rect x="0.75" y="0.75" width="92.4" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="260.9" y="94.0" fill="#f6eee2" font-size="12" >21.14 MiB</text>
+<text x="148.0" y="115.0" fill="#ff687a" font-size="12" text-anchor="end">python</text>
+<g transform="translate(159 103)"><rect x="0.75" y="0.75" width="92.7" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="261.2" y="115.0" fill="#ff687a" font-size="12" >21.20 MiB</text>
+<text x="148.0" y="136.0" fill="#ff687a" font-size="12" text-anchor="end">py-layerd</text>
+<g transform="translate(159 124)"><rect x="0.75" y="0.75" width="101.3" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="269.8" y="136.0" fill="#ff687a" font-size="12" >23.14 MiB</text>
+<text x="792.0" y="120.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.1×</text>
+<text x="8.0" y="177.0" fill="#f6eee2" font-size="14" >fanout-1-100-1<tspan dx="9" fill="#ff687a" font-weight="500">102 nodes</tspan></text>
+<path d="M158.0 182V248" stroke="#dc1f3a"/>
+<path d="M246.9 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M335.7 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M424.6 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M513.5 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<text x="148.0" y="198.0" fill="#f6eee2" font-size="12" text-anchor="end">python zero-copy</text>
+<g transform="translate(159 186)"><rect x="0.75" y="0.75" width="92.4" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="260.9" y="198.0" fill="#f6eee2" font-size="12" >21.13 MiB</text>
+<text x="148.0" y="219.0" fill="#ff687a" font-size="12" text-anchor="end">python</text>
+<g transform="translate(159 207)"><rect x="0.75" y="0.75" width="92.3" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="260.8" y="219.0" fill="#ff687a" font-size="12" >21.11 MiB</text>
+<text x="148.0" y="240.0" fill="#ff687a" font-size="12" text-anchor="end">py-layerd</text>
+<g transform="translate(159 228)"><rect x="0.75" y="0.75" width="99.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="268.0" y="240.0" fill="#ff687a" font-size="12" >22.73 MiB</text>
+<text x="792.0" y="224.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.1×</text>
+<text x="8.0" y="281.0" fill="#f6eee2" font-size="14" >dense-dag-500-5k<tspan dx="9" fill="#ff687a" font-weight="500">500 nodes</tspan></text>
+<path d="M158.0 286V352" stroke="#dc1f3a"/>
+<path d="M246.9 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M335.7 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M424.6 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M513.5 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<text x="148.0" y="302.0" fill="#f6eee2" font-size="12" text-anchor="end">python zero-copy</text>
+<g transform="translate(159 290)"><rect x="0.75" y="0.75" width="106.3" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="274.8" y="302.0" fill="#f6eee2" font-size="12" >24.25 MiB</text>
+<text x="148.0" y="323.0" fill="#ff687a" font-size="12" text-anchor="end">python</text>
+<g transform="translate(159 311)"><rect x="0.75" y="0.75" width="117.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="286.0" y="323.0" fill="#ff687a" font-size="12" >26.77 MiB</text>
+<text x="148.0" y="344.0" fill="#ff687a" font-size="12" text-anchor="end">py-layerd</text>
+<g transform="translate(159 332)"><rect x="0.75" y="0.75" width="438.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="607.0" y="344.0" fill="#ff687a" font-size="12" >99.02 MiB</text>
+<text x="792.0" y="328.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">4.1×</text>
+<text x="8.0" y="385.0" fill="#f6eee2" font-size="14" >cycle-100-800<tspan dx="9" fill="#ff687a" font-weight="500">100 nodes</tspan></text>
+<path d="M158.0 390V456" stroke="#dc1f3a"/>
+<path d="M246.9 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M335.7 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M424.6 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M513.5 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<text x="148.0" y="406.0" fill="#f6eee2" font-size="12" text-anchor="end">python zero-copy</text>
+<g transform="translate(159 394)"><rect x="0.75" y="0.75" width="104.2" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="272.7" y="406.0" fill="#f6eee2" font-size="12" >23.79 MiB</text>
+<text x="148.0" y="427.0" fill="#ff687a" font-size="12" text-anchor="end">python</text>
+<g transform="translate(159 415)"><rect x="0.75" y="0.75" width="108.6" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="277.1" y="427.0" fill="#ff687a" font-size="12" >24.77 MiB</text>
+<text x="148.0" y="448.0" fill="#ff687a" font-size="12" text-anchor="end">py-layerd</text>
+<g transform="translate(159 436)"><rect x="0.75" y="0.75" width="174.7" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="343.2" y="448.0" fill="#ff687a" font-size="12" >39.66 MiB</text>
+<text x="792.0" y="432.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.7×</text>
+<text x="158.0" y="482.0" fill="#ff687a" font-size="11" text-anchor="middle">0 MiB</text>
+<text x="246.9" y="482.0" fill="#ff687a" font-size="11" text-anchor="middle">20 MiB</text>
+<text x="335.7" y="482.0" fill="#ff687a" font-size="11" text-anchor="middle">40 MiB</text>
+<text x="424.6" y="482.0" fill="#ff687a" font-size="11" text-anchor="middle">60 MiB</text>
+<text x="513.5" y="482.0" fill="#ff687a" font-size="11" text-anchor="middle">80 MiB</text>
+</svg>

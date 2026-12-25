@@ -1,0 +1,124 @@
+namespace stratum_core
+
+// Tests for Network Simplex layering, Brandes-Kopf placement, and Spline routing (#6).
+
+priv fn alg_boxes_overlap(x1: f64, y1: f64, w1: f64, h1: f64, x2: f64, y2: f64, w2: f64, h2: f64) -> bool {
+    let eps = 1e-6
+    let sep_x = (x1 + w1 <= x2 + eps) || (x2 + w2 <= x1 + eps)
+    let sep_y = (y1 + h1 <= y2 + eps) || (y2 + h2 <= y1 + eps)
+    !(sep_x || sep_y)
+}
+
+test "network simplex + brandes-koepf + splines on diamond DAG" {
+    // Diamond + side branch: 0 -> 1, 0 -> 2, 1 -> 3, 2 -> 3, 0 -> 4, 4 -> 3
+    let n: u64 = 5u64
+    let w: Vec<f64> = [100.0, 100.0, 100.0, 100.0, 100.0]
+    let h: Vec<f64> = [40.0, 40.0, 40.0, 40.0, 40.0]
+    let src: Vec<u32> = [0u32, 0u32, 1u32, 2u32, 0u32, 4u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32, 3u32, 4u32, 3u32]
+    let m = src.len()
+
+    let opts = default_options()
+    opts.layering = 1u32
+    opts.node_placement = 1u32
+    opts.edge_routing = 2u32
+
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(m * 2u64, 0.0)
+    let by = Vec.filled<f64>(m * 2u64, 0.0)
+
+    let res = layout_flat(w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    assert res.status == 0i32
+    assert res.total_bends == m * 2u64
+
+    // Strict left-to-right flow
+    let e: u64 = 0u64
+    while e < m {
+        let u = src[e].to_u64()
+        let v = tgt[e].to_u64()
+        assert ox[u] + w[u] <= ox[v] + 1e-6
+        assert bl[e] == 2u32
+        e = e + 1u64
+    }
+
+    // Zero overlaps
+    let a: u64 = 0u64
+    while a < n {
+        let b = a + 1u64
+        while b < n {
+            assert !alg_boxes_overlap(ox[a], oy[a], w[a], h[a], ox[b], oy[b], w[b], h[b])
+            b = b + 1u64
+        }
+        a = a + 1u64
+    }
+}
+
+test "property: network simplex + brandes-koepf never overlap and respect DAG flow" (seed: u64, mut random: std.Tape) {
+    let n = random.pick(16u64) + 2u64
+    let m = random.pick(28u64) + 1u64
+    let w = Vec.with_capacity<f64>(n)
+    let h = Vec.with_capacity<f64>(n)
+    let i: u64 = 0u64
+    while i < n {
+        w.push((random.pick(90u64) + 20u64).to_f64())
+        h.push((random.pick(70u64) + 20u64).to_f64())
+        i = i + 1u64
+    }
+    let src = Vec.with_capacity<u32>(m)
+    let tgt = Vec.with_capacity<u32>(m)
+    let e: u64 = 0u64
+    while e < m {
+        let a = random.pick(n - 1u64)
+        let b = a + 1u64 + random.pick(n - 1u64 - a)
+        src.push(a.to_u32())
+        tgt.push(b.to_u32())
+        e = e + 1u64
+    }
+
+    let opts = default_options()
+    opts.direction = random.pick(4u64).to_u32()
+    opts.layering = 1u32
+    opts.node_placement = 1u32
+    opts.edge_routing = random.pick(3u64).to_u32()
+
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(m * 2u64, 0.0)
+    let by = Vec.filled<f64>(m * 2u64, 0.0)
+
+    let res = layout_flat(w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
+    assert res.status == 0i32
+
+    // Zero overlaps across all pairs
+    let a: u64 = 0u64
+    while a < n {
+        let b = a + 1u64
+        while b < n {
+            assert !alg_boxes_overlap(ox[a], oy[a], w[a], h[a], ox[b], oy[b], w[b], h[b])
+            b = b + 1u64
+        }
+        a = a + 1u64
+    }
+
+    // Strict DAG flow direction
+    e = 0u64
+    while e < m {
+        let u = src[e].to_u64()
+        let v = tgt[e].to_u64()
+        if opts.direction == 0u32 {
+            assert ox[u] + w[u] <= ox[v] + 1e-6
+        } else if opts.direction == 1u32 {
+            assert ox[v] + w[v] <= ox[u] + 1e-6
+        } else if opts.direction == 2u32 {
+            assert oy[u] + h[u] <= oy[v] + 1e-6
+        } else {
+            assert oy[v] + h[v] <= oy[u] + 1e-6
+        }
+        e = e + 1u64
+    }
+}
