@@ -22,12 +22,14 @@ A tangle goes in. Layers come out.
 
 One Blood core (`packages/core/`) powers four integration surfaces with bit-for-bit identical coordinates:
 
-| Surface | Artifact | Best For | How to Use |
+| Surface | Install | Best For | Start With |
 |---|---|---|---|
-| **JS / TypeScript (Browser & Edge)** | `stratum.wasm` (`50.7 KiB` gzipped) | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | `just build-wasm` → `import { initStratum, reactFlow } from "strtm"` |
-| **Python SDK** | `libstratum.so` / `.dylib` / `.dll` (C-ABI) | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | `just setup && just build-release` → `import stratum` |
-| **Native CLI** | `build/bin/stratum` (`564 KB` binary) | Shell pipelines, CI diagram rendering, zero-runtime benchmarking | `just build-cli` → `./build/bin/stratum layout graph.json --svg out.svg` |
-| **Direct C-ABI** | `libstratum.so` + generated `stratum.h` | Rust, Go, C/C++, Zig, Swift hosts | `just build-release` → link `packages/python/stratum/_lib/libstratum.so` |
+| **JS / TypeScript** | `npm install strtm` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "strtm"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
+| **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
+| **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (`564 KB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
+| **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h` | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so` or `libstratum.dylib` |
+
+The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C library are built for Linux `x86_64` (glibc 2.34 or newer) and macOS 15 or newer on Apple silicon. To work on Stratum itself, see [Build & Test from Source](#build--test-from-source).
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 
@@ -49,13 +51,13 @@ One Blood core (`packages/core/`) powers four integration surfaces with bit-for-
 | `large-dataflow` | 11,695 | **6.58 ms** | 1.8 s | **276×** | **8.57 ms** | 37.1 s | over 60 s | **4,331×**, — |
 | `transformer-x64` | 31,590 | **12.07 ms** | 22.3 s | **1,847×** | **34.68 ms** | stack overflow | stack overflow | — |
 
-Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native`; [raw results](benchmarks/native/results.json).
+Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
 
 - **Memory**: laying out `transformer-x64` from Python peaks at `38.6 MiB` with Stratum and `2,187 MiB` with `layerd`.
 - **Download size**: `stratum.wasm` is `50.7 KiB` gzipped, **9.2× smaller** than `elkjs` (`470 KiB`).
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
 - **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`strtm/elk` **57–165×** faster than `elkjs`, `strtm/dagre` **315×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `27 ms`, Kimi K3.1 Pro `614k` ops in `244 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
-- **Layout Quality vs `elkjs`, `dagre`, and `py-layerd`** (`0` node overlaps, identical edge crossings to `elkjs`, `19%–62%` smaller bounding area): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
+- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on all 5 graphs, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
 - **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
@@ -146,7 +148,7 @@ pip install strtm
 from array import array
 import stratum
 
-# Zero-copy C-ABI path (matches native Blood speed: 0 ms binding overhead)
+# Zero-copy C-ABI path: close to native speed, up to 2x slower on graphs with many bends
 res = stratum.layout_buffers(
     array("d", [100.0] * 10_000),
     array("d", [40.0] * 10_000),
@@ -184,10 +186,14 @@ svg = stratum.to_svg(out, theme="blood")                      # Standalone SVG (
 ### 3. Native Blood CLI
 
 ```bash
-./build/bin/stratum version
-./build/bin/stratum bench 10000
+# On a Mac, use stratum-macos-arm64
+curl -fLo stratum https://github.com/tanishq-kumar/stratum/releases/latest/download/stratum-linux-x86_64
+chmod +x stratum
+
+./stratum version
+./stratum bench 10000
 echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","layer_constraint":"LAST"}],"edges":[{"source":"a","target":"b"},{"source":"b","target":"c"}]}' \
-  | ./build/bin/stratum layout - --direction RIGHT --placement brandes_koepf --svg preview.svg
+  | ./stratum layout - --direction RIGHT --placement brandes_koepf --svg preview.svg
 ```
 
 ### 4. Blood Package (`stratum_core`)
@@ -206,12 +212,13 @@ let bounds = stratum_core.layout_flat_with_workspace(
 
 ### Build & Test from Source
 
-If you want to build and run the full test suite locally:
+For working on Stratum itself. Needs [Blood](https://github.com/anomalyco/blood), [just](https://github.com/casey/just), [uv](https://docs.astral.sh/uv/), and LLD 23 for WebAssembly:
 
 ```bash
 just doctor       # Verify Blood, Clang, uv, Python
 just setup        # Sync Python dev environment
 just ci           # Format, lint, mypy --strict, build cdylib, Blood tests (27) + Python tests (41)
+just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone 564 KB native Blood CLI -> build/bin/stratum
 just build-wasm   # Build stratum.wasm (50.7 KiB gz) + stratum.fast.wasm (69.1 KiB gz)
 just test-js      # Run JS/TS WASM test suite (17 tests in Node)
@@ -224,11 +231,11 @@ just test-js      # Run JS/TS WASM test suite (17 tests in Node)
 Stratum v0.1.0 is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
 
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
-- **Compound cross-container edge routing**: `layoutCompound` sizes and positions nested containers natively, but does not yet emit orthogonal bend points for edges crossing multiple nested container borders (ELK `INCLUDE_CHILDREN` style; planned for `v0.1.x`).
-- **Port-aware crossing minimization**: Explicit ports (`NORTH`/`SOUTH`/`EAST`/`WEST` + `offset`) and outward stub anchors are supported in Python and JS/TS, but in-core crossing minimization currently orders by node barycenter rather than per-port positions (planned for `v0.2.0`).
-- **Mega-graph long-edge dummy cap**: Graphs up to `2,048` nodes get full dummy-node corridors around every intermediate node; larger graphs cap per-edge dummy splitting to stay sub-second at 100k–1M nodes, so very long skip edges can span intermediate layers directly.
-- **Edge label reservation & JS labels**: Python places edge labels collision-free post-layout, but the core does not yet expand layer gaps for large multi-line labels, and label placement is not yet ported to JS/WASM.
-- **Incremental layout stability**: `initial_positions` and `fixed_ids` pinning are supported in Python, but live editing does not yet preserve previous sibling layer order across small graph mutations (planned for `v0.2.0`).
+- **Compound cross-container edge routing**: `layoutCompound` sizes and positions nested containers natively, but does not yet emit orthogonal bend points for edges crossing multiple nested container borders (ELK `INCLUDE_CHILDREN` style; planned for `v0.1.x`) ([#1](https://github.com/tanishq-kumar/stratum/issues/1)).
+- **Port-aware crossing minimization**: Explicit ports (`NORTH`/`SOUTH`/`EAST`/`WEST` + `offset`) and outward stub anchors are supported in Python and JS/TS, but in-core crossing minimization currently orders by node barycenter rather than per-port positions (planned for `v0.2.0`) ([#2](https://github.com/tanishq-kumar/stratum/issues/2)).
+- **Mega-graph long-edge dummy cap**: Graphs up to `2,048` nodes get full dummy-node corridors around every intermediate node; larger graphs cap per-edge dummy splitting to stay sub-second at 100k–1M nodes, so very long skip edges can span intermediate layers directly ([#3](https://github.com/tanishq-kumar/stratum/issues/3)).
+- **Edge label reservation & JS labels**: Python places edge labels collision-free post-layout, but the core does not yet expand layer gaps for large multi-line labels, and label placement is not yet ported to JS/WASM ([#4](https://github.com/tanishq-kumar/stratum/issues/4)).
+- **Incremental layout stability**: `initial_positions` and `fixed_ids` pinning are supported in Python, but live editing does not yet preserve previous sibling layer order across small graph mutations (planned for `v0.2.0`) ([#5](https://github.com/tanishq-kumar/stratum/issues/5)).
 
 ---
 
