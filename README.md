@@ -10,7 +10,7 @@
   <a href="#current-limitations">Limitations</a>
 </p>
 
-**Ultra-low-RAM, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 564 KB native CLI, zero-copy Python C-ABI bindings, and a 51.2 KiB zero-import WebAssembly JS/TS library.**
+**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 564 KB native CLI, zero-copy Python C-ABI bindings, and a 51.2 KiB zero-import WebAssembly JS/TS library.**
 
 A tangle goes in. Layers come out.
 
@@ -57,7 +57,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 - **Download size**: `stratum.wasm` is `51.2 KiB` gzipped, **9.2× smaller** than `elkjs` (`470 KiB`).
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
 - **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`strtm/elk` **57–165×** faster than `elkjs`, `strtm/dagre` **315×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `27 ms`, Kimi K3.1 Pro `614k` ops in `244 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
-- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on all 5 graphs, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
+- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and 19% more on the random one, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
 - **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
