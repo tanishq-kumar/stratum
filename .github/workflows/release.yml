@@ -125,7 +125,17 @@ jobs:
 
       - name: Build and test WebAssembly
         if: runner.os == 'Linux'
-        run: just test-js
+        run: |
+          just test-js
+          mkdir npm
+          (cd packages/js && npm pack --pack-destination ../../npm)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with:
+          name: npm
+          path: npm/*.tgz
+          if-no-files-found: error
 
       # Uploads keep folder structure, so gather the release files in one flat folder.
       - name: Gather release files
@@ -196,3 +206,32 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
+
+  publish-npm:
+    name: Publish to npm
+    needs: release
+    # Off until the repository variable NPM_PUBLISH is set to true.
+    # Trusted publishing only works once the package exists, so the first version is published by hand.
+    if: github.ref_type == 'tag' && vars.NPM_PUBLISH == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+
+      - name: Publish unless this version is already there
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "strtm@$version" version 2>/dev/null | grep -qx "$version"; then
+            echo "strtm@$version is already on npm"
+          else
+            npm publish "./strtm-$version.tgz" --access public
+          fi
