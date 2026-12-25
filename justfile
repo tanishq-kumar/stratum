@@ -82,6 +82,13 @@ test-blood:
 test-python: build
     uv run pytest
 
+# Build a wheel, tag it for a platform if one is given, and use it from a clean environment
+test-wheel platform="":
+    rm -rf dist
+    uv build --wheel --out-dir dist
+    if [[ -n "{{platform}}" ]]; then uvx --from wheel wheel tags --remove --platform-tag "{{platform}}" dist/*.whl; fi
+    uv run --isolated --no-project --with dist/*.whl python -I -c 'import stratum; r = stratum.layout([{"id": "a", "width": 9, "height": 9}, {"id": "b", "width": 9, "height": 9}], [{"source": "a", "target": "b"}]); assert len(r["nodes"]) == 2; print("wheel ok:", stratum.__file__)'
+
 # Run all tests (Blood + Python)
 test: test-blood test-python
 

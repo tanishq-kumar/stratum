@@ -28,6 +28,8 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["packages/python/stratum"]
+# Built files are git-ignored, so they have to be named to get into the wheel.
+artifacts = ["packages/python/stratum/_lib/*"]
 
 [tool.ruff]
 line-length = 100

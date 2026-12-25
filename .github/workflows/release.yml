@@ -4,131 +4,190 @@ on:
   push:
     tags:
       - "v*"
+  # A manual run builds and tests everything but publishes nothing.
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build-artifacts:
+  verify:
+    name: Verify tag, versions and changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag is on main
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main || {
+            echo "::error::$GITHUB_REF_NAME is not reachable from main; refusing to publish."
+            exit 1
+          }
+
+      - name: Check versions and extract release notes
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re, sys, tomllib
+
+          python = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"]
+          js = json.loads(pathlib.Path("packages/js/package.json").read_text())["version"]
+          if python != js:
+              sys.exit(f"::error::pyproject.toml has {python}, package.json has {js}")
+          if os.environ["GITHUB_REF_TYPE"] == "tag" and os.environ["GITHUB_REF_NAME"] != f"v{python}":
+              sys.exit(f"::error::tag {os.environ['GITHUB_REF_NAME']} does not match version {python}")
+          changelog = pathlib.Path("CHANGELOG.md").read_text()
+          found = re.search(
+              rf"^## \[{re.escape(python)}\] - \d{{4}}-\d\d-\d\d\n(.*?)(?=^## \[|\Z)", changelog, re.M | re.S
+          )
+          if not found or not found[1].strip():
+              sys.exit(f"::error::CHANGELOG.md has no dated section for {python}")
+          pathlib.Path("notes.md").write_text(found[1].strip() + "\n")
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: notes.md
+
+  build:
     name: Build (${{ matrix.os }})
+    needs: verify
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: linux-x86_64
             runner: ubuntu-latest
-            lib_name: libstratum.so
-            platform_tag: manylinux_2_28_x86_64
-            build_wasm: true
+            lib: libstratum.so
+            platform_tag: manylinux_2_34_x86_64
           - os: macos-arm64
             runner: macos-latest
-            lib_name: libstratum.dylib
+            lib: libstratum.dylib
             platform_tag: macosx_11_0_arm64
-            build_wasm: false
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Blood toolchain
         run: |
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
-          sh install.sh
+          sh install.sh --version "$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)"
+          rm install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
-      - name: Install lld (Linux)
-        if: matrix.build_wasm
+      - name: Install lld
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y lld
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Build native C-ABI library & CLI
+      - name: Build library and CLI
         run: |
-          mkdir -p packages/python/stratum/_lib build/bin
-          blood build stratum_core --opt 3 --emit cdylib \
-            --emit-header packages/python/stratum/_lib/stratum.h \
-            -o "packages/python/stratum/_lib/${{ matrix.lib_name }}"
-          blood build stratum_cli.main --opt 3 -o "build/bin/stratum-${{ matrix.os }}"
+          uv tool install rust-just
+          uv sync --dev
+          just build-release build-cli
 
-      - name: Build WebAssembly artifacts
-        if: matrix.build_wasm
-        run: |
-          mkdir -p packages/js/wasm
-          WASM_LD="$(command -v wasm-ld)"
-          BLOOD_WASM_LD="$WASM_LD" blood build stratum_core \
-            --target wasm32-unknown-unknown --emit cdylib --opt z --lto full \
-            -o packages/js/wasm/stratum.wasm
-          BLOOD_WASM_LD="$WASM_LD" blood build stratum_core \
-            --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full \
-            -o packages/js/wasm/stratum.fast.wasm
-
-      - name: Run Blood & Python test suites
+      - name: Test
         run: |
           blood test
-          uv sync --dev
           uv run pytest
 
-      - name: Build platform Python wheel
+      - name: Check the wheel's platform tag is true
+        env:
+          LIB: packages/python/stratum/_lib/${{ matrix.lib }}
         run: |
-          uv build --wheel --out-dir dist
-          uv run --with wheel python -m wheel tags --remove --platform-tag "${{ matrix.platform_tag }}" dist/*.whl
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            needs=$(objdump -T "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+            needs=${needs#GLIBC_} allowed=2.34
+          else
+            needs=$(vtool -show-build "$LIB" | awk '$1 == "minos" { print $2 }') allowed=11.0
+          fi
+          echo "library needs $needs, wheel promises $allowed"
+          [[ -n "$needs" && "$(printf '%s\n' "$needs" "$allowed" | sort -V | tail -1)" == "$allowed" ]]
 
-      - name: Upload wheel
-        uses: actions/upload-artifact@v4
+      - name: Build the wheel and import it from a clean environment
+        run: just test-wheel ${{ matrix.platform_tag }}
+
+      - name: Build and test WebAssembly
+        if: runner.os == 'Linux'
+        run: just test-js
+
+      # Uploads keep folder structure, so gather the release files in one flat folder.
+      - name: Gather release files
+        run: |
+          mkdir release
+          cp build/bin/stratum "release/stratum-${{ matrix.os }}"
+          cp "packages/python/stratum/_lib/${{ matrix.lib }}" release/
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            cp packages/python/stratum/_lib/stratum.h packages/js/wasm/*.wasm release/
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheel-${{ matrix.os }}
           path: dist/*.whl
+          if-no-files-found: error
 
-      - name: Upload release binaries
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.os }}
-          path: |
-            build/bin/stratum-${{ matrix.os }}
-            packages/python/stratum/_lib/stratum.h
-            packages/js/wasm/stratum.wasm
-            packages/js/wasm/stratum.fast.wasm
-          if-no-files-found: ignore
+          path: release/*
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{wheel,release}-*"
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+
+      - name: Generate SHA256SUMS
+        run: cd dist && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS .
+
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          body_path: notes.md
+          files: dist/*
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
   publish-pypi:
-    name: Publish to PyPI (Trusted Publishing)
-    needs: build-artifacts
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publish to PyPI
+    needs: release
+    # Off until the repository variable PYPI_PUBLISH is set to true.
+    if: github.ref_type == 'tag' && vars.PYPI_PUBLISH == 'true' && !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
     steps:
-      - name: Download all wheels
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: wheel-*
           path: dist
           merge-multiple: true
 
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-
-  github-release:
-    name: Create GitHub Release
-    needs: build-artifacts
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Download release binaries
-        uses: actions/download-artifact@v4
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          pattern: release-*
-          path: release-assets
-          merge-multiple: true
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: release-assets/*
+          skip-existing: true

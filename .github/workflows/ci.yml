@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Blood toolchain
+        run: |
+          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          sh install.sh --version "$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)"
+          rm install.sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install lld
+        run: sudo apt-get update && sudo apt-get install -y lld
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Install just and dev dependencies
+        run: |
+          uv tool install rust-just
+          uv sync --dev
+
+      - name: Build WebAssembly and run JS tests
+        run: just test-js
+
+      - name: Format, lint, typecheck, Blood and Python tests
+        run: just ci
+
+      - name: Build the wheel and import it from a clean environment
+        run: just test-wheel
