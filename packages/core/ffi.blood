@@ -5,6 +5,17 @@ pub fn stratum_version() -> u32 {
     1u32
 }
 
+// Bend buffer length that is always enough for this graph. Pass `parallel != 0` when the buffers
+// are for `stratum_layout_parallel`.
+@export("stratum_max_bends")
+pub fn stratum_max_bends(n: u32, edge_src: [u32], edge_tgt: [u32], parallel: u32) -> u64 {
+    if parallel != 0u32 && edge_src.len() == edge_tgt.len() {
+        max_bend_count_parallel(n.to_u64(), edge_src, edge_tgt)
+    } else {
+        max_bend_count(n.to_u64(), edge_src, edge_tgt)
+    }
+}
+
 @export("stratum_layout_flat")
 pub fn stratum_layout_flat(
     node_w: [f64],
@@ -222,8 +233,9 @@ pub fn stratum_bench_layout(
     let oy = Vec.filled<f64>(n, 0.0)
     let bs = Vec.filled<u32>(m, 0u32)
     let bl = Vec.filled<u32>(m, 0u32)
-    let bx = Vec.filled<f64>(m * 2u64, 0.0)
-    let by = Vec.filled<f64>(m * 2u64, 0.0)
+    let bend_cap = max_bend_count(n, edge_src, edge_tgt)
+    let bx = Vec.filled<f64>(bend_cap, 0.0)
+    let by = Vec.filled<f64>(bend_cap, 0.0)
 
     let ws = workspace_new()
 

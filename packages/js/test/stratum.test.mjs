@@ -119,6 +119,27 @@ describe("strtm (Blood WASM)", () => {
     console.log(`  [WASM bench] layered-10k (10,000n / 19,996e): ${dt.toFixed(2)} ms`);
   });
 
+  it("returns every bend when edges skip many layers", () => {
+    const n = 40;
+    const src = [];
+    const tgt = [];
+    for (let i = 0; i < n; i++) {
+      for (const j of [i + 1, i + 25]) {
+        if (j < n) {
+          src.push(i);
+          tgt.push(j);
+        }
+      }
+    }
+    const sizes = new Float64Array(n).fill(50);
+    const res = layoutBuffers(sizes, sizes, Uint32Array.from(src), Uint32Array.from(tgt));
+    const total = res.bendLen.reduce((a, b) => a + b, 0);
+    assert.ok(total > 2 * src.length);
+    assert.equal(res.bendX.length, total);
+    assert.ok(res.bendLen.every((len) => len > 0));
+    assert.ok(res.bendX.every((x) => x > 0));
+  });
+
   it("makes initStratum() idempotent when called repeatedly", async () => {
     const v1 = await initStratum({ variant: "fast" });
     const v2 = await initStratum({ variant: "fast" });

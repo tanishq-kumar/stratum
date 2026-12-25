@@ -62,6 +62,28 @@ priv fn find_multi_edge_slot(ws: LayoutWorkspace, u: u64, v: u64, eid: u64) -> P
     }
 }
 
+pub fn bend_bound(n: u64, loops: u64, plain: u64) -> u64 {
+    let per_edge = plain * max_dummies_per_edge(n)
+    let total = max_dummies_total(n)
+    let dummies = if per_edge < total { per_edge } else { total }
+    loops * 4u64 + plain * 2u64 + dummies
+}
+
+// Most bends `route_edges` can emit for this graph, known before any layout runs. Callers size
+// the bend buffers with it so one layout pass is always enough.
+pub fn max_bend_count(n: u64, edge_src: [u32], edge_tgt: [u32]) -> u64 {
+    let m = if edge_src.len() < edge_tgt.len() { edge_src.len() } else { edge_tgt.len() }
+    let loops: u64 = 0u64
+    let e: u64 = 0u64
+    while e < m {
+        if edge_src[e] == edge_tgt[e] {
+            loops = loops + 1u64
+        }
+        e = e + 1u64
+    }
+    bend_bound(n, loops, m - loops)
+}
+
 pub fn route_edges(
     mut ws: LayoutWorkspace,
     n: u64,

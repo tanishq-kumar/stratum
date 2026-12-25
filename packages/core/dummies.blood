@@ -7,6 +7,16 @@ namespace stratum_core
 //
 // Fast path: if no edge has span > 1, returns `n` immediately with zero extra work.
 
+// Bound dummy expansion so mega-graphs with global skip connections stay O(n) time & RAM
+// while all normal/interactive graphs (n <= 2048) get full obstacle-free dummy splitting.
+pub fn max_dummies_per_edge(n: u64) -> u64 {
+    if n <= 2048u64 { 64u64 } else { 4u64 }
+}
+
+pub fn max_dummies_total(n: u64) -> u64 {
+    if n <= 2048u64 { 16384u64 } else { 4096u64 }
+}
+
 pub fn split_long_edges(
     mut ws: LayoutWorkspace,
     n: u64,
@@ -17,10 +27,8 @@ pub fn split_long_edges(
     reset_fill_u32(mut ws.edge_dummy_start, m, 0u32)
     reset_fill_u32(mut ws.edge_dummy_count, m, 0u32)
 
-    // Bound dummy expansion so mega-graphs with global skip connections stay O(n) time & RAM
-    // while all normal/interactive graphs (n <= 2048) get full obstacle-free dummy splitting.
-    let max_edge_dummies: u64 = if n <= 2048u64 { 64u64 } else { 4u64 }
-    let max_total_dummies: u64 = if n <= 2048u64 { 16384u64 } else { 4096u64 }
+    let max_edge_dummies = max_dummies_per_edge(n)
+    let max_total_dummies = max_dummies_total(n)
 
     // Pass 1: count total dummy nodes needed.
     let total_dummies: u64 = 0u64

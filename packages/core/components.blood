@@ -96,6 +96,35 @@ pub fn find_components(n: u64, edge_src: [u32], edge_tgt: [u32]) -> ComponentSpl
     }
 }
 
+// Same as `max_bend_count`, for `layout_components_parallel`: each component is laid out on its
+// own, so each one gets its own long-edge limits.
+pub fn max_bend_count_parallel(n: u64, edge_src: [u32], edge_tgt: [u32]) -> u64 {
+    let split = find_components(n, edge_src, edge_tgt)
+    let k = split.num_components
+    if k <= 1u64 {
+        return max_bend_count(n, edge_src, edge_tgt)
+    }
+    let plain = Vec.filled<u64>(k, 0u64)
+    let m = edge_src.len()
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let cid = split.node_comp[u].to_u64()
+            plain[cid] = plain[cid] + 1u64
+        }
+        e = e + 1u64
+    }
+    let total: u64 = 0u64
+    let c: u64 = 0u64
+    while c < k {
+        total = total + bend_bound(split.comp_sizes[c].to_u64(), 0u64, plain[c])
+        c = c + 1u64
+    }
+    total
+}
+
 priv fn layout_single_subgraph(sg: Subgraph) -> SubgraphResult {
     let cn = sg.node_w.len()
     let cm = sg.edge_src.len()
@@ -103,8 +132,9 @@ priv fn layout_single_subgraph(sg: Subgraph) -> SubgraphResult {
     let oy = Vec.filled<f64>(cn, 0.0)
     let bs = Vec.filled<u32>(cm, 0u32)
     let bl = Vec.filled<u32>(cm, 0u32)
-    let bx = Vec.filled<f64>(cm * 2u64, 0.0)
-    let by = Vec.filled<f64>(cm * 2u64, 0.0)
+    let bend_cap = max_bend_count(cn, sg.edge_src, sg.edge_tgt)
+    let bx = Vec.filled<f64>(bend_cap, 0.0)
+    let by = Vec.filled<f64>(bend_cap, 0.0)
 
     let bounds = layout_flat(
         sg.node_w,

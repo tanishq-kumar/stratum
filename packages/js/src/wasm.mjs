@@ -264,69 +264,65 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
 
   arena.ensureNodes(n);
   arena.ensureEdges(m);
-  let bendCap = Math.max(m * 2, 16);
-  arena.ensureBends(bendCap);
+  if (m > 0) {
+    new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
+    new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
+  }
+  // The core knows the most bends this graph can need, so one layout pass is always enough.
+  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m, 0));
+  arena.ensureBends(Math.max(bendCap, 1));
 
-  const runOnce = () => {
-    const buf = exports.memory.buffer;
-    new Float64Array(buf, arena.pW, n).set(widths);
-    new Float64Array(buf, arena.pH, n).set(heights);
-    if (m > 0) {
-      new Uint32Array(buf, arena.pSrc, m).set(edgeSrc);
-      new Uint32Array(buf, arena.pTgt, m).set(edgeTgt);
-    }
-    if (hasConstraints) {
-      new Uint8Array(buf, arena.pC, n).set(constraints);
-    }
+  // Allocating may grow WASM memory, so take the buffer only now.
+  const buf = exports.memory.buffer;
+  new Float64Array(buf, arena.pW, n).set(widths);
+  new Float64Array(buf, arena.pH, n).set(heights);
+  if (hasConstraints) {
+    new Uint8Array(buf, arena.pC, n).set(constraints);
+  }
 
-    const status = exports.stratum_layout_wasm(
-      arena.pW,
-      n,
-      arena.pH,
-      n,
-      arena.pSrc,
-      m,
-      arena.pTgt,
-      m,
-      hasConstraints ? arena.pC : 0,
-      hasConstraints ? n : 0,
-      dir,
-      layering,
-      placement,
-      sweeps,
-      snn,
-      sbl,
-      padding,
-      routing,
-      seed,
-      arena.pOx,
-      n,
-      arena.pOy,
-      n,
-      arena.pBs,
-      m,
-      arena.pBl,
-      m,
-      arena.pBx,
-      bendCap,
-      arena.pBy,
-      bendCap,
-      arena.pMetrics,
-      3,
-    );
-    if (status !== 0) {
-      throw new Error(`stratum_layout_wasm failed with status ${status}`);
-    }
-    // Re-read memory.buffer in case WASM memory grew during layout!
-    const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
-    return { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
-  };
-
-  let res = runOnce();
+  const status = exports.stratum_layout_wasm(
+    arena.pW,
+    n,
+    arena.pH,
+    n,
+    arena.pSrc,
+    m,
+    arena.pTgt,
+    m,
+    hasConstraints ? arena.pC : 0,
+    hasConstraints ? n : 0,
+    dir,
+    layering,
+    placement,
+    sweeps,
+    snn,
+    sbl,
+    padding,
+    routing,
+    seed,
+    arena.pOx,
+    n,
+    arena.pOy,
+    n,
+    arena.pBs,
+    m,
+    arena.pBl,
+    m,
+    arena.pBx,
+    bendCap,
+    arena.pBy,
+    bendCap,
+    arena.pMetrics,
+    3,
+  );
+  if (status !== 0) {
+    throw new Error(`stratum_layout_wasm failed with status ${status}`);
+  }
+  // Re-read memory.buffer in case WASM memory grew during layout!
+  const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
+  const res = { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
   if (res.totalBends > bendCap) {
-    bendCap = res.totalBends;
-    arena.ensureBends(bendCap);
-    res = runOnce();
+    throw new Error(`${res.totalBends} bends do not fit the buffer of ${bendCap}`);
   }
 
   const outBuf = exports.memory.buffer;

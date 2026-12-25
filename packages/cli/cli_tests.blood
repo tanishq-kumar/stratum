@@ -22,3 +22,27 @@ test "cli: render_svg_blood XML-escapes untrusted node IDs against XSS" {
     assert !svg.contains("<script>")
     assert svg.contains("&lt;script&gt;")
 }
+
+test "cli: edges that skip many layers keep all their bends" {
+    let nodes = ""
+    let edges = ""
+    let i: u64 = 0u64
+    while i < 40u64 {
+        if i > 0u64 { nodes.push(",") }
+        nodes.push("{\"id\":\"$i\"}")
+        if i + 1u64 < 40u64 {
+            if i > 0u64 { edges.push(",") }
+            edges.push("{\"source\":\"$i\",\"target\":\"${i + 1u64}\"}")
+        }
+        if i + 25u64 < 40u64 {
+            edges.push(",{\"source\":\"$i\",\"target\":\"${i + 25u64}\"}")
+        }
+        i = i + 1u64
+    }
+    let res = layout_json_graph("{\"nodes\":[$nodes],\"edges\":[$edges]}", stratum_core.default_options())?
+    let e: u64 = 0u64
+    while e < res.edges.len() {
+        assert res.edges[e].bends.len() > 0u64
+        e = e + 1u64
+    }
+}

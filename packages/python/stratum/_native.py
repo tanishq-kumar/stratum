@@ -162,6 +162,12 @@ def _load_lib() -> ctypes.CDLL:
     lib.stratum_layout_flat.restype = _StratumBoundsC
     lib.stratum_layout_parallel.argtypes = layout_argtypes
     lib.stratum_layout_parallel.restype = _StratumBoundsC
+    lib.stratum_max_bends.argtypes = [
+        ctypes.c_uint32,  # n
+        *layout_argtypes[4:8],
+        ctypes.c_uint32,  # parallel
+    ]
+    lib.stratum_max_bends.restype = ctypes.c_uint64
     c_u8_p = ctypes.POINTER(ctypes.c_uint8)
     constrained_argtypes: list[Any] = [
         *layout_argtypes[:8],
@@ -174,6 +180,18 @@ def _load_lib() -> ctypes.CDLL:
 
     _LIB = lib
     return lib
+
+
+def _bend_buffer(cap: int) -> Any:
+    # ctypes asks for zeroed memory without touching it, so spare room costs almost nothing.
+    return (ctypes.c_double * cap)() if cap else None
+
+
+def _used_bends(buf: Any, total: int) -> array[float]:
+    out = array("d")
+    if total:
+        out.frombytes(memoryview(buf)[:total].tobytes())
+    return out
 
 
 def native_version() -> int:
@@ -204,7 +222,6 @@ def run_layout_flat(
     lib = _load_lib()
     n = len(widths)
     m = len(edge_src)
-    bend_cap = m * 2
 
     w_arr = array("d", widths)
     h_arr = array("d", heights)
@@ -215,20 +232,22 @@ def run_layout_flat(
     c_h = (ctypes.c_double * n).from_buffer(h_arr) if n else None
     c_src = (ctypes.c_uint32 * m).from_buffer(src_arr) if m else None
     c_tgt = (ctypes.c_uint32 * m).from_buffer(tgt_arr) if m else None
+    use_constrained = constraints is not None and len(constraints) == n and any(constraints)
+    bend_cap = int(
+        lib.stratum_max_bends(n, c_src, m, c_tgt, m, int(parallel and not use_constrained))
+    )
 
     out_x_arr = array("d", [0.0]) * n
     out_y_arr = array("d", [0.0]) * n
     out_bs_arr = array("I", [0]) * m
     out_bl_arr = array("I", [0]) * m
-    out_bx_arr = array("d", [0.0]) * bend_cap
-    out_by_arr = array("d", [0.0]) * bend_cap
 
     out_x = (ctypes.c_double * n).from_buffer(out_x_arr) if n else None
     out_y = (ctypes.c_double * n).from_buffer(out_y_arr) if n else None
     out_bs = (ctypes.c_uint32 * m).from_buffer(out_bs_arr) if m else None
     out_bl = (ctypes.c_uint32 * m).from_buffer(out_bl_arr) if m else None
-    out_bx = (ctypes.c_double * bend_cap).from_buffer(out_bx_arr) if bend_cap else None
-    out_by = (ctypes.c_double * bend_cap).from_buffer(out_by_arr) if bend_cap else None
+    out_bx = _bend_buffer(bend_cap)
+    out_by = _bend_buffer(bend_cap)
 
     c_opts = _StratumOptionsC(
         direction=int(options.direction),
@@ -242,7 +261,6 @@ def run_layout_flat(
         random_seed=options.random_seed,
     )
 
-    use_constrained = constraints is not None and len(constraints) == n and any(constraints)
     c_arr = array("B", constraints) if use_constrained and constraints else None
     c_constraints = (ctypes.c_uint8 * n).from_buffer(c_arr) if c_arr is not None else None
 
@@ -309,79 +327,15 @@ def run_layout_flat(
 
     total_bends = int(bounds.total_bends)
     if total_bends > bend_cap:
-        # Re-run once with exact bend buffer size for long-edge dummy chains or self-loops.
-        del out_bx, out_by
-        out_bx_arr = array("d", [0.0]) * total_bends
-        out_by_arr = array("d", [0.0]) * total_bends
-        out_bx = (ctypes.c_double * total_bends).from_buffer(out_bx_arr)
-        out_by = (ctypes.c_double * total_bends).from_buffer(out_by_arr)
-        if use_constrained:
-            bounds = lib.stratum_layout_constrained(
-                c_w,
-                n,
-                c_h,
-                n,
-                c_src,
-                m,
-                c_tgt,
-                m,
-                c_constraints,
-                n,
-                ctypes.byref(c_opts),
-                out_x,
-                n,
-                out_y,
-                n,
-                out_bs,
-                m,
-                out_bl,
-                m,
-                out_bx,
-                total_bends,
-                out_by,
-                total_bends,
-            )
-        else:
-            bounds = entry(
-                c_w,
-                n,
-                c_h,
-                n,
-                c_src,
-                m,
-                c_tgt,
-                m,
-                ctypes.byref(c_opts),
-                out_x,
-                n,
-                out_y,
-                n,
-                out_bs,
-                m,
-                out_bl,
-                m,
-                out_bx,
-                total_bends,
-                out_by,
-                total_bends,
-            )
-        if bounds.status != 0:
-            raise StratumNativeError(
-                f"stratum_layout_flat retry failed with status {bounds.status}"
-            )
-
-    del out_bx, out_by
-    if total_bends < len(out_bx_arr):
-        del out_bx_arr[total_bends:]
-        del out_by_arr[total_bends:]
+        raise StratumNativeError(f"{total_bends} bends do not fit the buffer of {bend_cap}")
 
     return (
         out_x_arr.tolist(),
         out_y_arr.tolist(),
         out_bs_arr.tolist(),
         out_bl_arr.tolist(),
-        out_bx_arr.tolist(),
-        out_by_arr.tolist(),
+        _used_bends(out_bx, total_bends).tolist(),
+        _used_bends(out_by, total_bends).tolist(),
         float(bounds.width),
         float(bounds.height),
     )
@@ -428,16 +382,16 @@ def run_layout_buffers(
     out_y_arr = array("d", [0.0]) * n
     out_bs_arr = array("I", [0]) * m
     out_bl_arr = array("I", [0]) * m
-    bend_cap = m * 2
-    out_bx_arr = array("d", [0.0]) * bend_cap
-    out_by_arr = array("d", [0.0]) * bend_cap
+    bend_cap = int(
+        lib.stratum_max_bends(n, c_src, m, c_tgt, m, int(parallel and not use_constrained))
+    )
 
     c_ox = (ctypes.c_double * n).from_buffer(out_x_arr) if n else None
     c_oy = (ctypes.c_double * n).from_buffer(out_y_arr) if n else None
     c_bs = (ctypes.c_uint32 * m).from_buffer(out_bs_arr) if m else None
     c_bl = (ctypes.c_uint32 * m).from_buffer(out_bl_arr) if m else None
-    c_bx = (ctypes.c_double * bend_cap).from_buffer(out_bx_arr) if bend_cap else None
-    c_by = (ctypes.c_double * bend_cap).from_buffer(out_by_arr) if bend_cap else None
+    c_bx = _bend_buffer(bend_cap)
+    c_by = _bend_buffer(bend_cap)
 
     c_opts = _StratumOptionsC(
         direction=int(opts.direction),
@@ -514,78 +468,15 @@ def run_layout_buffers(
 
     total_bends = int(bounds.total_bends)
     if total_bends > bend_cap:
-        del c_bx, c_by
-        out_bx_arr = array("d", [0.0]) * total_bends
-        out_by_arr = array("d", [0.0]) * total_bends
-        c_bx = (ctypes.c_double * total_bends).from_buffer(out_bx_arr)
-        c_by = (ctypes.c_double * total_bends).from_buffer(out_by_arr)
-        if use_constrained:
-            bounds = lib.stratum_layout_constrained(
-                c_w,
-                n,
-                c_h,
-                n,
-                c_src,
-                m,
-                c_tgt,
-                m,
-                c_constraints,
-                n,
-                ctypes.byref(c_opts),
-                c_ox,
-                n,
-                c_oy,
-                n,
-                c_bs,
-                m,
-                c_bl,
-                m,
-                c_bx,
-                total_bends,
-                c_by,
-                total_bends,
-            )
-        else:
-            bounds = entry(
-                c_w,
-                n,
-                c_h,
-                n,
-                c_src,
-                m,
-                c_tgt,
-                m,
-                ctypes.byref(c_opts),
-                c_ox,
-                n,
-                c_oy,
-                n,
-                c_bs,
-                m,
-                c_bl,
-                m,
-                c_bx,
-                total_bends,
-                c_by,
-                total_bends,
-            )
-        if bounds.status != 0:
-            raise StratumNativeError(
-                f"stratum_layout_flat retry failed with status {bounds.status}"
-            )
-
-    del c_bx, c_by
-    if total_bends < len(out_bx_arr):
-        del out_bx_arr[total_bends:]
-        del out_by_arr[total_bends:]
+        raise StratumNativeError(f"{total_bends} bends do not fit the buffer of {bend_cap}")
 
     return BufferLayoutResult(
         x=out_x_arr,
         y=out_y_arr,
         bend_start=out_bs_arr,
         bend_len=out_bl_arr,
-        bend_x=out_bx_arr,
-        bend_y=out_by_arr,
+        bend_x=_used_bends(c_bx, total_bends),
+        bend_y=_used_bends(c_by, total_bends),
         width=float(bounds.width),
         height=float(bounds.height),
     )
