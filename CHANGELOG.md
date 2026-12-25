@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **C-ABI & WebAssembly Exports**: Direct C11 shared library (`libstratum.so` / `.dylib` / `.dll` + `stratum.h`) and zero-import `wasm32` (`stratum.wasm` / `stratum.fast.wasm`).
 
 #### JS / TypeScript WebAssembly SDK (`strtm`)
-- Zero-import WebAssembly builds: `stratum.wasm` (`50.7 KiB` gzipped `--opt z`) and `stratum.fast.wasm` (`69.1 KiB` gzipped `--opt 3`) with persistent linear-memory scratch arena and OOM guards.
+- Zero-import WebAssembly builds: `stratum.wasm` (`51.2 KiB` gzipped `--opt z`) and `stratum.fast.wasm` (`70.1 KiB` gzipped `--opt 3`) with persistent linear-memory scratch arena and OOM guards.
 - Idempotent `initStratum()`, zero-copy-style TypedArray `layoutBuffers()`, `layout()`, `layoutCompound()`, `reactFlow()` / `fromXyflow()` (with `parentId` compound containers and explicit `ports` / `sourceHandle` / `targetHandle`), and `jsonCanvas()`.
 - Optional zero-dependency drop-in compatibility entrypoints: `strtm/elk` (`ELK` / `elkLayout`) and `strtm/dagre` (`graphlib.Graph` / `dagre.layout`).
 - Full TypeScript definitions (`index.d.ts`, `elk.d.ts`, `dagre.d.ts`).

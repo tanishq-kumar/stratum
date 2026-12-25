@@ -1,6 +1,6 @@
 # Drop-In Migration Guide (`elkjs`, `dagre`, React Flow)
 
-`strtm` ships two optional, zero-dependency compatibility entrypoints (`strtm/elk` and `strtm/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `50.7 KiB` gzipped Blood WebAssembly core.
+`strtm` ships two optional, zero-dependency compatibility entrypoints (`strtm/elk` and `strtm/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `51.2 KiB` gzipped Blood WebAssembly core.
 
 ```bash
 npm install strtm

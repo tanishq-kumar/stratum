@@ -230,7 +230,7 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     let oy = Vec.filled<f64>(n, 0.0)
     let bs = Vec.filled<u32>(m, 0u32)
     let bl = Vec.filled<u32>(m, 0u32)
-    let bend_cap = if m * 4u64 > 16u64 { m * 4u64 } else { 16u64 }
+    let bend_cap = stratum_core.max_bend_count(n, edge_src, edge_tgt)
     let bx = Vec.filled<f64>(bend_cap, 0.0)
     let by = Vec.filled<f64>(bend_cap, 0.0)
 
@@ -267,9 +267,7 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
         let bends = Vec.with_capacity<BendPoint>(cnt)
         let k: u64 = 0u64
         while k < cnt {
-            if start + k < bx.len() {
-                bends.push(BendPoint { x: bx[start + k], y: by[start + k] })
-            }
+            bends.push(BendPoint { x: bx[start + k], y: by[start + k] })
             k = k + 1u64
         }
         out_edges.push(OutputEdge {

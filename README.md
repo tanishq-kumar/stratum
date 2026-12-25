@@ -10,7 +10,7 @@
   <a href="#current-limitations">Limitations</a>
 </p>
 
-**Ultra-low-RAM, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 564 KB native CLI, zero-copy Python C-ABI bindings, and a 50.7 KiB zero-import WebAssembly JS/TS library.**
+**Ultra-low-RAM, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 564 KB native CLI, zero-copy Python C-ABI bindings, and a 51.2 KiB zero-import WebAssembly JS/TS library.**
 
 A tangle goes in. Layers come out.
 
@@ -54,7 +54,7 @@ The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C lib
 Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
 
 - **Memory**: laying out `transformer-x64` from Python peaks at `38.6 MiB` with Stratum and `2,187 MiB` with `layerd`.
-- **Download size**: `stratum.wasm` is `50.7 KiB` gzipped, **9.2× smaller** than `elkjs` (`470 KiB`).
+- **Download size**: `stratum.wasm` is `51.2 KiB` gzipped, **9.2× smaller** than `elkjs` (`470 KiB`).
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
 - **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`strtm/elk` **57–165×** faster than `elkjs`, `strtm/dagre` **315×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `27 ms`, Kimi K3.1 Pro `614k` ops in `244 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
 - **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on all 5 graphs, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
@@ -91,7 +91,7 @@ npm install strtm
 ```ts
 import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "strtm";
 
-await initStratum({ variant: "fast" }); // or default "size" (50.7 KiB gzipped)
+await initStratum({ variant: "fast" }); // or default "size" (51.2 KiB gzipped)
 
 // Drop-in React Flow (auto-handles parentId compound containers & ports!)
 const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
@@ -148,7 +148,7 @@ pip install strtm
 from array import array
 import stratum
 
-# Zero-copy C-ABI path: close to native speed, up to 2x slower on graphs with many bends
+# Zero-copy C-ABI path: close to native speed
 res = stratum.layout_buffers(
     array("d", [100.0] * 10_000),
     array("d", [40.0] * 10_000),
@@ -220,7 +220,7 @@ just setup        # Sync Python dev environment
 just ci           # Format, lint, mypy --strict, build cdylib, Blood tests (27) + Python tests (41)
 just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone 564 KB native Blood CLI -> build/bin/stratum
-just build-wasm   # Build stratum.wasm (50.7 KiB gz) + stratum.fast.wasm (69.1 KiB gz)
+just build-wasm   # Build stratum.wasm (51.2 KiB gz) + stratum.fast.wasm (70.1 KiB gz)
 just test-js      # Run JS/TS WASM test suite (17 tests in Node)
 ```
 
