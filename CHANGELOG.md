@@ -5,6 +5,26 @@ All notable changes to Stratum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Edges between nested containers get full orthogonal routes, around unrelated nodes and containers, in Python and JS ([#1](https://github.com/tanishq-kumar/stratum/issues/1)).
+- Layer gaps grow to fit edge labels. JS places labels too, at the same positions as Python ([#4](https://github.com/tanishq-kumar/stratum/issues/4)).
+- `layoutCompoundRoutedBuffers` in JS, for nested graphs with edge routes in typed arrays.
+
+### Changed
+
+- `network_simplex` layering now runs a full network simplex, which gives shorter edges.
+- The crossing search tries more starting orders.
+- Node positions and routes can differ from 0.1.2 for the same graph.
+- `stratum.wasm` grows from 51.2 to 83.2 KiB gzipped, for the new routing and layering.
+
+### Fixed
+
+- Edges no longer pass through nodes they do not belong to, including long edges on graphs over 2,048 nodes ([#3](https://github.com/tanishq-kumar/stratum/issues/3)).
+- `stratum-layout/elk` returns edge points relative to the container that holds both ends, and names it in `edge.container` ([#22](https://github.com/tanishq-kumar/stratum/issues/22)).
+
 ## [0.1.2] - 2026-12-26
 
 ### Changed
