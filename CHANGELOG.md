@@ -5,6 +5,14 @@ All notable changes to Stratum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-26
+
+The first version on npm and PyPI. The layout engine is the same as in 0.1.0.
+
+### Changed
+
+- The npm package is named `stratum-layout`, because npm does not accept `strtm`. Install it with `npm install stratum-layout` and import from `stratum-layout`, `stratum-layout/elk` or `stratum-layout/dagre`. The Python package is still `pip install strtm`.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "strtm"
-version = "0.1.0"
+version = "0.1.1"
 description = "Low-memory, high-performance layered (Sugiyama) graph layout engine written in Blood with zero-copy Python C-ABI bindings, WebAssembly JS/TS SDK, and native CLI"
 dynamic = ["readme"]
 authors = [{ name = "Tanishq Kumar" }]

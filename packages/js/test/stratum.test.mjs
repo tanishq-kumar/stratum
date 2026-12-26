@@ -11,7 +11,7 @@ import {
   stratumVersion,
 } from "../src/index.mjs";
 
-describe("strtm (Blood WASM)", () => {
+describe("stratum-layout (Blood WASM)", () => {
   before(async () => {
     const ver = await initStratum({ variant: "fast" });
     assert.equal(ver, 1);

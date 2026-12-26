@@ -2,8 +2,8 @@
  * Clean-room dagre-compatible adapter for Stratum (Blood WASM).
  *
  * Usage:
- *   import { initStratum } from "strtm";
- *   import dagre from "strtm/dagre";
+ *   import { initStratum } from "stratum-layout";
+ *   import dagre from "stratum-layout/dagre";
  *
  *   await initStratum();
  *   const g = new dagre.graphlib.Graph();

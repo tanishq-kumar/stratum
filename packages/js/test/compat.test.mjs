@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import ELK, { elkLayout } from "../src/elk.mjs";
 import dagre from "../src/dagre.mjs";
 
-describe("strtm/elk (ELK-compatible entrypoint)", () => {
+describe("stratum-layout/elk (ELK-compatible entrypoint)", () => {
   it("lays out flat ELK graphs with ports and emits sections", async () => {
     const elk = new ELK();
     const graph = {
@@ -130,7 +130,7 @@ describe("strtm/elk (ELK-compatible entrypoint)", () => {
   });
 });
 
-describe("strtm/dagre (dagre-compatible entrypoint)", () => {
+describe("stratum-layout/dagre (dagre-compatible entrypoint)", () => {
   it("lays out a graphlib.Graph with center-origin coordinates and edge points", async () => {
     await dagre.initStratum();
     const g = new dagre.graphlib.Graph();

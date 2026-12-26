@@ -2,7 +2,7 @@
  * Clean-room ELK JSON compatible adapter for Stratum (Blood WASM).
  *
  * Usage:
- *   import ELK from "strtm/elk";
+ *   import ELK from "stratum-layout/elk";
  *   const elk = new ELK();
  *   const laidOut = await elk.layout(elkGraph);
  */

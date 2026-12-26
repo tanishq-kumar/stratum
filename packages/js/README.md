@@ -1,13 +1,13 @@
-# strtm
+# stratum-layout
 
 Fast layered graph layout for JavaScript and TypeScript, compiled from [Blood](https://github.com/anomalyco/blood) to WebAssembly. Works in browsers, Node, Bun and Deno, with no dependencies.
 
 ```bash
-npm install strtm
+npm install stratum-layout
 ```
 
 ```js
-import { initStratum, layout } from "strtm";
+import { initStratum, layout } from "stratum-layout";
 
 await initStratum();
 const { nodes, edges } = layout(
@@ -21,7 +21,7 @@ const { nodes, edges } = layout(
 ```
 
 - `reactFlow()` lays out React Flow nodes and edges.
-- `strtm/elk` and `strtm/dagre` follow the `elkjs` and `dagre` APIs.
+- `stratum-layout/elk` and `stratum-layout/dagre` follow the `elkjs` and `dagre` APIs.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
 
 Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)

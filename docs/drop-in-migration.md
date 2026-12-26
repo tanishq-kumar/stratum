@@ -1,20 +1,20 @@
 # Drop-In Migration Guide (`elkjs`, `dagre`, React Flow)
 
-`strtm` ships two optional, zero-dependency compatibility entrypoints (`strtm/elk` and `strtm/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `51.2 KiB` gzipped Blood WebAssembly core.
+`stratum-layout` ships two optional, zero-dependency compatibility entrypoints (`stratum-layout/elk` and `stratum-layout/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `51.2 KiB` gzipped Blood WebAssembly core.
 
 ```bash
-npm install strtm
+npm install stratum-layout
 ```
 
 ---
 
-## 1. Migrating from `elkjs` -> `strtm/elk`
+## 1. Migrating from `elkjs` -> `stratum-layout/elk`
 
 Change one import line:
 
 ```diff
 - import ELK from "elkjs/lib/elk.bundled.js";
-+ import ELK from "strtm/elk";
++ import ELK from "stratum-layout/elk";
 
 const elk = new ELK();
 const laidOut = await elk.layout({
@@ -52,13 +52,13 @@ const laidOut = await elk.layout({
 
 ---
 
-## 2. Migrating from `dagre` / `@dagrejs/dagre` -> `strtm/dagre`
+## 2. Migrating from `dagre` / `@dagrejs/dagre` -> `stratum-layout/dagre`
 
 Swap the import and call `await dagre.initStratum()` once at app startup:
 
 ```diff
 - import dagre from "@dagrejs/dagre";
-+ import dagre from "strtm/dagre";
++ import dagre from "stratum-layout/dagre";
 
 + await dagre.initStratum(); // once at startup (idempotent)
 
@@ -87,7 +87,7 @@ dagre.layout(g);
 If your app only uses `dagre` or `elkjs` inside a `getLayoutedElements(nodes, edges)` helper for React Flow, you can delete the helper completely and call `reactFlow()` directly:
 
 ```ts
-import { initStratum, reactFlow } from "strtm";
+import { initStratum, reactFlow } from "stratum-layout";
 
 await initStratum();
 
