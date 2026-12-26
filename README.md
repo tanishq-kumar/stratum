@@ -199,8 +199,12 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 ### 4. Blood Package (`stratum_core`)
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.1.1 --path packages/core
+blood pkg add github:tanishq-kumar/stratum@v0.1.1 --path packages/core --name stratum_core \
+  --caps Scheduler --allow-ffi \
+  $(printf -- '--allow-callback stratum_%s ' version max_bends layout_flat layout_constrained layout_parallel layout_wasm layout_compound_wasm bench_layout)
 ```
+
+The approvals are for the C functions Stratum exports to its other bindings, and for running separate parts of a graph in parallel.
 
 ```blood
 let ws = stratum_core.workspace_new()
@@ -217,11 +221,11 @@ For working on Stratum itself. Needs [Blood](https://github.com/anomalyco/blood)
 ```bash
 just doctor       # Verify Blood, Clang, uv, Python
 just setup        # Sync Python dev environment
-just ci           # Format, lint, mypy --strict, build cdylib, Blood tests (27) + Python tests (41)
+just ci           # Format, lint, mypy --strict, build cdylib, Blood tests (29) + Python tests (44)
 just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone native Blood CLI -> build/bin/stratum
 just build-wasm   # Build stratum.wasm (51.2 KiB gz) + stratum.fast.wasm (70.4 KiB gz)
-just test-js      # Run JS/TS WASM test suite (17 tests in Node)
+just test-js      # Run JS/TS WASM test suite (18 tests in Node)
 ```
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
