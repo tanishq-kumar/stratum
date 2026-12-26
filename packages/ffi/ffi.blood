@@ -1,4 +1,4 @@
-namespace stratum_core
+namespace stratum_ffi
 
 @export("stratum_version")
 pub fn stratum_version() -> u32 {
@@ -10,9 +10,9 @@ pub fn stratum_version() -> u32 {
 @export("stratum_max_bends")
 pub fn stratum_max_bends(n: u32, edge_src: [u32], edge_tgt: [u32], parallel: u32) -> u64 {
     if parallel != 0u32 && edge_src.len() == edge_tgt.len() {
-        max_bend_count_parallel(n.to_u64(), edge_src, edge_tgt)
+        stratum_core.max_bend_count_parallel(n.to_u64(), edge_src, edge_tgt)
     } else {
-        max_bend_count(n.to_u64(), edge_src, edge_tgt)
+        stratum_core.max_bend_count(n.to_u64(), edge_src, edge_tgt)
     }
 }
 
@@ -22,15 +22,15 @@ pub fn stratum_layout_flat(
     node_h: [f64],
     edge_src: [u32],
     edge_tgt: [u32],
-    opts: StratumOptions,
+    opts: stratum_core.StratumOptions,
     mut out_x: [f64],
     mut out_y: [f64],
     mut out_bend_start: [u32],
     mut out_bend_len: [u32],
     mut out_bend_x: [f64],
     mut out_bend_y: [f64],
-) -> StratumBounds {
-    layout_flat(
+) -> stratum_core.StratumBounds {
+    stratum_core.layout_flat(
         node_w,
         node_h,
         edge_src,
@@ -52,15 +52,15 @@ pub fn stratum_layout_constrained(
     edge_src: [u32],
     edge_tgt: [u32],
     constraints: [u8],
-    opts: StratumOptions,
+    opts: stratum_core.StratumOptions,
     mut out_x: [f64],
     mut out_y: [f64],
     mut out_bend_start: [u32],
     mut out_bend_len: [u32],
     mut out_bend_x: [f64],
     mut out_bend_y: [f64],
-) -> StratumBounds {
-    layout_flat_constrained(
+) -> stratum_core.StratumBounds {
+    stratum_core.layout_flat_constrained(
         node_w,
         node_h,
         edge_src,
@@ -100,7 +100,7 @@ pub fn stratum_layout_wasm(
     mut out_bend_y: [f64],
     mut out_metrics: [f64],
 ) -> i32 {
-    let opts = StratumOptions {
+    let opts = stratum_core.StratumOptions {
         direction: direction,
         layering: layering,
         node_placement: node_placement,
@@ -112,12 +112,12 @@ pub fn stratum_layout_wasm(
         random_seed: random_seed.to_u64(),
     }
     let b = if constraints.len() == node_w.len() && constraints.len() > 0u64 {
-        layout_flat_constrained(
+        stratum_core.layout_flat_constrained(
             node_w, node_h, edge_src, edge_tgt, constraints, opts,
             mut out_x, mut out_y, mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
         )
     } else {
-        layout_flat(
+        stratum_core.layout_flat(
             node_w, node_h, edge_src, edge_tgt, opts,
             mut out_x, mut out_y, mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
         )
@@ -153,7 +153,7 @@ pub fn stratum_layout_compound_wasm(
     mut out_h: [f64],
     mut out_metrics: [f64],
 ) -> i32 {
-    let opts = StratumOptions {
+    let opts = stratum_core.StratumOptions {
         direction: direction,
         layering: layering,
         node_placement: node_placement,
@@ -164,7 +164,7 @@ pub fn stratum_layout_compound_wasm(
         edge_routing: edge_routing,
         random_seed: 1u64,
     }
-    let b = layout_compound_flat(
+    let b = stratum_core.layout_compound_flat(
         node_w,
         node_h,
         parent_idx,
@@ -191,16 +191,16 @@ pub fn stratum_layout_parallel(
     node_h: [f64],
     edge_src: [u32],
     edge_tgt: [u32],
-    opts: StratumOptions,
+    opts: stratum_core.StratumOptions,
     mut out_x: [f64],
     mut out_y: [f64],
     mut out_bend_start: [u32],
     mut out_bend_len: [u32],
     mut out_bend_x: [f64],
     mut out_bend_y: [f64],
-) -> StratumBounds {
+) -> stratum_core.StratumBounds {
     provide { std.tasks.PoolTasks } {
-        layout_components_parallel(
+        stratum_core.layout_components_parallel(
             node_w,
             node_h,
             edge_src,
@@ -222,31 +222,31 @@ pub fn stratum_bench_layout(
     node_h: [f64],
     edge_src: [u32],
     edge_tgt: [u32],
-    opts: StratumOptions,
+    opts: stratum_core.StratumOptions,
     warmups: u32,
     iters: u32,
     reuse_workspace: u32,
-) -> StratumBenchResult {
+) -> stratum_core.StratumBenchResult {
     let n = node_w.len()
     let m = edge_src.len()
     let ox = Vec.filled<f64>(n, 0.0)
     let oy = Vec.filled<f64>(n, 0.0)
     let bs = Vec.filled<u32>(m, 0u32)
     let bl = Vec.filled<u32>(m, 0u32)
-    let bend_cap = max_bend_count(n, edge_src, edge_tgt)
+    let bend_cap = stratum_core.max_bend_count(n, edge_src, edge_tgt)
     let bx = Vec.filled<f64>(bend_cap, 0.0)
     let by = Vec.filled<f64>(bend_cap, 0.0)
 
-    let ws = workspace_new()
+    let ws = stratum_core.workspace_new()
 
     let w_idx: u32 = 0u32
     while w_idx < warmups {
         if reuse_workspace != 0u32 {
-            let _ = layout_flat_with_workspace(
+            let _ = stratum_core.layout_flat_with_workspace(
                 mut ws, node_w, node_h, edge_src, edge_tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
             )
         } else {
-            let _ = layout_flat(
+            let _ = stratum_core.layout_flat(
                 node_w, node_h, edge_src, edge_tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
             )
         }
@@ -266,11 +266,11 @@ pub fn stratum_bench_layout(
         let bytes_before = std.perf.heap_bytes()
         let t0 = std.perf.now_ns()
         let bounds = if reuse_workspace != 0u32 {
-            layout_flat_with_workspace(
+            stratum_core.layout_flat_with_workspace(
                 mut ws, node_w, node_h, edge_src, edge_tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
             )
         } else {
-            layout_flat(
+            stratum_core.layout_flat(
                 node_w, node_h, edge_src, edge_tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by
             )
         }
@@ -287,7 +287,7 @@ pub fn stratum_bench_layout(
 
     times.sort()
     let median = times[times.len() / 2u64]
-    StratumBenchResult {
+    stratum_core.StratumBenchResult {
         median_ns: median,
         algo_heap_bytes: max_bytes,
         algo_heap_allocs: max_allocs,
