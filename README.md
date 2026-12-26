@@ -20,7 +20,7 @@ A tangle goes in. Layers come out.
 
 ## Choose Your Surface
 
-One Blood core (`packages/core/`) powers four integration surfaces with bit-for-bit identical coordinates:
+One Blood core (`packages/stratum_core/`) powers four integration surfaces with bit-for-bit identical coordinates:
 
 | Surface | Install | Best For | Start With |
 |---|---|---|---|

@@ -31,13 +31,13 @@ check-blood:
 # Build Blood core into a native C-ABI shared library + C11 header
 build:
     mkdir -p {{lib_dir}}
-    blood build stratum_core --emit cdylib --emit-header {{lib_dir}}/stratum.h -o {{lib_dir}}/{{lib_name}}
+    blood build stratum_ffi --emit cdylib --emit-header {{lib_dir}}/stratum.h -o {{lib_dir}}/{{lib_name}}
 
 # Build optimized release shared library (--opt 3). Blood targets newer CPUs unless told otherwise,
 # so BLOOD_CPU=generic keeps the library working on every x86-64 and arm64 machine.
 build-release:
     mkdir -p {{lib_dir}}
-    BLOOD_CPU=generic blood build stratum_core --opt 3 {{target_flag}} --emit cdylib --emit-header {{lib_dir}}/stratum.h -o {{lib_dir}}/{{lib_name}}
+    BLOOD_CPU=generic blood build stratum_ffi --opt 3 {{target_flag}} --emit cdylib --emit-header {{lib_dir}}/stratum.h -o {{lib_dir}}/{{lib_name}}
 
 # Build native pure-Blood stratum CLI binary (--opt 3)
 build-cli:
@@ -54,8 +54,8 @@ build-wasm:
       exit 1
     fi
     mkdir -p packages/js/wasm
-    BLOOD_WASM_LD="$WASM_LD" blood build stratum_core --target wasm32-unknown-unknown --emit cdylib --opt z --lto full -o packages/js/wasm/stratum.wasm
-    BLOOD_WASM_LD="$WASM_LD" blood build stratum_core --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full -o packages/js/wasm/stratum.fast.wasm
+    BLOOD_WASM_LD="$WASM_LD" blood build stratum_ffi --target wasm32-unknown-unknown --emit cdylib --opt z --lto full -o packages/js/wasm/stratum.wasm
+    BLOOD_WASM_LD="$WASM_LD" blood build stratum_ffi --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full -o packages/js/wasm/stratum.fast.wasm
     ls -lh packages/js/wasm/stratum*.wasm
 
 # Run JS/TS WASM test suite (Node / Bun)

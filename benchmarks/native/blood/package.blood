@@ -3,6 +3,6 @@ Package {
     version: "0.1.0"
     entry: "stratum_race.main"
     deps: [
-        Dep { name: "stratum_core", source: .Path { path: "../../../packages/core" }, allow_ffi: true, caps: [.Scheduler] },
+        Dep { name: "stratum_core", source: .Path { path: "../../../packages/stratum_core" }, caps: [.Scheduler] },
     ]
 }

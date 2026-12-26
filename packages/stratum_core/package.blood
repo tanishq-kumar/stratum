@@ -2,7 +2,4 @@ Package {
     name: "stratum_core"
     version: "0.1.1"
     caps: [.Scheduler]
-    ffi: Ffi {
-        symbols: ["stratum_*"]
-    }
 }

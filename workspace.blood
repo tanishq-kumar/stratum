@@ -1,7 +1,8 @@
 Workspace {
     toolchain: "0.0.23"
     members: [
-        "packages/core",
+        "packages/stratum_core",
+        "packages/ffi",
         "packages/cli",
         "benchmarks/native/blood",
     ]
