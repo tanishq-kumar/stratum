@@ -174,7 +174,7 @@ pub fn layout_flat_constrained_with_workspace(
     build_layer_buckets(mut ws, ext_n, num_layers)
 
     // Phase 3: Crossing minimization (including dummy nodes)
-    minimize_crossings(mut ws, ext_n, num_layers, safe_opts.crossing_sweeps.to_u64())
+    minimize_crossings(mut ws, ext_n, num_layers, safe_opts.crossing_sweeps.to_u64(), safe_opts.random_seed)
 
     // Phase 4: Coordinate assignment & direction transform (writes real nodes to out_x/y and all ext_n to ws.ext_out_x/y)
     let canvas = assign_coordinates(mut ws, ext_n, num_layers, safe_opts, mut out_x, mut out_y)

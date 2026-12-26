@@ -59,6 +59,8 @@ pub struct LayoutWorkspace {
     // Best-of-K crossing minimization snapshot buffers.
     pub best_layer_nodes: Vec<u32>
     pub best_pos_in_layer: Vec<u32>
+    // Fenwick tree for counting crossings.
+    pub cross_tree: Vec<u32>
     pub local_layer: Vec<u32>
     pub simplex: SimplexScratch
 }
@@ -116,6 +118,7 @@ pub fn workspace_new() -> LayoutWorkspace {
         self_loop_count: Vec.new<u32>(),
         best_layer_nodes: Vec.new<u32>(),
         best_pos_in_layer: Vec.new<u32>(),
+        cross_tree: Vec.new<u32>(),
         local_layer: Vec.new<u32>(),
         simplex: simplex_scratch_new(),
     }

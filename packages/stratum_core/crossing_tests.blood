@@ -62,3 +62,36 @@ test "crossing: transpose pass preserves 0 heap allocations on warmed workspace"
     let b = run_warmed_transpose_layout(mut ws, w, h, src, tgt, opts, mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
     assert b.status == 0i32
 }
+
+test "crossing: the counter agrees with comparing every pair of edges" (seed: u64, mut random: std.Tape) {
+    let n: u64 = 24u64
+    let src = Vec.new<u32>()
+    let tgt = Vec.new<u32>()
+    let i: u64 = 0u64
+    while i < 40u64 {
+        src.push(random.pick(12u64).to_u32())
+        tgt.push((random.pick(12u64) + 12u64).to_u32())
+        i = i + 1u64
+    }
+    let ws = workspace_new()
+    let valid_m = build_initial_csr(mut ws, n, src, tgt)
+    break_cycles(mut ws, n, src.len())
+    build_dag_csr(mut ws, n, valid_m, src, tgt)
+    let layers = assign_layers(mut ws, n, 0u32)
+    build_layer_buckets(mut ws, n, layers)
+    let pairs: u64 = 0u64
+    let a: u64 = 0u64
+    while a < 40u64 {
+        let b: u64 = 0u64
+        while b < 40u64 {
+            if ws.pos_in_layer[src[a].to_u64()] < ws.pos_in_layer[src[b].to_u64()]
+                && ws.pos_in_layer[tgt[a].to_u64()] > ws.pos_in_layer[tgt[b].to_u64()]
+            {
+                pairs = pairs + 1u64
+            }
+            b = b + 1u64
+        }
+        a = a + 1u64
+    }
+    assert count_crossings_up_to(mut ws, layers, 18446744073709551615u64) == pairs
+}
