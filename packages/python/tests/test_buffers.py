@@ -17,8 +17,8 @@ def test_zero_copy_array_buffers() -> None:
     assert len(res.x) == 4
     assert len(res.y) == 4
     assert res.x[0] < res.x[1] < res.x[2] < res.x[3]
-    # Long edge 0 -> 3 produces 2 intermediate dummy waypoints
-    assert res.bend_len[3] == 2
+    # Long edge 0 -> 3 goes around the nodes in between: two bends out and two back
+    assert res.bend_len[3] == 4
     assert res.width > 0.0
     assert res.height > 0.0
 

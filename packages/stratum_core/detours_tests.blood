@@ -105,12 +105,14 @@ priv fn line_enters_box(ax: f64, ay: f64, bx: f64, by: f64, x: f64, y: f64, w: f
     t0 < t1
 }
 
-// How many times the edges without dummies run through a node that is not one of their ends.
-priv fn count_node_hits(g: DetourCase, r: DetourRun) -> u64 {
+// How many times edges run through a node that is not one of their ends. Self-loops are left out,
+// and so are the curves of short edges, whose 2 bends are control points and not part of the line.
+priv fn count_node_hits(g: DetourCase, r: DetourRun, opts: StratumOptions) -> u64 {
     let hits: u64 = 0u64
     let e: u64 = 0u64
     while e < g.src.len() {
-        if r.ws.edge_dummy_start[e] == NO_DUMMIES {
+        let curve = opts.edge_routing == 2u32 && r.ws.edge_dummy_count[e] == 0u32 && r.ws.edge_dummy_start[e] != NO_DUMMIES
+        if g.src[e] != g.tgt[e] && !curve {
             let u = g.src[e].to_u64()
             let v = g.tgt[e].to_u64()
             let ax = r.x[u] + g.w[u] * 0.5
@@ -143,7 +145,7 @@ priv fn check_detours(g: DetourCase, constraints: [u8], opts: StratumOptions) {
     assert r.bounds.status == 0i32
     assert r.ws.capped_edges > 10u64
     assert r.bounds.total_bends <= r.cap
-    assert count_node_hits(g, r) == 0u64
+    assert count_node_hits(g, r, opts) == 0u64
     let b: u64 = 0u64
     while b < r.bounds.total_bends {
         assert r.bend_x[b] >= 0.0 && r.bend_x[b] <= r.bounds.width
@@ -214,7 +216,7 @@ test "detours: bends fit the bound when nearly every edge is long" {
     assert r.bounds.total_bends <= r.cap
 }
 
-test "detours: graphs of 2,048 nodes keep the plain route for edges over the dummy limit" {
+test "detours: edges over the dummy limit also avoid nodes in graphs of 2,048 nodes" {
     let n: u64 = 2048u64
     let g = DetourCase { w: Vec.filled<f64>(n, 50.0), h: Vec.filled<f64>(n, 30.0), src: [], tgt: [] }
     let i: u64 = 0u64
@@ -228,8 +230,7 @@ test "detours: graphs of 2,048 nodes keep the plain route for edges over the dum
     let none: Vec<u8> = []
     let r = run_detours(g, none, default_options())
     assert r.ws.capped_edges == 1u64
-    assert r.bend_len[n - 1u64] == 2u32
-    assert r.cap == n * 2u64 + 16384u64
+    assert count_node_hits(g, r, default_options()) == 0u64
 }
 
 @budget(max_heap_allocs: 0)
@@ -248,4 +249,43 @@ test "detours: a warmed workspace makes no heap allocations" {
     assert r.ws.capped_edges > 10u64
     assert again.status == 0i32
     assert again.total_bends == r.bounds.total_bends
+}
+
+test "routing: no edge passes through a node it does not belong to" (seed: u64, mut random: std.Tape) {
+    // Only 8 cases run per test, so check many graphs in each.
+    let round: u64 = 0u64
+    while round < 8u64 {
+        let n = random.pick(16u64) + 2u64
+        let g = DetourCase { w: [], h: [], src: [], tgt: [] }
+        let i: u64 = 0u64
+        while i < n {
+            g.w.push((random.pick(180u64) + 1u64).to_f64())
+            g.h.push((random.pick(120u64) + 1u64).to_f64())
+            i = i + 1u64
+        }
+        i = random.pick(2u64 * n) + 1u64
+        while i > 0u64 {
+            // Cycles, parallel edges and self-loops are all possible.
+            g.src.push(random.pick(n).to_u32())
+            g.tgt.push(random.pick(n).to_u32())
+            if random.pick(5u64) == 0u64 {
+                g.src.push(g.src[g.src.len() - 1u64])
+                g.tgt.push(g.tgt[g.tgt.len() - 1u64])
+            }
+            i = i - 1u64
+        }
+        let opts = default_options()
+        opts.direction = random.pick(4u64).to_u32()
+        opts.layering = random.pick(2u64).to_u32()
+        opts.node_placement = random.pick(2u64).to_u32()
+        opts.edge_routing = random.pick(3u64).to_u32()
+        opts.spacing_node_node = random.pick(30u64).to_f64()
+        opts.spacing_between_layers = random.pick(40u64).to_f64()
+        let none: Vec<u8> = []
+        let r = run_detours(g, none, opts)
+        assert r.bounds.status == 0i32
+        assert r.bounds.total_bends <= r.cap
+        assert count_node_hits(g, r, opts) == 0u64
+        round = round + 1u64
+    }
 }

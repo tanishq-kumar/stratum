@@ -120,13 +120,17 @@ def test_network_simplex_brandes_koepf_splines() -> None:
 
 
 def test_long_edge_dummy_multi_segment_bends() -> None:
-    # 5-node chain + long bypass 0 -> 4 (span = 4 -> 3 intermediate dummy waypoints).
+    # 5-node chain + long bypass 0 -> 4: out in the first gap, straight past n1 to n3, and back.
     nodes = [{"id": f"n{i}", "width": 100, "height": 40} for i in range(5)]
     edges = [{"id": f"e{i}", "source": f"n{i}", "target": f"n{i + 1}"} for i in range(4)] + [
         {"id": "bypass", "source": "n0", "target": "n4"}
     ]
     res = layout(nodes, edges, edge_routing="polyline")
     by_id = {e["id"]: e for e in res["edges"]}
-    assert len(by_id["bypass"]["bends"]) == 3
-    xs = [bx for bx, _ in by_id["bypass"]["bends"]]
-    assert xs[0] < xs[1] < xs[2]
+    bends = by_id["bypass"]["bends"]
+    assert len(bends) == 4
+    xs = [bx for bx, _ in bends]
+    assert xs[0] < xs[1] < xs[2] < xs[3]
+    middle = [n for n in res["nodes"] if n["id"] in {"n1", "n2", "n3"}]
+    assert bends[1][1] == bends[2][1]
+    assert all(not n["y"] <= bends[1][1] <= n["y"] + n["height"] for n in middle)

@@ -1,22 +1,17 @@
 namespace stratum_core
 
-// Routes long edges that got no dummy nodes around the nodes in between.
-// Only graphs over 2,048 nodes use this; below that the dummy nodes do the work.
+// Routes edges through the channels between layers, where there are no nodes. An edge crosses a layer
+// in a straight line, at the place of its dummy node.
 //
-// Node positions are final here, so a route costs time and bends but never moves a node:
+// Long edges that got no dummy nodes go around the nodes in between. Node positions are final here, so a route costs time and bends but never moves a node:
 // 1. Walk: go straight, and step into the gap beside a node whenever one is in the way.
 // 2. Bypass: go past the outermost node of all the layers in between. It takes 4 bends and
 //    O(log layers) time for any length, so it is always there when a walk would cost too much.
-// Lines change lanes only in the channels between layers, where there are no nodes.
 
 // Longest walk, in layers. Longer edges take the bypass.
 const MAX_WALK_LAYERS: u64 = 64
 // All walks of a layout together may visit this many layers for each node and edge.
 const WALK_LAYERS_PER_ITEM: u64 = 4
-
-pub fn detours_enabled(n: u64) -> bool {
-    n > 2048u64
-}
 
 @derive(Copy)
 pub struct DetourStyle {
@@ -64,7 +59,7 @@ pub struct DetourEdge {
 pub fn prepare_detours(mut ws: LayoutWorkspace, n: u64, num_layers: u64) {
     ws.border_min.clear()
     ws.border_max.clear()
-    if !detours_enabled(n) || ws.capped_edges == 0u64 {
+    if ws.capped_edges == 0u64 {
         return
     }
     ws.border_min.reserve(num_layers * 2u64)
@@ -112,7 +107,57 @@ pub fn detour_budget(ws: LayoutWorkspace, n: u64) -> DetourBudget {
     }
 }
 
-// Writes the bends of one edge from `start` on and returns how many it needs.
+// True if a straight line between the centers of two nodes in neighbouring layers may touch the nodes
+// next to them: it has to leave each layer within `node_gap` of its own node.
+pub fn line_leaves_lane(ws: LayoutWorkspace, u: u64, v: u64, style: DetourStyle) -> bool {
+    let low = if ws.layer[u] < ws.layer[v] { u } else { v }
+    let high = if low == u { v } else { u }
+    let l = ws.layer[low].to_u64()
+    let half_low = ws.layer_max_prim[l] * 0.5
+    let half_high = ws.layer_max_prim[l + 1u64] * 0.5
+    let slope = abs_f64(ws.sec_coord[low] + ws.sec_size[low] * 0.5 - ws.sec_coord[high] - ws.sec_size[high] * 0.5)
+        / max_f64(half_low + ws.layer_gap[l] + half_high, 1e-9)
+    slope * half_low > ws.sec_size[low] * 0.5 + style.node_gap
+        || slope * half_high > ws.sec_size[high] * 0.5 + style.node_gap
+}
+
+// Writes the bends of an edge with `count` dummy nodes, from `first` on, and returns how many it needs:
+// at most 2 for each channel it crosses.
+pub fn route_channels(
+    ws: LayoutWorkspace,
+    edge: DetourEdge,
+    first: u64,
+    count: u64,
+    style: DetourStyle,
+    start: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let lu = ws.layer[edge.from].to_u64()
+    let forward = lu < ws.layer[edge.to].to_u64()
+    let shift = ((edge.lane % 5u64).to_f64() - 2.0) * 0.1 * style.layer_gap
+    let sec = ws.sec_coord[edge.from] + ws.sec_size[edge.from] * 0.5 + edge.offset
+    let end_sec = ws.sec_coord[edge.to] + ws.sec_size[edge.to] * 0.5 + edge.offset
+    let used: u64 = 0u64
+    let k: u64 = 0u64
+    while k <= count {
+        let next = if k == count {
+            end_sec
+        } else {
+            ws.sec_coord[if forward { first + k } else { first + count - 1u64 - k }]
+        }
+        if next != sec || (k == count && used == 0u64) {
+            let c = if forward { lu + k } else { lu - 1u64 - k }
+            push_lane_change(ws, c, forward, shift, sec, next, style, start + used, mut out_bend_x, mut out_bend_y)
+            used = used + 2u64
+            sec = next
+        }
+        k = k + 1u64
+    }
+    used
+}
+
+// Writes the bends of one edge without dummy nodes from `start` on and returns how many it needs.
 pub fn route_detour(
     ws: LayoutWorkspace,
     edge: DetourEdge,
@@ -287,7 +332,7 @@ priv fn push_lane_change(
     if at + 2u64 > out_bend_x.len() || at + 2u64 > out_bend_y.len() {
         return
     }
-    let mid = ws.layer_prim_pos[c] + ws.layer_max_prim[c] + style.layer_gap * 0.5
+    let mid = ws.layer_prim_pos[c] + ws.layer_max_prim[c] + ws.layer_gap[c] * 0.5
     if style.reverse {
         mid = style.prim_limit - mid
     }
