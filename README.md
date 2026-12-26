@@ -186,9 +186,9 @@ svg = stratum.to_svg(out, theme="blood")                      # Standalone SVG (
 ### 3. Native Blood CLI
 
 ```bash
-# On a Mac, use stratum-macos-arm64
-curl -fLo stratum https://github.com/tanishq-kumar/stratum/releases/latest/download/stratum-linux-x86_64
-chmod +x stratum
+# Also available: linux-arm64 and macos-arm64. For Windows, download the .zip from the releases page.
+curl -fL https://github.com/tanishq-kumar/stratum/releases/latest/download/stratum-linux-x86_64.tar.gz | tar xz
+cd stratum-linux-x86_64
 
 ./stratum version
 ./stratum bench 10000
