@@ -428,7 +428,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
 
         let cmd = args[0u64]
         if cmd == "version" || cmd == "--version" || cmd == "-V" {
-            std.sys.Stdio.write_out("stratum 0.1.1 (blood-core 1)\n")?
+            std.sys.Stdio.write_out("stratum 0.1.2 (blood-core 1)\n")?
             return
         }
 

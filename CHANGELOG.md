@@ -5,12 +5,17 @@ All notable changes to Stratum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.2] - 2026-12-26
 
 ### Changed
 
 - The C and WebAssembly exports are now in their own Blood package, `stratum_ffi`. Blood projects can add `stratum_core` without approving foreign functions or callbacks.
 - `stratum_core` moved from `packages/core` to `packages/stratum_core`, so `blood pkg add` no longer needs `--name`.
+- The README has larger images for phones.
+
+### Fixed
+
+- The README commands for downloading the CLI and adding the Blood package now work.
 
 ## [0.1.1] - 2026-12-26
 
