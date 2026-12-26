@@ -28,23 +28,21 @@ Stratum alone, on its fast default settings.
 |---:|---:|---:|---:|---:|---:|
 | 1,000 | 1,996 | **0.4 ms** | 461.4 | **0.4 ms** | **0** |
 | 10,000 | 19,996 | **2.8 ms** | 3,424.7 | **2.2 ms** | **0** |
-| 100,000 | 199,996 | **24.3 ms** | 32,516.5 | **18.1 ms** | **0** |
+| 100,000 | 199,996 | **24.5 ms** | 32,516.5 | **18.3 ms** | **0** |
 
 ## Stratum WASM vs `dagre` & `elkjs` (Node.js `v26.15.1` & Bun `1.4.4`)
 
 | Fixture | Nodes / Edges | Stratum WASM Node (`layoutBuffers`) | Stratum WASM Bun (`layoutBuffers`) | Stratum WASM Node (`layout`) | `dagre@0.8.5` | `elkjs@0.12.2` | Speedup vs `elkjs` / `dagre` |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `chain-64` | 64 / 63 | **0.08 ms** | **0.07 ms** | 0.12 ms | 17.15 ms | 23.45 ms | **289×** / **211×** |
-| `chain-1k` | 1,000 / 999 | **0.53 ms** | **0.54 ms** | 0.75 ms | 846.82 ms | 189.75 ms | **359×** / **1,603×** |
-| `tree-1023` | 1,023 / 1,022 | **0.43 ms** | **0.39 ms** | 0.61 ms | 617.90 ms | 216.75 ms | **500×** / **1,427×** |
-| `grid-32x32` | 1,024 / 1,984 | **0.58 ms** | **0.64 ms** | 0.81 ms | timeout (>15s) | 398.92 ms | **687×** / ∞ |
-| `layered-10k` | 10,000 / 19,996 | **4.98 ms** | **5.02 ms** | 8.77 ms | crash (stack overflow) | crash (stack overflow) | — |
-| `gpt2-10` | 2,047 / 2,544 | **2.74 ms** | **2.80 ms** | 3.30 ms | timeout (>15s) | 1,662.70 ms | **607×** / ∞ |
-| `large-dataflow` | 11,695 / 13,652 | **8.33 ms** | **8.82 ms** | 10.90 ms | — | — | — |
-| `transformer-x64` | 31,590 / 39,363 | **32.05 ms** | **32.11 ms** | 41.88 ms | — | — | — |
-| `chain-100k` | 100,000 / 99,999 | **29.05 ms** | **29.84 ms** | 68.01 ms | — | — | — |
-
-`elkjs` finished `gpt2-10` inside the 15 s cap in 2 of the 3 runs; the time shown is the median of those two.
+| `chain-64` | 64 / 63 | **0.08 ms** | **0.06 ms** | 0.12 ms | 15.74 ms | 21.54 ms | **284×** / **207×** |
+| `chain-1k` | 1,000 / 999 | **0.44 ms** | **0.57 ms** | 0.72 ms | 797.36 ms | 179.65 ms | **407×** / **1,810×** |
+| `tree-1023` | 1,023 / 1,022 | **0.43 ms** | **0.41 ms** | 0.60 ms | 608.65 ms | 224.12 ms | **519×** / **1,410×** |
+| `grid-32x32` | 1,024 / 1,984 | **0.45 ms** | **0.60 ms** | 0.82 ms | timeout (>15s) | 395.83 ms | **881×** / ∞ |
+| `layered-10k` | 10,000 / 19,996 | **4.85 ms** | **4.89 ms** | 8.27 ms | crash (stack overflow) | crash (stack overflow) | — |
+| `gpt2-10` | 2,047 / 2,544 | **1.40 ms** | **1.42 ms** | 1.69 ms | timeout (>15s) | 1,679.39 ms | **1,195×** / ∞ |
+| `large-dataflow` | 11,695 / 13,652 | **8.28 ms** | **9.20 ms** | 10.71 ms | — | — | — |
+| `transformer-x64` | 31,590 / 39,363 | **16.07 ms** | **16.49 ms** | 27.72 ms | — | — | — |
+| `chain-100k` | 100,000 / 99,999 | **29.23 ms** | **29.87 ms** | 65.67 ms | — | — | — |
 
 ## Heavy Web Drop-In Benchmark (`strtm/elk` & `strtm/dagre` vs `elkjs` & `dagre`)
 
@@ -52,12 +50,12 @@ End-to-end drop-in API comparison (`node benchmarks/bench_web_dropin.mjs`, Node.
 
 | Workload | Nodes / Edges | `stratum/elk` | `elkjs@0.12.2` | ELK Speedup | `stratum/dagre` | `dagre@0.8.5` | Dagre Speedup | `stratum.reactFlow` | `stratum.layoutBuffers` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `workflow-500` (LLM/agent DAG) | 500 / 808 | **3.31 ms** | 191.38 ms | **57.8×** | **2.71 ms** | 855.31 ms | **315×** | **2.12 ms** | **0.63 ms** |
-| `microservices-1500` (service mesh) | 1,500 / 2,539 | **7.62 ms** | 657.15 ms | **86.2×** | **4.98 ms** | timeout (>15s) | **∞** | **5.22 ms** | **2.18 ms** |
-| `compound-2k` (40 nested groups × 50) | 2,040 / 2,479 | **7.77 ms** | 568.48 ms | **73.1×** | **5.35 ms** | crash (stack overflow) | **∞** | **4.51 ms** | — |
-| `gpt2-10` (real GPT-2 compute graph) | 2,047 / 2,544 | **10.44 ms** | 1,732.94 ms | **165×** | **7.20 ms** | timeout (>15s) | **∞** | **5.66 ms** | **3.74 ms** |
-| `large-dataflow` (real pipeline) | 11,695 / 13,652 | **46.53 ms** | timeout (>15s) | **∞** | **35.93 ms** | timeout (>15s) | **∞** | **19.95 ms** | **8.81 ms** |
-| `transformer-x64` (real 64-layer model) | 31,590 / 39,363 | **160.84 ms** | crash (stack overflow) | **∞** | **96.32 ms** | crash (stack overflow) | **∞** | **61.36 ms** | **32.49 ms** |
+| `workflow-500` (LLM/agent DAG) | 500 / 808 | **2.90 ms** | 188.65 ms | **65.0×** | **2.22 ms** | 854.89 ms | **385×** | **2.04 ms** | **0.61 ms** |
+| `microservices-1500` (service mesh) | 1,500 / 2,539 | **7.72 ms** | 674.18 ms | **87.3×** | **6.21 ms** | timeout (>15s) | **∞** | **5.01 ms** | **2.01 ms** |
+| `compound-2k` (40 nested groups × 50) | 2,040 / 2,479 | **7.98 ms** | 542.75 ms | **68.0×** | **5.28 ms** | crash (stack overflow) | **∞** | **4.52 ms** | — |
+| `gpt2-10` (real GPT-2 compute graph) | 2,047 / 2,544 | **8.68 ms** | 1,693.51 ms | **195×** | **5.90 ms** | timeout (>15s) | **∞** | **4.03 ms** | **2.00 ms** |
+| `large-dataflow` (real pipeline) | 11,695 / 13,652 | **46.06 ms** | timeout (>15s) | **∞** | **31.02 ms** | timeout (>15s) | **∞** | **20.15 ms** | **8.61 ms** |
+| `transformer-x64` (real 64-layer model) | 31,590 / 39,363 | **141.93 ms** | crash (stack overflow) | **∞** | **82.32 ms** | crash (stack overflow) | **∞** | **51.93 ms** | **18.96 ms** |
 
 ## Modern LLM-Scale & 1M-Node WebAssembly Benchmark (Qwen3-235B, DeepSeek-R1, Llama-3 405B, Monorepo 500k, 1M Ops)
 
@@ -65,15 +63,15 @@ Reproduce with `node benchmarks/bench_llm_scale.mjs` (Node.js `v26.15.1`, `strat
 
 | Architecture / Workload | Nodes / Edges | Stratum WASM (`layoutBuffers`) | Stratum WASM (`reactFlow`) | Peak WASM RAM | `elkjs@0.12.2` | `dagre@0.8.5` |
 |---|---:|---:|---:|---:|---:|---:|
-| `moe-8x4` (MoE 24L × 8 experts) | 2,786 / 4,441 | **3.51 ms** (**952×**) | **8.78 ms** (**380×**) | **2.1 MiB** | 3,344.99 ms | timeout (>15s) |
-| `moe-8x64` (MoE 64L × 64 experts) | 37,634 / 60,225 | **15.69 ms** | **74.34 ms** | **15.3 MiB** | timeout (>15s) | timeout (>15s) |
-| `gpt3-96L` (GPT-3 96-layer dense) | 48,773 / 64,900 | **18.01 ms** | **102.00 ms** | **18.4 MiB** | timeout (>15s) | timeout (>15s) |
-| `gpt3-96L-compound` (GPT-3 96L, 96 collapsible blocks) | 48,869 / 64,900 | — | **106.21 ms** | **6.1 MiB** | not run | not run |
-| `qwen4-35b-a3b` (Qwen 4: 40L Gated DeltaNet+QSA, 256E+PLE+MTP) | 74,925 / 117,917 | **27.27 ms** | — | **28.9 MiB** | not run | not run |
-| `llm-128L-100k` (Mega-LLM 128-layer, 100k+ ops) | 103,429 / 138,244 | **36.98 ms** | **172.73 ms** | **37.5 MiB** | timeout (>15s) | crash (stack overflow) |
-| `qwen3-235b-94x128` (Qwen3-235B MoE, 94L × 128 experts) | 109,324 / 175,687 | **41.73 ms** | — | **41.9 MiB** | not run | not run |
-| `deepseek-r1-61x256` (DeepSeek-R1/V3, 61L × 256 experts) | 141,217 / 227,226 | **53.35 ms** | — | **53.7 MiB** | not run | not run |
-| `llama3-405b-126L` (Llama-3 405B, 126L × 128 heads) | 242,681 / 323,446 | **88.16 ms** | — | **86.1 MiB** | not run | not run |
-| `monorepo-500k` (Hyperscale Monorepo DAG, 500k targets) | 500,000 / 1,232,500 | **3,008.23 ms** | — | **219.4 MiB** | not run | not run |
-| `kimi-k3-1-pro` (Kimi K3.1 Pro 2.8T: 93L KDA+MLA, 896E+AttnRes) | 614,521 / 971,248 | **244.27 ms** | — | **227.6 MiB** | not run | not run |
-| `mega-transformer-1M` (Mega-Transformer, 512L × 128H, ~1M ops) | 986,117 / 1,314,308 | **357.19 ms** | — | **345.6 MiB** | not run | not run |
+| `moe-8x4` (MoE 24L × 8 experts) | 2,786 / 4,441 | **1.94 ms** (**1,561×**) | **9.39 ms** (**322×**) | **2.2 MiB** | 3,028.98 ms | timeout (>15s) |
+| `moe-8x64` (MoE 64L × 64 experts) | 37,634 / 60,225 | **16.32 ms** | **86.38 ms** | **15.4 MiB** | timeout (>15s) | timeout (>15s) |
+| `gpt3-96L` (GPT-3 96-layer dense) | 48,773 / 64,900 | **17.59 ms** | **78.39 ms** | **18.4 MiB** | timeout (>15s) | timeout (>15s) |
+| `gpt3-96L-compound` (GPT-3 96L, 96 collapsible blocks) | 48,869 / 64,900 | — | **103.95 ms** | **6.1 MiB** | not run | not run |
+| `qwen4-35b-a3b` (Qwen 4: 40L Gated DeltaNet+QSA, 256E+PLE+MTP) | 74,925 / 117,917 | **26.61 ms** | — | **29.0 MiB** | not run | not run |
+| `llm-128L-100k` (Mega-LLM 128-layer, 100k+ ops) | 103,429 / 138,244 | **35.75 ms** | **189.21 ms** | **37.6 MiB** | timeout (>15s) | crash (stack overflow) |
+| `qwen3-235b-94x128` (Qwen3-235B MoE, 94L × 128 experts) | 109,324 / 175,687 | **39.81 ms** | — | **41.9 MiB** | not run | not run |
+| `deepseek-r1-61x256` (DeepSeek-R1/V3, 61L × 256 experts) | 141,217 / 227,226 | **50.74 ms** | — | **53.8 MiB** | not run | not run |
+| `llama3-405b-126L` (Llama-3 405B, 126L × 128 heads) | 242,681 / 323,446 | **85.76 ms** | — | **86.1 MiB** | not run | not run |
+| `monorepo-500k` (Hyperscale Monorepo DAG, 500k targets) | 500,000 / 1,232,500 | **2,891.67 ms** | — | **219.5 MiB** | not run | not run |
+| `kimi-k3-1-pro` (Kimi K3.1 Pro 2.8T: 93L KDA+MLA, 896E+AttnRes) | 614,521 / 971,248 | **235.59 ms** | — | **227.7 MiB** | not run | not run |
+| `mega-transformer-1M` (Mega-Transformer, 512L × 128H, ~1M ops) | 986,117 / 1,314,308 | **360.60 ms** | — | **345.6 MiB** | not run | not run |
