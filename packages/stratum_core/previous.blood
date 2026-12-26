@@ -1,0 +1,141 @@
+namespace stratum_core
+
+// Node order from a previous layout, so that a small edit does not move the rest of the graph.
+//
+// `previous` holds the middle of each node across the flow in the old layout, or NaN for a new node.
+// Known nodes are sorted by it. New nodes and dummy nodes start between their neighbours, and then
+// swap places with the node next to them where that removes crossings. Two known nodes never swap.
+
+priv fn is_nan(v: f64) -> bool {
+    v != v
+}
+
+priv fn mean_of_neighbours(ws: LayoutWorkspace, u: u64) -> f64 {
+    let sum: f64 = 0.0
+    let count: f64 = 0.0
+    let k = ws.dag_in_off[u].to_u64()
+    while k < ws.dag_in_off[u + 1u64].to_u64() {
+        let v = ws.bary[ws.dag_in_from[k].to_u64()]
+        if !is_nan(v) {
+            sum = sum + v
+            count = count + 1.0
+        }
+        k = k + 1u64
+    }
+    k = ws.dag_out_off[u].to_u64()
+    while k < ws.dag_out_off[u + 1u64].to_u64() {
+        let v = ws.bary[ws.dag_out_to[k].to_u64()]
+        if !is_nan(v) {
+            sum = sum + v
+            count = count + 1.0
+        }
+        k = k + 1u64
+    }
+    sum / count
+}
+
+// Dummy nodes of an edge between two known nodes lie on the line between them.
+priv fn place_dummies(mut ws: LayoutWorkspace, n: u64, edge_src: [u32], edge_tgt: [u32]) {
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let count = ws.edge_dummy_count[e].to_u64()
+        if count > 0u64 && edge_src[e].to_u64() < n && edge_tgt[e].to_u64() < n {
+            let back = ws.reversed[e] == 1u8
+            let from = ws.bary[(if back { edge_tgt[e] } else { edge_src[e] }).to_u64()]
+            let to = ws.bary[(if back { edge_src[e] } else { edge_tgt[e] }).to_u64()]
+            let first = ws.edge_dummy_start[e].to_u64()
+            let d: u64 = 0u64
+            while d < count {
+                let part = (d + 1u64).to_f64() / (count + 1u64).to_f64()
+                ws.bary[first + d] = from + (to - from) * part
+                d = d + 1u64
+            }
+        }
+        e = e + 1u64
+    }
+}
+
+priv fn swap_free_nodes(mut ws: LayoutWorkspace, n: u64, num_layers: u64, previous: [f64]) {
+    let pass: u64 = 0u64
+    while pass < 8u64 {
+        let improved = false
+        let l: u64 = 0u64
+        while l < num_layers {
+            let start = ws.layer_off[l].to_u64()
+            let end = ws.layer_off[l + 1u64].to_u64()
+            let k = start
+            while k + 1u64 < end {
+                let u = ws.layer_nodes[k].to_u64()
+                let v = ws.layer_nodes[k + 1u64].to_u64()
+                let u_free = u >= n || is_nan(previous[u])
+                let v_free = v >= n || is_nan(previous[v])
+                if (u_free || v_free) && pair_crossings(ws, v, u) < pair_crossings(ws, u, v) {
+                    ws.layer_nodes[k] = v.to_u32()
+                    ws.layer_nodes[k + 1u64] = u.to_u32()
+                    ws.pos_in_layer[v] = (k - start).to_u32()
+                    ws.pos_in_layer[u] = (k + 1u64 - start).to_u32()
+                    improved = true
+                }
+                k = k + 1u64
+            }
+            l = l + 1u64
+        }
+        if !improved { break }
+        pass = pass + 1u64
+    }
+}
+
+// Orders every layer by the previous layout. Returns false, and changes nothing, if no node was in it.
+pub fn order_by_previous(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    ext_n: u64,
+    num_layers: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    previous: [f64],
+) -> bool {
+    let known: u64 = 0u64
+    let last: f64 = 0.0
+    ws.bary.clear()
+    ws.bary.reserve(ext_n)
+    let u: u64 = 0u64
+    while u < n {
+        let at = previous[u]
+        ws.bary.push(at)
+        if !is_nan(at) {
+            if known == 0u64 || at > last { last = at }
+            known = known + 1u64
+        }
+        u = u + 1u64
+    }
+    if known == 0u64 { return false }
+    while u < ext_n {
+        // Unknown until its edge or its neighbours place it.
+        ws.bary.push(0.0 / 0.0)
+        u = u + 1u64
+    }
+    place_dummies(mut ws, n, edge_src, edge_tgt)
+
+    // From layer to layer and back, so that chains of new nodes find a place too.
+    let step: u64 = 0u64
+    while step < 2u64 * ext_n {
+        let k = if step < ext_n { step } else { 2u64 * ext_n - 1u64 - step }
+        let v = ws.layer_nodes[k].to_u64()
+        if is_nan(ws.bary[v]) { ws.bary[v] = mean_of_neighbours(ws, v) }
+        step = step + 1u64
+    }
+    // Parts of the graph without any known node go after the rest.
+    u = 0u64
+    while u < ext_n {
+        if is_nan(ws.bary[u]) { ws.bary[u] = last + 1.0 }
+        u = u + 1u64
+    }
+    let l: u64 = 0u64
+    while l < num_layers {
+        sort_layer_slice(mut ws.layer_nodes, ws.layer_off[l].to_u64(), ws.layer_off[l + 1u64].to_u64(), ws.bary, mut ws.pos_in_layer)
+        l = l + 1u64
+    }
+    swap_free_nodes(mut ws, n, num_layers, previous)
+    true
+}

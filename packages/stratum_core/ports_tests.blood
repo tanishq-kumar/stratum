@@ -24,7 +24,7 @@ priv fn run_warmed_port_layout(
     mut hi: [f64],
 ) -> StratumBounds {
     layout_flat_ex_with_workspace(
-        mut ws, w, h, src, tgt, constraints, no_label, no_label, port_side, port_offset, opts,
+        mut ws, w, h, src, tgt, constraints, no_label, no_label, port_side, port_offset, no_label, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
 }
@@ -54,7 +54,7 @@ priv fn across(
     let opts = default_options()
     opts.direction = direction
     let b = layout_flat_ex_with_workspace(
-        mut ws, w, w, src, tgt, none, no_label, no_label, side, offset, opts,
+        mut ws, w, w, src, tgt, none, no_label, no_label, side, offset, no_label, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
     assert b.status == 0i32
@@ -175,12 +175,12 @@ test "ports: wrong lengths are refused, and a warmed workspace makes no heap all
     let opts = default_options()
     let ws = workspace_new()
     let bad = layout_flat_ex_with_workspace(
-        mut ws, w, w, src, tgt, none, no_label, no_label, side, short, opts,
+        mut ws, w, w, src, tgt, none, no_label, no_label, side, short, no_label, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
     assert bad.status == -4i32
     let _ = layout_flat_ex_with_workspace(
-        mut ws, w, w, src, tgt, none, no_label, no_label, side, offset, opts,
+        mut ws, w, w, src, tgt, none, no_label, no_label, side, offset, no_label, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
     let b = run_warmed_port_layout(

@@ -126,6 +126,7 @@ pub fn layout_flat_constrained_with_workspace(
 ) -> StratumBounds {
     let port_side: Vec<u8> = Vec.new<u8>()
     let port_offset: Vec<f64> = Vec.new<f64>()
+    let previous: Vec<f64> = Vec.new<f64>()
     let label_w: Vec<f64> = Vec.new<f64>()
     let label_h: Vec<f64> = Vec.new<f64>()
     let label_lo: Vec<f64> = Vec.new<f64>()
@@ -141,6 +142,7 @@ pub fn layout_flat_constrained_with_workspace(
         label_h,
         port_side,
         port_offset,
+        previous,
         opts,
         mut out_x,
         mut out_y,
@@ -162,6 +164,9 @@ pub fn layout_flat_constrained_with_workspace(
 //
 // Ports: `port_side` and `port_offset` hold two entries per edge, the source end first
 // (`ports.blood`). Nodes are then ordered so that edges cross less where they really attach.
+//
+// Previous layout: `previous` holds the middle of each node across the flow (y for RIGHT/LEFT, x for
+// DOWN/UP) in an older layout, or NaN for a new node. Nodes that share a layer then keep their order.
 pub fn layout_flat_ex_with_workspace(
     mut ws: LayoutWorkspace,
     node_w: [f64],
@@ -173,6 +178,7 @@ pub fn layout_flat_ex_with_workspace(
     label_h: [f64],
     port_side: [u8],
     port_offset: [f64],
+    previous: [f64],
     opts: StratumOptions,
     mut out_x: [f64],
     mut out_y: [f64],
@@ -199,6 +205,9 @@ pub fn layout_flat_ex_with_workspace(
     let use_ports = port_side.len() > 0u64 || port_offset.len() > 0u64
     if use_ports && (port_side.len() != 2u64 * m || port_offset.len() != 2u64 * m) {
         return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -4i32 }
+    }
+    if previous.len() > 0u64 && previous.len() != n {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -5i32 }
     }
     if n == 0u64 {
         return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: 0i32 }
@@ -245,7 +254,9 @@ pub fn layout_flat_ex_with_workspace(
     }
 
     // Phase 3: Crossing minimization (including dummy nodes)
-    minimize_crossings(mut ws, ext_n, num_layers, safe_opts.crossing_sweeps.to_u64(), safe_opts.random_seed)
+    if previous.len() == 0u64 || !order_by_previous(mut ws, n, ext_n, num_layers, edge_src, edge_tgt, previous) {
+        minimize_crossings(mut ws, ext_n, num_layers, safe_opts.crossing_sweeps.to_u64(), safe_opts.random_seed)
+    }
 
     // Phase 4: Coordinate assignment & direction transform (writes real nodes to out_x/y and all ext_n to ws.ext_out_x/y)
     reserve_label_gaps(mut ws, n, num_layers, edge_src, edge_tgt, label_w, label_h, vertical, safe_opts.spacing_between_layers)

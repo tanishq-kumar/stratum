@@ -1,0 +1,143 @@
+namespace stratum_core
+
+// Tests for keeping the node order of a previous layout (#5).
+
+@budget(max_heap_allocs: 0)
+priv fn run_steady(
+    mut ws: LayoutWorkspace,
+    w: [f64],
+    src: [u32],
+    tgt: [u32],
+    no_byte: [u8],
+    no_float: [f64],
+    previous: [f64],
+    opts: StratumOptions,
+    mut ox: [f64],
+    mut oy: [f64],
+    mut bs: [u32],
+    mut bl: [u32],
+    mut bx: [f64],
+    mut by: [f64],
+    mut lo: [f64],
+    mut hi: [f64],
+) -> StratumBounds {
+    layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, no_byte, no_float, no_float, no_byte, no_float, previous, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+}
+
+// Lays out 40 x 40 nodes twice in the same workspace, and gives their y positions.
+priv fn steady_y(mut ws: LayoutWorkspace, n: u64, src: [u32], tgt: [u32], previous: [f64]) -> Vec<f64> {
+    let m = src.len()
+    let w = Vec.filled<f64>(n, 40.0)
+    let no_byte: Vec<u8> = []
+    let no_float: Vec<f64> = []
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(m * 40u64 + 16u64, 0.0)
+    let by = Vec.filled<f64>(m * 40u64 + 16u64, 0.0)
+    let lo = Vec.filled<f64>(m, 0.0)
+    let hi = Vec.filled<f64>(m, 0.0)
+    let opts = default_options()
+    let _ = layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, no_byte, no_float, no_float, no_byte, no_float, previous, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    let b = run_steady(
+        mut ws, w, src, tgt, no_byte, no_float, previous, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    assert b.status == 0i32
+    oy
+}
+
+test "previous: old nodes keep their order when a node and edges are added" (seed: u64, mut random: std.Tape) {
+    let ws = workspace_new()
+    let none: Vec<f64> = []
+    let graph: u64 = 0u64
+    while graph < 6u64 {
+        let n = random.pick(16u64) + 4u64
+        let src = Vec.new<u32>()
+        let tgt = Vec.new<u32>()
+        let i: u64 = 0u64
+        while i < 2u64 * n {
+            let a = random.pick(n)
+            let b = random.pick(n)
+            if a != b {
+                src.push((if a < b { a } else { b }).to_u32())
+                tgt.push((if a < b { b } else { a }).to_u32())
+            }
+            i = i + 1u64
+        }
+        let before = steady_y(mut ws, n, src, tgt, none)
+        // Node n is new, with one edge in and one out.
+        src.push(random.pick(n / 2u64).to_u32())
+        tgt.push(n.to_u32())
+        src.push(n.to_u32())
+        tgt.push((n / 2u64 + random.pick(n - n / 2u64)).to_u32())
+        let previous = Vec.with_capacity<f64>(n + 1u64)
+        i = 0u64
+        while i < n {
+            previous.push(before[i] + 20.0)
+            i = i + 1u64
+        }
+        previous.push(0.0 / 0.0)
+        let after = steady_y(mut ws, n + 1u64, src, tgt, previous)
+        let a: u64 = 0u64
+        while a < n {
+            let b: u64 = 0u64
+            while b < n {
+                if ws.layer[a] == ws.layer[b] && before[a] < before[b] { assert after[a] < after[b] }
+                b = b + 1u64
+            }
+            a = a + 1u64
+        }
+        graph = graph + 1u64
+    }
+}
+
+test "previous: a new node goes next to its neighbour" {
+    // 0 -> 3, 1 -> 4, 2 -> 5 and the new 1 -> 6, which belongs between the last three.
+    let src: Vec<u32> = [0u32, 1u32, 2u32, 1u32]
+    let tgt: Vec<u32> = [3u32, 4u32, 5u32, 6u32]
+    let previous: Vec<f64> = [20.0, 80.0, 140.0, 20.0, 80.0, 140.0, 0.0 / 0.0]
+    let ws = workspace_new()
+    let y = steady_y(mut ws, 7u64, src, tgt, previous)
+    assert y[3u64] < y[4u64] && y[4u64] < y[5u64]
+    assert y[3u64] < y[6u64] && y[6u64] < y[5u64]
+}
+
+test "previous: nothing known gives the normal layout, and a wrong length is refused" {
+    let src: Vec<u32> = [0u32, 1u32]
+    let tgt: Vec<u32> = [3u32, 2u32]
+    let none: Vec<f64> = []
+    let nan = 0.0 / 0.0
+    let unknown: Vec<f64> = [nan, nan, nan, nan]
+    let ws = workspace_new()
+    let a = steady_y(mut ws, 4u64, src, tgt, none)
+    let b = steady_y(mut ws, 4u64, src, tgt, unknown)
+    let i: u64 = 0u64
+    while i < 4u64 {
+        assert a[i] == b[i]
+        i = i + 1u64
+    }
+    let w = Vec.filled<f64>(4u64, 40.0)
+    let no_byte: Vec<u8> = []
+    let short: Vec<f64> = [1.0]
+    let ox = Vec.filled<f64>(4u64, 0.0)
+    let oy = Vec.filled<f64>(4u64, 0.0)
+    let bs = Vec.filled<u32>(2u64, 0u32)
+    let bl = Vec.filled<u32>(2u64, 0u32)
+    let bx = Vec.filled<f64>(16u64, 0.0)
+    let by = Vec.filled<f64>(16u64, 0.0)
+    let lo = Vec.filled<f64>(2u64, 0.0)
+    let hi = Vec.filled<f64>(2u64, 0.0)
+    let bad = layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, no_byte, none, none, no_byte, none, short, default_options(),
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    assert bad.status == -5i32
+}

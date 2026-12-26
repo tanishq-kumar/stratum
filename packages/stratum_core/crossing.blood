@@ -289,7 +289,7 @@ pub fn minimize_crossings(
 
 // Counts exact crossings between adjacent nodes `left` and `right` in the same layer
 // across both incoming (from layer l-1) and outgoing (to layer l+1) edges.
-priv fn pair_crossings(ws: LayoutWorkspace, left: u64, right: u64) -> u64 {
+pub fn pair_crossings(ws: LayoutWorkspace, left: u64, right: u64) -> u64 {
     if has_ports(ws) {
         return pair_port_crossings(ws, left, right, true) + pair_port_crossings(ws, left, right, false)
     }
@@ -375,7 +375,7 @@ priv fn transpose_layers(mut ws: LayoutWorkspace, num_layers: u64, passes: u64) 
 }
 
 // Insertion sort on a single layer slice by barycenter with deterministic node-id tie-break.
-priv fn sort_layer_slice(
+pub fn sort_layer_slice(
     mut layer_nodes: Vec<u32>,
     start: u64,
     end_l: u64,

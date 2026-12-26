@@ -25,7 +25,7 @@ priv fn run_warmed_label_layout(
     mut hi: [f64],
 ) -> StratumBounds {
     layout_flat_ex_with_workspace(
-        mut ws, w, h, src, tgt, constraints, label_w, label_h, no_side, no_offset, opts,
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, no_side, no_offset, no_offset, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
 }
@@ -61,7 +61,7 @@ priv fn run_labels(
     let no_side: Vec<u8> = []
     let no_offset: Vec<f64> = []
     layout_flat_ex_with_workspace(
-        mut ws, w, h, src, tgt, constraints, label_w, label_h, no_side, no_offset, opts,
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, no_side, no_offset, no_offset, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
 }
@@ -221,7 +221,7 @@ test "labels: label layout keeps 0 heap allocations on warmed workspace" {
     let no_offset: Vec<f64> = []
 
     let _ = layout_flat_ex_with_workspace(
-        mut ws, w, h, src, tgt, constraints, label_w, label_h, no_side, no_offset, opts,
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, no_side, no_offset, no_offset, opts,
         mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
     )
     let b = run_warmed_label_layout(
