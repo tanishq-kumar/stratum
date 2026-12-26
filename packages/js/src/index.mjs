@@ -110,6 +110,19 @@ function edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights) {
   return sides.some((s) => s > 0) ? { sides, offsets } : null;
 }
 
+// The middle of each node across the flow in a previous layout, or NaN for a new node.
+function previousMiddles(previous, ids, vertical) {
+  const [axis, sizeKey] = vertical ? ["x", "width"] : ["y", "height"];
+  const middles = new Map();
+  for (const node of Array.isArray(previous) ? previous : previous.nodes) {
+    // React Flow nodes keep their place in `position` and their size in `measured`.
+    const at = (node.position ?? node)[axis];
+    const size = (node.measured ?? node)[sizeKey];
+    if (at != null) middles.set(String(node.id), Number(at) + Number(size ?? 0) * 0.5);
+  }
+  return Float64Array.from(ids, (id) => middles.get(id) ?? NaN);
+}
+
 function attachPortAnchors(bends, srcPort, tgtPort, stubLength = 12) {
   const out = [];
   let sourcePoint = null;
@@ -177,9 +190,12 @@ export function layout(nodes, edges, options = {}) {
     if (labelSizes[i]) hasLabels = true;
   }
 
+  const direction = parseDirection(options.direction ?? "RIGHT");
+  const vertical = direction === 2 || direction === 3;
   const ports = edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights);
   const res = layoutBuffers(widths, heights, edgeSrc, edgeTgt, {
     ...options,
+    previousMiddles: options.previous ? previousMiddles(options.previous, ids, vertical) : null,
     portSides: ports?.sides ?? null,
     portOffsets: ports?.offsets ?? null,
     constraints: hasConstraints ? constraints : null,
@@ -211,8 +227,6 @@ export function layout(nodes, edges, options = {}) {
     outNodes[i] = entry;
   }
 
-  const direction = parseDirection(options.direction ?? "RIGHT");
-  const vertical = direction === 2 || direction === 3;
   const obstacles = hasLabels ? outNodes.map((p) => [p.x, p.y, p.width, p.height]) : null;
   const center = (i) => [outNodes[i].x + outNodes[i].width * 0.5, outNodes[i].y + outNodes[i].height * 0.5];
 

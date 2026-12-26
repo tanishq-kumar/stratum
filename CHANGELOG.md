@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edges between nested containers get full orthogonal routes, around unrelated nodes and containers, in Python and JS ([#1](https://github.com/tanishq-kumar/stratum/issues/1)).
 - Layer gaps grow to fit edge labels. JS places labels too, at the same positions as Python ([#4](https://github.com/tanishq-kumar/stratum/issues/4)).
 - Nodes are ordered by the ports their edges use, so edges between ports cross less, in Python and JS ([#2](https://github.com/tanishq-kumar/stratum/issues/2)).
+- `previous` in Python and JS takes the last layout, and keeps the order of nodes in a layer after a small edit ([#5](https://github.com/tanishq-kumar/stratum/issues/5)).
 - `layoutCompoundRoutedBuffers` in JS, for nested graphs with edge routes in typed arrays.
 
 ### Changed

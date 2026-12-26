@@ -25,6 +25,25 @@ from stratum.ports import (
 )
 
 
+def _previous_middles(
+    previous: Mapping[str, Any] | Sequence[Mapping[str, Any]],
+    ids: Sequence[str],
+    *,
+    vertical: bool,
+) -> list[float]:
+    """The middle of each node across the flow in a previous layout, or NaN for a new node."""
+    old_nodes = previous["nodes"] if isinstance(previous, Mapping) else previous
+    axis, size_key = ("x", "width") if vertical else ("y", "height")
+    middles: dict[str, float] = {}
+    for node in old_nodes:
+        # React Flow nodes keep their place in `position` and their size in `measured`.
+        at = node.get("position", node).get(axis)
+        size = (node.get("measured") or node).get(size_key)
+        if at is not None:
+            middles[str(node["id"])] = float(at) + float(size or 0.0) * 0.5
+    return [middles.get(node_id, math.nan) for node_id in ids]
+
+
 def layout(
     nodes: Sequence[Mapping[str, Any]],
     edges: Sequence[Mapping[str, Any]],
@@ -43,8 +62,14 @@ def layout(
     parallel: bool = False,
     initial_positions: Mapping[str | int, tuple[float, float]] | None = None,
     fixed_ids: frozenset[str | int] | set[str | int] | None = None,
+    previous: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Lay out a directed graph using the Blood core and return positioned nodes/edges."""
+    """Lay out a directed graph using the Blood core and return positioned nodes/edges.
+
+    Pass the result of an earlier call (or its nodes) as ``previous`` to keep the graph steady after
+    an edit: nodes that share a layer keep their order. New nodes are placed next to their
+    neighbours.
+    """
     if not nodes:
         return {"nodes": [], "edges": [], "width": 0.0, "height": 0.0}
 
@@ -121,6 +146,7 @@ def layout(
     has_any_label = bool(label_sizes)
     label_gaps: list[tuple[float, float]] = []
 
+    vertical = effective_opts.direction in (Direction.DOWN, Direction.UP)
     xs, ys, bend_start, bend_len, bend_x, bend_y, total_w, total_h = run_layout_flat(
         widths,
         heights,
@@ -143,6 +169,11 @@ def layout(
             edges,
             list(zip(edge_src, edge_tgt, strict=True)),
             list(zip(widths, heights, strict=True)),
+        ),
+        previous=(
+            _previous_middles(previous, idx_to_str, vertical=vertical)
+            if previous is not None
+            else None
         ),
     )
 
@@ -218,7 +249,6 @@ def layout(
             "height": total_h,
         }
 
-    vertical = effective_opts.direction in (Direction.DOWN, Direction.UP)
     label_obstacles: list[tuple[float, float, float, float]] | None = None
     node_center_by_id: dict[str, tuple[float, float]] | None = None
     positioned_edges = []

@@ -101,6 +101,9 @@ const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
   nodePlacement: "brandes_koepf",
 });
 
+// After an edit, pass the last nodes so the others keep their order
+const next = reactFlow(editedNodes, editedEdges, { direction: "RIGHT", previous: nodes });
+
 // High-throughput TypedArray path (10k nodes in ~3 ms in WASM)
 const res = layoutBuffers(widthsF64, heightsF64, srcU32, tgtU32);
 ```
@@ -171,6 +174,9 @@ out = stratum.layout(
     node_placement="brandes_koepf",
 )
 
+# After an edit, pass the last result so the other nodes keep their order
+out = stratum.layout(edited_nodes, edited_edges, previous=out)
+
 # Ecosystem adapters
 rf_nodes, rf_edges = stratum.react_flow(nodes, edges)         # React Flow / xyflow
 canvas = stratum.json_canvas(obsidian_canvas_dict)            # JSON Canvas 1.0
@@ -236,7 +242,7 @@ Stratum is built for speed, determinism, and low memory on layered graphs. Areas
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
 - **Ports in nested graphs**: ports decide the order of nodes and where edges attach in flat graphs, but layouts with containers do not use them yet.
 - **Long edges on graphs over `2,048` nodes**: They go around the nodes in between, but the layout does not make room for them, so the longest ones can take a detour past the outside of the layers ([#3](https://github.com/tanishq-kumar/stratum/issues/3)).
-- **Incremental layout stability**: `initial_positions` and `fixed_ids` pinning are supported in Python, but live editing does not yet preserve previous sibling layer order across small graph mutations (planned for `v0.2.0`) ([#5](https://github.com/tanishq-kumar/stratum/issues/5)).
+- **Small edits**: with `previous`, nodes in a layer keep their order after an edit, but their positions can still shift to make room. Layouts with containers do not support it yet.
 
 ---
 

@@ -256,6 +256,48 @@ describe("stratum-layout (Blood WASM)", () => {
     }
   });
 
+  // Pairs of nodes in one column whose order differs between two layouts.
+  const flips = (before, after) => {
+    const old = new Map(before.nodes.map((n) => [n.id, n]));
+    const kept = after.nodes.filter((n) => old.has(n.id));
+    return kept.flatMap((a) =>
+      kept.filter((b) => a.x === b.x && old.get(a.id).x === old.get(b.id).x && a.y < b.y !== old.get(a.id).y < old.get(b.id).y && a.id < b.id),
+    ).length;
+  };
+
+  it("keeps the order of the other nodes when one is added or removed", () => {
+    let state = 7;
+    const pick = (k) => (state = (state * 48271) % 2147483647) % k;
+    let withoutPrevious = 0;
+    for (let round = 0; round < 40; round++) {
+      const nodes = Array.from({ length: 24 }, (_, i) => ({ id: `n${i}`, width: 40, height: 30 }));
+      const edges = Array.from({ length: 40 }, () => {
+        const a = pick(23);
+        return { source: `n${a}`, target: `n${a + 1 + pick(Math.min(6, 23 - a))}` };
+      });
+      const before = layout(nodes, edges);
+      const more = [[...nodes, { id: "new", width: 40, height: 30 }], [...edges, { source: `n${pick(24)}`, target: "new" }]];
+      const gone = `n${pick(24)}`;
+      const less = [nodes.filter((n) => n.id !== gone), edges.filter((e) => e.source !== gone && e.target !== gone)];
+      for (const [n, e] of [more, less]) {
+        assert.equal(flips(before, layout(n, e, { previous: before })), 0);
+        assert.equal(flips(before, layout(n, e, { previous: before.nodes })), 0);
+        withoutPrevious += flips(before, layout(n, e));
+      }
+    }
+    assert.ok(withoutPrevious > 0, "the graphs do not test anything");
+  });
+
+  it("takes React Flow nodes as the previous layout", () => {
+    const nodes = ["s", "a", "b"].map((id) => ({ id, measured: { width: 40, height: 40 } }));
+    const edges = ["a", "b"].map((id) => ({ id: `s-${id}`, source: "s", target: id }));
+    const at = (id, y) => ({ id, position: { x: 80, y }, measured: { width: 40, height: 40 } });
+    const y = (previous) => reactFlow(nodes, edges, { previous }).nodes.map((n) => n.position.y);
+    const [, a1, b1] = y([at("a", 0), at("b", 60)]);
+    const [, a2, b2] = y([at("a", 60), at("b", 0)]);
+    assert.ok(a1 < b1 && b2 < a2);
+  });
+
   it("refuses port arrays of the wrong length", () => {
     const f = Float64Array.of(10, 10);
     const [s, t] = [Uint32Array.of(0), Uint32Array.of(1)];

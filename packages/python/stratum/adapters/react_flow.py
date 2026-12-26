@@ -80,6 +80,7 @@ def react_flow(
     options: LayoutOptions | None = None,
     initial_positions: Mapping[str | int, tuple[float, float]] | None = None,
     fixed_ids: frozenset[str | int] | set[str | int] | None = None,
+    previous: Mapping[str, Any] | Sequence[Mapping[str, Any]] | None = None,
     default_width: float = 100.0,
     default_height: float = 40.0,
     group_padding: float = 24.0,
@@ -88,6 +89,8 @@ def react_flow(
     """Lay out React Flow nodes and edges, returning ``(nodes, edges)`` copies.
 
     - Resolves node sizes in order: ``measured`` -> ``width/height`` -> ``style`` -> defaults.
+    - ``previous`` takes the nodes of an earlier call, and keeps their order within a layer. It is
+      not used for graphs with containers.
     - Preserves all extra node/edge fields (``data``, ``type``, ``parentId``, handles).
     - Writes ``node["position"] = {"x": x, "y": y}`` and ``node["measured"]``.
     - Writes ``edge["bends"]`` and ``edge["bendPoints"]`` when orthogonal bends are produced.
@@ -168,6 +171,7 @@ def react_flow(
             options=options,
             initial_positions=initial_positions,
             fixed_ids=fixed_ids,
+            previous=previous,
         )
 
     pos_by_id: dict[str, tuple[float, float, float, float]] = {

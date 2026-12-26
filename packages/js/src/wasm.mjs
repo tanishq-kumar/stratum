@@ -100,6 +100,7 @@ class WasmArena {
     this.pC = 0;
     this.pOx = 0;
     this.pOy = 0;
+    this.pPrev = 0;
 
     this.pSrc = 0;
     this.pTgt = 0;
@@ -111,7 +112,7 @@ class WasmArena {
 
     this.pMetrics = checkedAlloc(exports, 3 * 8, 8);
 
-    // Only used with edge labels or ports: `stratum_layout_ex` takes and returns C structs.
+    // Only used with edge labels, ports or a previous layout: `stratum_layout_ex` takes and returns C structs.
     this.lCap = 0;
     this.pLw = 0;
     this.pLh = 0;
@@ -153,6 +154,7 @@ class WasmArena {
       blood_free(this.pC, this.nCap);
       blood_free(this.pOx, this.nCap * 8);
       blood_free(this.pOy, this.nCap * 8);
+      blood_free(this.pPrev, this.nCap * 8);
     }
     const cap = Math.max(n, 64);
     this.pW = checkedAlloc(this.exports, cap * 8, 8);
@@ -160,6 +162,7 @@ class WasmArena {
     this.pC = checkedAlloc(this.exports, cap, 1);
     this.pOx = checkedAlloc(this.exports, cap * 8, 8);
     this.pOy = checkedAlloc(this.exports, cap * 8, 8);
+    this.pPrev = checkedAlloc(this.exports, cap * 8, 8);
     this.nCap = cap;
   }
 
@@ -310,7 +313,11 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   if (hasPorts && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
     throw new Error(`portSides and portOffsets must both have two entries per edge (${2 * m})`);
   }
-  const useEx = (hasLabels || hasPorts) && m > 0;
+  const previous = options.previousMiddles ?? null;
+  if (previous && previous.length !== n) {
+    throw new Error(`previousMiddles must have one entry per node (${n})`);
+  }
+  const useEx = previous != null || ((hasLabels || hasPorts) && m > 0);
 
   arena.ensureNodes(n);
   arena.ensureEdges(m);
@@ -338,6 +345,7 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
       new Float64Array(buf, arena.pLw, m).set(labelWidths);
       new Float64Array(buf, arena.pLh, m).set(labelHeights);
     }
+    if (previous) new Float64Array(buf, arena.pPrev, n).set(previous);
     if (hasPorts) {
       new Uint8Array(buf, arena.pPs, 2 * m).set(portSides);
       new Float64Array(buf, arena.pPo, 2 * m).set(portOffsets);
@@ -372,6 +380,8 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
       hasPorts ? 2 * m : 0,
       hasPorts ? arena.pPo : 0,
       hasPorts ? 2 * m : 0,
+      previous ? arena.pPrev : 0,
+      previous ? n : 0,
       arena.pOpts,
       arena.pOx,
       n,

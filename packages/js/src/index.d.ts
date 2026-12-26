@@ -34,6 +34,22 @@ export interface LayoutOptions {
   padding?: number;
   randomSeed?: number;
   offset?: [number, number];
+  /**
+   * An earlier result, or its nodes. Nodes that share a layer keep their order from it, so a small
+   * edit does not move the rest of the graph. Not used for graphs with containers.
+   */
+  previous?: { nodes: PreviousNode[] } | PreviousNode[];
+}
+
+/** A node from `layout()`, or a React Flow node. */
+export interface PreviousNode {
+  id: string | number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  position?: { x: number; y: number };
+  measured?: { width?: number; height?: number };
 }
 
 export interface NodeInput {
@@ -160,6 +176,8 @@ export function layoutBuffers(
      */
     portSides?: Uint8Array | null;
     portOffsets?: Float64Array | null;
+    /** The middle of each node across the flow in a previous layout, or NaN for a new node. */
+    previousMiddles?: Float64Array | null;
   }
 ): BufferLayoutResult;
 

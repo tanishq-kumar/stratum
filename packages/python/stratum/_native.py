@@ -203,6 +203,8 @@ def _load_lib() -> ctypes.CDLL:
         ctypes.c_size_t,  # port_side
         c_dbl_p,
         ctypes.c_size_t,  # port_offset
+        c_dbl_p,
+        ctypes.c_size_t,  # previous
         *constrained_argtypes[10:],
         c_dbl_p,
         ctypes.c_size_t,  # out_label_lo
@@ -259,6 +261,7 @@ def run_layout_flat(
     label_sizes: tuple[list[float], list[float]] | None = None,
     label_gaps: list[tuple[float, float]] | None = None,
     ports: tuple[list[int], list[float]] | None = None,
+    previous: list[float] | None = None,
 ) -> tuple[
     list[float],
     list[float],
@@ -276,6 +279,9 @@ def run_layout_flat(
 
     ``ports`` holds the side codes and offsets of the ports at both ends of each edge, two entries
     per edge with the source end first. The core uses them to order nodes with fewer crossings.
+
+    ``previous`` holds the middle of each node across the flow in an older layout, or NaN for a new
+    node. Nodes in the same layer keep that order.
     """
     lib = _load_lib()
     n = len(widths)
@@ -291,7 +297,7 @@ def run_layout_flat(
     c_src = (ctypes.c_uint32 * m).from_buffer(src_arr) if m else None
     c_tgt = (ctypes.c_uint32 * m).from_buffer(tgt_arr) if m else None
     use_constrained = constraints is not None and len(constraints) == n and any(constraints)
-    use_ex = (label_sizes is not None or ports is not None) and m > 0
+    use_ex = previous is not None or ((label_sizes is not None or ports is not None) and m > 0)
     bend_cap = int(
         lib.stratum_max_bends(
             n, c_src, m, c_tgt, m, int(parallel and not use_constrained and not use_ex)
@@ -330,6 +336,7 @@ def run_layout_flat(
         lh_arr = array("d", label_sizes[1] if label_sizes else [])
         ps_arr = array("B", ports[0] if ports else [])
         po_arr = array("d", ports[1] if ports else [])
+        pv_arr = array("d", previous or [])
         lo_arr = array("d", [0.0]) * m
         hi_arr = array("d", [0.0]) * m
         bounds = lib.stratum_layout_ex(
@@ -351,6 +358,8 @@ def run_layout_flat(
             len(ps_arr),
             (ctypes.c_double * len(po_arr)).from_buffer(po_arr) if po_arr else None,
             len(po_arr),
+            (ctypes.c_double * len(pv_arr)).from_buffer(pv_arr) if pv_arr else None,
+            len(pv_arr),
             ctypes.byref(c_opts),
             out_x,
             n,
@@ -364,9 +373,9 @@ def run_layout_flat(
             bend_cap,
             out_by,
             bend_cap,
-            (ctypes.c_double * m).from_buffer(lo_arr),
+            (ctypes.c_double * m).from_buffer(lo_arr) if m else None,
             m,
-            (ctypes.c_double * m).from_buffer(hi_arr),
+            (ctypes.c_double * m).from_buffer(hi_arr) if m else None,
             m,
         )
         if label_gaps is not None:
