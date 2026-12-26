@@ -14,7 +14,7 @@
 
 A tangle goes in. Layers come out.
 
-<p align="center"><img src="docs/media/graph.gif" width="800" alt="A tangled transformer block snaps into clean left-to-right layers"></p>
+<p align="center"><picture><source media="(max-width: 600px)" srcset="docs/media/graph-mobile.gif"><img src="docs/media/graph.gif" width="800" alt="A tangled transformer block snaps into clean left-to-right layers"></picture></p>
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 
@@ -35,7 +35,7 @@ The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C lib
 
 ## Benchmarks
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.01 ms, layerd 47.69 ms, elkjs 1.7 s, dagre 2.9 s. large-dataflow: Stratum 6.90 ms, layerd 1.8 s, elkjs 36.3 s, dagre over 60 s. transformer-x64: Stratum 11.68 ms, layerd 19.7 s, elkjs stack overflow, dagre stack overflow."></picture></p>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.01 ms, layerd 47.69 ms, elkjs 1.7 s, dagre 2.9 s. large-dataflow: Stratum 6.90 ms, layerd 1.8 s, elkjs 36.3 s, dagre over 60 s. transformer-x64: Stratum 11.68 ms, layerd 19.7 s, elkjs stack overflow, dagre stack overflow."></picture></p>
 
 <p align="center"><sub>Same graphs, same methods, each engine called from its own language. The × is Stratum against <code>layerd</code>.</sub></p>
 
@@ -64,7 +64,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 
 ## Core Layout Capabilities
 
-<p align="center"><img src="docs/media/pipe.gif" width="800" alt="Your graph goes through cycle breaking, layers, crossings, coordinates and routes, then out to JS / WASM, Python, CLI and C-ABI"></p>
+<p align="center"><picture><source media="(max-width: 600px)" srcset="docs/media/pipe-mobile.gif"><img src="docs/media/pipe.gif" width="800" alt="Your graph goes through cycle breaking, layers, crossings, coordinates and routes, then out to JS / WASM, Python, CLI and C-ABI"></picture></p>
 
 <p align="center"><sub>Laid out by Stratum, drawn in Blood</sub></p>
 
