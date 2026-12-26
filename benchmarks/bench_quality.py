@@ -8,6 +8,9 @@ Measures exact geometric layout quality metrics alongside wall-time:
   - Bounding-box area (compactness in kpx^2)
   - Median wall-time (ms)
 
+A second table gives the median over RANDOM_GRAPHS random graphs, so that the result does not rest on
+one of them. It leaves out py-layerd, which returns no positions for graphs with separate parts.
+
 Run via:
     just bench-quality
 """
@@ -21,12 +24,34 @@ import statistics
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PY_LAYERD_PY = REPO_ROOT.parent / "py-layerd" / ".venv" / "bin" / "python"
-JS_BENCH_DIR = Path("/tmp/stratum-js-bench")
+JS_BENCH_DIR = Path(__file__).resolve().parent / "native" / "js"
+RANDOM_GRAPHS = 24
+
+
+def _random_dag(seed: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """A random layered graph of about 100 nodes and 220 edges."""
+    rng = random.Random(seed)
+    n = 100
+    nodes = [{"id": str(i), "width": 84.0, "height": 36.0} for i in range(n)]
+    pair_set: set[tuple[int, int]] = set()
+    while len(pair_set) < 220:
+        u = rng.randint(0, n - 2)
+        v = rng.randint(u + 1, min(n - 1, u + 18))
+        pair_set.add((u, v))
+    edges = [
+        {"id": f"e{idx}", "source": str(u), "target": str(v)}
+        for idx, (u, v) in enumerate(sorted(pair_set))
+    ]
+    # Leave out ids without an edge: py-layerd returns empty positions for a graph with separate
+    # parts, so its row would not be a real comparison.
+    used = {e[end] for e in edges for end in ("source", "target")}
+    return [node for node in nodes if node["id"] in used], edges
 
 
 def _build_fixtures() -> list[tuple[str, list[dict[str, Any]], list[dict[str, Any]]]]:
@@ -74,22 +99,7 @@ def _build_fixtures() -> list[tuple[str, list[dict[str, Any]], list[dict[str, An
     fixtures.append(("bipartite-10x10", nodes, edges))
 
     # 5. Random layered DAG (99 nodes, 220 edges)
-    rng = random.Random(7)
-    n = 100
-    nodes = [{"id": str(i), "width": 84.0, "height": 36.0} for i in range(n)]
-    pair_set = set()
-    while len(pair_set) < 220:
-        u = rng.randint(0, n - 2)
-        v = rng.randint(u + 1, min(n - 1, u + 18))
-        pair_set.add((u, v))
-    edges = [
-        {"id": f"e{idx}", "source": str(u), "target": str(v)}
-        for idx, (u, v) in enumerate(sorted(pair_set))
-    ]
-    # One of the 100 ids gets no edge. Leave it out: py-layerd returns empty positions for a graph
-    # with separate parts, so its row would not be a real comparison.
-    used = {e[end] for e in edges for end in ("source", "target")}
-    nodes = [node for node in nodes if node["id"] in used]
+    nodes, edges = _random_dag(7)
     fixtures.append(("dag-99-220", nodes, edges))
 
     return fixtures
@@ -242,9 +252,7 @@ print(json.dumps({"ms": round(statistics.median(times), 3), "nodes": out_nodes, 
 
 def _run_js_comparator(
     engine: str, nodes: list[dict[str, Any]], edges: list[dict[str, Any]]
-) -> dict[str, Any] | None:
-    if not (JS_BENCH_DIR / "node_modules" / engine).exists():
-        return None
+) -> dict[str, Any]:
     payload = json.dumps({"engine": engine, "nodes": nodes, "edges": edges})
     js_code = f"""
 import {{ createRequire }} from "node:module";
@@ -254,7 +262,7 @@ const input = JSON.parse(await new Response(process.stdin).text());
 const {{ engine, nodes, edges }} = input;
 
 if (engine === "dagre") {{
-  const dagre = require("dagre");
+  const dagre = require("@dagrejs/dagre");
   const run = () => {{
     const g = new dagre.graphlib.Graph();
     g.setGraph({{ rankdir: "LR", nodesep: 20, ranksep: 20 }});
@@ -318,13 +326,58 @@ if (engine === "dagre") {{
         text=True,
     )
     if proc.returncode != 0:
-        return None
+        raise RuntimeError(f"{engine} failed:\n{proc.stderr}")
     out = json.loads(proc.stdout)
     q = evaluate_quality(out["nodes"], out["edges"])
     return {"ms": out["ms"], **q}
 
 
+def _check_engines() -> None:
+    """Stop before writing results that would silently leave an engine out."""
+    missing = [
+        str(path)
+        for path in (
+            PY_LAYERD_PY,
+            JS_BENCH_DIR / "node_modules" / "elkjs",
+            JS_BENCH_DIR / "node_modules" / "@dagrejs" / "dagre",
+        )
+        if not path.exists()
+    ]
+    if missing:
+        sys.exit("error: missing " + ", ".join(missing) + "\nRun: npm ci --prefix benchmarks/native/js")
+
+
+def _run_random_set() -> dict[str, dict[str, Any]]:
+    """Median quality of each engine over the random graphs, and its crossings against elkjs."""
+    graphs = [_random_dag(1000 + i) for i in range(RANDOM_GRAPHS)]
+    with ThreadPoolExecutor(4) as pool:
+        runs = {
+            engine: list(pool.map(lambda g, name=engine: _run_js_comparator(name, *g), graphs))
+            for engine in ("elkjs", "dagre")
+        }
+    runs = {
+        "Stratum (NS + BK)": [_run_stratum(*g, "network_simplex", "brandes_koepf") for g in graphs],
+        "Stratum (LP + Simple)": [_run_stratum(*g, "longest_path", "simple") for g in graphs],
+        **runs,
+    }
+    out: dict[str, dict[str, Any]] = {}
+    for engine, results in runs.items():
+        ratios = [a["crossings"] / b["crossings"] for a, b in zip(results, runs["elkjs"], strict=True)]
+        out[engine] = {
+            "overlaps": sum(q["overlaps"] for q in results),
+            "vs_elkjs": round(statistics.median(ratios), 3),
+            "fewer_than_elkjs": sum(q < 1 for q in ratios),
+            "more_than_elkjs": sum(q > 1 for q in ratios),
+            **{
+                key: round(statistics.median(q[key] for q in results), 2)
+                for key in ("crossings", "edge_len_kpx", "area_kpx2")
+            },
+        }
+    return out
+
+
 def main() -> None:
+    _check_engines()
     fixtures = _build_fixtures()
     rows: list[dict[str, Any]] = []
     md: list[str] = [
@@ -356,9 +409,32 @@ def main() -> None:
             )
         rows.append(row_data)
 
+    random_set = _run_random_set()
+    md += [
+        "",
+        f"## {RANDOM_GRAPHS} random graphs",
+        "",
+        "About 100 nodes and 220 edges each. The columns are medians, except for overlaps, which are the total.",
+        "",
+        "| Engine | Overlaps | Edge Crossings | Crossings vs `elkjs` | Fewer / more than `elkjs` | Edge Length (kpx) | Area (kpx²) |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for label, res in random_set.items():
+        versus = ("–", "–")
+        if label != "elkjs":
+            versus = (
+                f"{(res['vs_elkjs'] - 1) * 100:+.0f}%",
+                f"{res['fewer_than_elkjs']} / {res['more_than_elkjs']}",
+            )
+        md.append(
+            f"| **{label}** | {res['overlaps']} | {res['crossings']:.0f} "
+            f"| {versus[0]} | {versus[1]} | {res['edge_len_kpx']:.2f} | {res['area_kpx2']:.1f} |"
+        )
+
     out_dir = Path(__file__).resolve().parent
     (out_dir / "results").mkdir(parents=True, exist_ok=True)
-    (out_dir / "results" / "quality.json").write_text(json.dumps(rows, indent=2) + "\n")
+    results = {"fixtures": rows, "random": random_set}
+    (out_dir / "results" / "quality.json").write_text(json.dumps(results, indent=2) + "\n")
     (out_dir / "BENCHMARK_QUALITY.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
 

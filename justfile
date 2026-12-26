@@ -76,6 +76,7 @@ bench-native: build-wasm
 
 # Run side-by-side layout quality + speed Pareto benchmark (overlaps, crossings, area, ms)
 bench-quality: build-release
+    npm ci --prefix benchmarks/native/js
     uv run python benchmarks/bench_quality.py
 
 # Run Blood unit and property-based tests

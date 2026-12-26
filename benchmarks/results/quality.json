@@ -1,212 +1,252 @@
-[
-  {
-    "fixture": "pipeline-24",
-    "nodes": 24,
-    "edges": 30,
-    "engines": {
-      "Stratum (NS + BK)": {
-        "ms": 0.062,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 7.13,
-        "area_kpx2": 322.4
-      },
-      "Stratum (LP + Simple)": {
-        "ms": 0.051,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 7.08,
-        "area_kpx2": 192.2
-      },
-      "py-layerd (Rust)": {
-        "ms": 0.184,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 6.89,
-        "area_kpx2": 229.4
-      },
-      "elkjs": {
-        "ms": 17.072,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 6.74,
-        "area_kpx2": 207.7
-      },
-      "dagre": {
-        "ms": 12.464,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 6.82,
-        "area_kpx2": 443.3
+{
+  "fixtures": [
+    {
+      "fixture": "pipeline-24",
+      "nodes": 24,
+      "edges": 30,
+      "engines": {
+        "Stratum (NS + BK)": {
+          "ms": 0.07,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 7.13,
+          "area_kpx2": 322.4
+        },
+        "Stratum (LP + Simple)": {
+          "ms": 0.052,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 7.08,
+          "area_kpx2": 192.2
+        },
+        "py-layerd (Rust)": {
+          "ms": 0.317,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 6.89,
+          "area_kpx2": 229.4
+        },
+        "elkjs": {
+          "ms": 20.152,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 6.74,
+          "area_kpx2": 207.7
+        },
+        "dagre": {
+          "ms": 6.971,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 6.82,
+          "area_kpx2": 443.3
+        }
+      }
+    },
+    {
+      "fixture": "tree-63",
+      "nodes": 63,
+      "edges": 62,
+      "engines": {
+        "Stratum (NS + BK)": {
+          "ms": 0.109,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 10.36,
+          "area_kpx2": 1124.7
+        },
+        "Stratum (LP + Simple)": {
+          "ms": 0.096,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 15.03,
+          "area_kpx2": 1124.7
+        },
+        "py-layerd (Rust)": {
+          "ms": 0.323,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 10.42,
+          "area_kpx2": 1124.7
+        },
+        "elkjs": {
+          "ms": 26.43,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 9.99,
+          "area_kpx2": 1124.7
+        },
+        "dagre": {
+          "ms": 10.015,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 8.7,
+          "area_kpx2": 1124.7
+        }
+      }
+    },
+    {
+      "fixture": "grid-8x8",
+      "nodes": 64,
+      "edges": 112,
+      "engines": {
+        "Stratum (NS + BK)": {
+          "ms": 0.14,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 12.99,
+          "area_kpx2": 526.7
+        },
+        "Stratum (LP + Simple)": {
+          "ms": 0.13,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 12.99,
+          "area_kpx2": 526.7
+        },
+        "py-layerd (Rust)": {
+          "ms": 0.347,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 12.99,
+          "area_kpx2": 526.7
+        },
+        "elkjs": {
+          "ms": 28.5,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 12.23,
+          "area_kpx2": 526.7
+        },
+        "dagre": {
+          "ms": 23.412,
+          "overlaps": 0,
+          "crossings": 0,
+          "edge_len_kpx": 11.62,
+          "area_kpx2": 526.7
+        }
+      }
+    },
+    {
+      "fixture": "bipartite-10x10",
+      "nodes": 20,
+      "edges": 40,
+      "engines": {
+        "Stratum (NS + BK)": {
+          "ms": 0.075,
+          "overlaps": 0,
+          "crossings": 148,
+          "edge_len_kpx": 7.25,
+          "area_kpx2": 78.7
+        },
+        "Stratum (LP + Simple)": {
+          "ms": 0.068,
+          "overlaps": 0,
+          "crossings": 148,
+          "edge_len_kpx": 6.72,
+          "area_kpx2": 68.1
+        },
+        "py-layerd (Rust)": {
+          "ms": 0.216,
+          "overlaps": 0,
+          "crossings": 150,
+          "edge_len_kpx": 7.5,
+          "area_kpx2": 83.0
+        },
+        "elkjs": {
+          "ms": 24.453,
+          "overlaps": 0,
+          "crossings": 148,
+          "edge_len_kpx": 16.42,
+          "area_kpx2": 206.8
+        },
+        "dagre": {
+          "ms": 6.048,
+          "overlaps": 0,
+          "crossings": 183,
+          "edge_len_kpx": 9.57,
+          "area_kpx2": 131.7
+        }
+      }
+    },
+    {
+      "fixture": "dag-99-220",
+      "nodes": 99,
+      "edges": 220,
+      "engines": {
+        "Stratum (NS + BK)": {
+          "ms": 0.795,
+          "overlaps": 0,
+          "crossings": 542,
+          "edge_len_kpx": 96.02,
+          "area_kpx2": 3477.4
+        },
+        "Stratum (LP + Simple)": {
+          "ms": 0.813,
+          "overlaps": 0,
+          "crossings": 743,
+          "edge_len_kpx": 98.33,
+          "area_kpx2": 1802.7
+        },
+        "py-layerd (Rust)": {
+          "ms": 3.849,
+          "overlaps": 0,
+          "crossings": 652,
+          "edge_len_kpx": 101.68,
+          "area_kpx2": 3339.1
+        },
+        "elkjs": {
+          "ms": 96.026,
+          "overlaps": 0,
+          "crossings": 547,
+          "edge_len_kpx": 116.33,
+          "area_kpx2": 4900.2
+        },
+        "dagre": {
+          "ms": 56.633,
+          "overlaps": 0,
+          "crossings": 608,
+          "edge_len_kpx": 120.44,
+          "area_kpx2": 6323.8
+        }
       }
     }
-  },
-  {
-    "fixture": "tree-63",
-    "nodes": 63,
-    "edges": 62,
-    "engines": {
-      "Stratum (NS + BK)": {
-        "ms": 0.106,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 10.36,
-        "area_kpx2": 1124.7
-      },
-      "Stratum (LP + Simple)": {
-        "ms": 0.087,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 15.03,
-        "area_kpx2": 1124.7
-      },
-      "py-layerd (Rust)": {
-        "ms": 0.3,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 10.42,
-        "area_kpx2": 1124.7
-      },
-      "elkjs": {
-        "ms": 26.691,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 9.99,
-        "area_kpx2": 1124.7
-      },
-      "dagre": {
-        "ms": 12.628,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 8.7,
-        "area_kpx2": 1124.7
-      }
-    }
-  },
-  {
-    "fixture": "grid-8x8",
-    "nodes": 64,
-    "edges": 112,
-    "engines": {
-      "Stratum (NS + BK)": {
-        "ms": 0.137,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 12.99,
-        "area_kpx2": 526.7
-      },
-      "Stratum (LP + Simple)": {
-        "ms": 0.124,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 12.99,
-        "area_kpx2": 526.7
-      },
-      "py-layerd (Rust)": {
-        "ms": 0.347,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 12.99,
-        "area_kpx2": 526.7
-      },
-      "elkjs": {
-        "ms": 24.407,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 12.23,
-        "area_kpx2": 526.7
-      },
-      "dagre": {
-        "ms": 28.901,
-        "overlaps": 0,
-        "crossings": 0,
-        "edge_len_kpx": 11.62,
-        "area_kpx2": 526.7
-      }
-    }
-  },
-  {
-    "fixture": "bipartite-10x10",
-    "nodes": 20,
-    "edges": 40,
-    "engines": {
-      "Stratum (NS + BK)": {
-        "ms": 0.08,
-        "overlaps": 0,
-        "crossings": 148,
-        "edge_len_kpx": 7.25,
-        "area_kpx2": 78.7
-      },
-      "Stratum (LP + Simple)": {
-        "ms": 0.069,
-        "overlaps": 0,
-        "crossings": 148,
-        "edge_len_kpx": 6.72,
-        "area_kpx2": 68.1
-      },
-      "py-layerd (Rust)": {
-        "ms": 0.197,
-        "overlaps": 0,
-        "crossings": 150,
-        "edge_len_kpx": 7.5,
-        "area_kpx2": 83.0
-      },
-      "elkjs": {
-        "ms": 23.29,
-        "overlaps": 0,
-        "crossings": 148,
-        "edge_len_kpx": 16.42,
-        "area_kpx2": 206.8
-      },
-      "dagre": {
-        "ms": 11.014,
-        "overlaps": 0,
-        "crossings": 172,
-        "edge_len_kpx": 10.15,
-        "area_kpx2": 133.5
-      }
-    }
-  },
-  {
-    "fixture": "dag-99-220",
-    "nodes": 99,
-    "edges": 220,
-    "engines": {
-      "Stratum (NS + BK)": {
-        "ms": 0.697,
-        "overlaps": 0,
-        "crossings": 542,
-        "edge_len_kpx": 96.02,
-        "area_kpx2": 3477.4
-      },
-      "Stratum (LP + Simple)": {
-        "ms": 0.722,
-        "overlaps": 0,
-        "crossings": 743,
-        "edge_len_kpx": 98.33,
-        "area_kpx2": 1802.7
-      },
-      "py-layerd (Rust)": {
-        "ms": 3.783,
-        "overlaps": 0,
-        "crossings": 652,
-        "edge_len_kpx": 101.68,
-        "area_kpx2": 3339.1
-      },
-      "elkjs": {
-        "ms": 86.604,
-        "overlaps": 0,
-        "crossings": 547,
-        "edge_len_kpx": 116.33,
-        "area_kpx2": 4900.2
-      },
-      "dagre": {
-        "ms": 105.869,
-        "overlaps": 0,
-        "crossings": 608,
-        "edge_len_kpx": 120.44,
-        "area_kpx2": 6323.8
-      }
+  ],
+  "random": {
+    "Stratum (NS + BK)": {
+      "overlaps": 0,
+      "vs_elkjs": 1.002,
+      "fewer_than_elkjs": 12,
+      "more_than_elkjs": 12,
+      "crossings": 489.5,
+      "edge_len_kpx": 93.51,
+      "area_kpx2": 3946.35
+    },
+    "Stratum (LP + Simple)": {
+      "overlaps": 0,
+      "vs_elkjs": 1.234,
+      "fewer_than_elkjs": 0,
+      "more_than_elkjs": 24,
+      "crossings": 619.5,
+      "edge_len_kpx": 89.88,
+      "area_kpx2": 1643.9
+    },
+    "elkjs": {
+      "overlaps": 0,
+      "vs_elkjs": 1.0,
+      "fewer_than_elkjs": 0,
+      "more_than_elkjs": 0,
+      "crossings": 493.0,
+      "edge_len_kpx": 125.33,
+      "area_kpx2": 5557.95
+    },
+    "dagre": {
+      "overlaps": 0,
+      "vs_elkjs": 1.073,
+      "fewer_than_elkjs": 4,
+      "more_than_elkjs": 20,
+      "crossings": 532.0,
+      "edge_len_kpx": 131.38,
+      "area_kpx2": 5755.7
     }
   }
-]
+}
