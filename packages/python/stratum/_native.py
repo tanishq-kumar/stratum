@@ -15,6 +15,22 @@ BufferLike = Any
 
 
 @dataclass(frozen=True, slots=True)
+class CompoundLayoutResult:
+    """Node boxes and edge routes of a nested graph, from the Blood layout core."""
+
+    x: list[float]
+    y: list[float]
+    width: list[float]
+    height: list[float]
+    bend_start: list[int]
+    bend_len: list[int]
+    bend_x: list[float]
+    bend_y: list[float]
+    total_width: float
+    total_height: float
+
+
+@dataclass(frozen=True, slots=True)
 class BufferLayoutResult:
     """Zero-copy contiguous buffer output from the Blood layout core."""
 
@@ -177,6 +193,21 @@ def _load_lib() -> ctypes.CDLL:
     ]
     lib.stratum_layout_constrained.argtypes = constrained_argtypes
     lib.stratum_layout_constrained.restype = _StratumBoundsC
+    compound_argtypes: list[Any] = [
+        *layout_argtypes[:4],
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_size_t,  # parent_idx
+        *layout_argtypes[4:9],
+        ctypes.c_double,  # group_padding
+        ctypes.c_double,  # group_header_height
+        *layout_argtypes[9:13],
+        *layout_argtypes[9:13],  # out_w, out_h
+        *layout_argtypes[13:],
+    ]
+    lib.stratum_layout_compound_routed.argtypes = compound_argtypes
+    lib.stratum_layout_compound_routed.restype = _StratumBoundsC
+    lib.stratum_max_bends_compound.argtypes = compound_argtypes[4:10]
+    lib.stratum_max_bends_compound.restype = ctypes.c_uint64
 
     _LIB = lib
     return lib
@@ -338,6 +369,108 @@ def run_layout_flat(
         _used_bends(out_by, total_bends).tolist(),
         float(bounds.width),
         float(bounds.height),
+    )
+
+
+def run_layout_compound(
+    widths: list[float],
+    heights: list[float],
+    parents: list[int],
+    edge_src: list[int],
+    edge_tgt: list[int],
+    options: LayoutOptions,
+    *,
+    group_padding: float,
+    group_header_height: float,
+) -> CompoundLayoutResult:
+    """Lay out nested containers and route every edge. ``parents`` holds -1 for the top level."""
+    lib = _load_lib()
+    n = len(widths)
+    m = len(edge_src)
+    if len(heights) != n or len(parents) != n:
+        raise ValueError(f"widths ({n}), heights and parents must have the same length")
+    if len(edge_tgt) != m:
+        raise ValueError(f"edge_src ({m}) and edge_tgt ({len(edge_tgt)}) length mismatch")
+
+    c_w = (ctypes.c_double * n)(*widths)
+    c_h = (ctypes.c_double * n)(*heights)
+    c_parents = (ctypes.c_int32 * n)(*parents)
+    c_src = (ctypes.c_uint32 * m)(*edge_src)
+    c_tgt = (ctypes.c_uint32 * m)(*edge_tgt)
+    out_x, out_y, out_w, out_h = ((ctypes.c_double * n)() for _ in range(4))
+    out_bs = (ctypes.c_uint32 * m)()
+    out_bl = (ctypes.c_uint32 * m)()
+    bend_cap = int(lib.stratum_max_bends_compound(c_parents, n, c_src, m, c_tgt, m))
+    out_bx = _bend_buffer(bend_cap)
+    out_by = _bend_buffer(bend_cap)
+
+    c_opts = _StratumOptionsC(
+        direction=int(options.direction),
+        layering=int(options.layering),
+        node_placement=int(options.node_placement),
+        crossing_sweeps=options.crossing_sweeps,
+        spacing_node_node=options.spacing_node_node,
+        spacing_between_layers=options.spacing_between_layers,
+        padding=options.padding,
+        edge_routing=int(options.edge_routing),
+        random_seed=options.random_seed,
+    )
+    bounds = lib.stratum_layout_compound_routed(
+        c_w,
+        n,
+        c_h,
+        n,
+        c_parents,
+        n,
+        c_src,
+        m,
+        c_tgt,
+        m,
+        ctypes.byref(c_opts),
+        group_padding,
+        group_header_height,
+        out_x,
+        n,
+        out_y,
+        n,
+        out_w,
+        n,
+        out_h,
+        n,
+        out_bs,
+        m,
+        out_bl,
+        m,
+        out_bx,
+        bend_cap,
+        out_by,
+        bend_cap,
+    )
+
+    trap_code = int(lib.blood_last_trap_code())
+    if trap_code != 0:
+        raw_msg = lib.blood_last_trap_msg()
+        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
+        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    if bounds.status != 0:
+        raise StratumNativeError(
+            f"stratum_layout_compound_routed failed with status {bounds.status}"
+        )
+    total_bends = int(bounds.total_bends)
+    if total_bends > bend_cap:
+        raise StratumNativeError(f"{total_bends} bends do not fit the buffer of {bend_cap}")
+
+    return CompoundLayoutResult(
+        x=list(out_x),
+        y=list(out_y),
+        width=list(out_w),
+        height=list(out_h),
+        bend_start=list(out_bs),
+        bend_len=list(out_bl),
+        bend_x=_used_bends(out_bx, total_bends).tolist(),
+        bend_y=_used_bends(out_by, total_bends).tolist(),
+        total_width=float(bounds.width),
+        total_height=float(bounds.height),
     )
 
 

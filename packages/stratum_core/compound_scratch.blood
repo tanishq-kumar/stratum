@@ -1,0 +1,174 @@
+namespace stratum_core
+
+// Scratch buffers for compound layout, kept in `LayoutWorkspace.compound`.
+
+pub const NO_INDEX: u32 = 4294967295u32
+
+pub struct CompoundScratch {
+    // Input after cleanup: finite sizes, and parent pointers without cycles.
+    pub in_w: Vec<f64>
+    pub in_h: Vec<f64>
+    pub parent: Vec<i32>
+    // Hierarchy. Levels are containers, with the top level at index n.
+    pub depth: Vec<u32>
+    pub is_container: Vec<u8>
+    pub child_off: Vec<u32>
+    pub child_nodes: Vec<u32>
+    pub edge_level: Vec<u32>
+    pub level_edge_off: Vec<u32>
+    pub level_edges: Vec<u32>
+    pub cursor: Vec<u32>
+    pub local_idx: Vec<i32>
+    // One level's flat layout, and sizes and offsets inside the parent.
+    pub ch_w: Vec<f64>
+    pub ch_h: Vec<f64>
+    pub ch_src: Vec<u32>
+    pub ch_tgt: Vec<u32>
+    pub ch_x: Vec<f64>
+    pub ch_y: Vec<f64>
+    pub ch_bend_start: Vec<u32>
+    pub ch_bend_len: Vec<u32>
+    pub ch_bend_x: Vec<f64>
+    pub ch_bend_y: Vec<f64>
+    pub eff_w: Vec<f64>
+    pub eff_h: Vec<f64>
+    pub rel_x: Vec<f64>
+    pub rel_y: Vec<f64>
+    // Layers of every level in coordinate order. Channel `chan_base[g] + k` is the space before layer k.
+    pub lvl_first: Vec<u32>
+    pub lvl_count: Vec<u32>
+    pub chan_base: Vec<u32>
+    pub chan_total: u64
+    pub lay_off: Vec<u32>
+    pub lay_nodes: Vec<u32>
+    pub node_layer: Vec<u32>
+    pub lay_lo: Vec<f64>
+    pub lay_hi: Vec<f64>
+    // Boxes on the primary (flow) and secondary axes, and where the space inside them starts.
+    pub p_lo: Vec<f64>
+    pub p_hi: Vec<f64>
+    pub s_lo: Vec<f64>
+    pub s_hi: Vec<f64>
+    pub in_p: Vec<f64>
+    pub in_s: Vec<f64>
+    pub kids_s_end: Vec<f64>
+    // Tracks already used in each gap, gutter and node side, as linked lists.
+    pub track_head: Vec<u32>
+    pub track_count: Vec<u32>
+    pub track_y: Vec<f64>
+    pub track_next: Vec<u32>
+    // Node ends of each edge, spread over the side they leave from.
+    pub side_u: Vec<u8>
+    pub side_v: Vec<u8>
+    pub port_key: Vec<f64>
+    pub port_off: Vec<u32>
+    pub port_entry: Vec<u32>
+    pub port_pos: Vec<f64>
+    // Routes: a node end followed by its turns, walked outward from the source (a) and the target (b).
+    pub route_kind: Vec<u8>
+    pub route_a: Vec<u32>
+    pub route_a_end: Vec<u32>
+    pub route_b: Vec<u32>
+    pub route_b_end: Vec<u32>
+    pub seg_chan: Vec<u32>
+    pub seg_y: Vec<f64>
+    pub seg_in: Vec<f64>
+    pub seg_out: Vec<f64>
+    pub seg_x: Vec<f64>
+    // Lanes of the turns in each channel.
+    pub chan_off: Vec<u32>
+    pub chan_segs: Vec<u32>
+    pub chan_split: Vec<u32>
+    pub lane_key: Vec<f64>
+    pub lane: Vec<u32>
+}
+
+pub fn compound_scratch_new() -> CompoundScratch {
+    CompoundScratch {
+        in_w: Vec.new<f64>(),
+        in_h: Vec.new<f64>(),
+        parent: Vec.new<i32>(),
+        depth: Vec.new<u32>(),
+        is_container: Vec.new<u8>(),
+        child_off: Vec.new<u32>(),
+        child_nodes: Vec.new<u32>(),
+        edge_level: Vec.new<u32>(),
+        level_edge_off: Vec.new<u32>(),
+        level_edges: Vec.new<u32>(),
+        cursor: Vec.new<u32>(),
+        local_idx: Vec.new<i32>(),
+        ch_w: Vec.new<f64>(),
+        ch_h: Vec.new<f64>(),
+        ch_src: Vec.new<u32>(),
+        ch_tgt: Vec.new<u32>(),
+        ch_x: Vec.new<f64>(),
+        ch_y: Vec.new<f64>(),
+        ch_bend_start: Vec.new<u32>(),
+        ch_bend_len: Vec.new<u32>(),
+        ch_bend_x: Vec.new<f64>(),
+        ch_bend_y: Vec.new<f64>(),
+        eff_w: Vec.new<f64>(),
+        eff_h: Vec.new<f64>(),
+        rel_x: Vec.new<f64>(),
+        rel_y: Vec.new<f64>(),
+        lvl_first: Vec.new<u32>(),
+        lvl_count: Vec.new<u32>(),
+        chan_base: Vec.new<u32>(),
+        chan_total: 0u64,
+        lay_off: Vec.new<u32>(),
+        lay_nodes: Vec.new<u32>(),
+        node_layer: Vec.new<u32>(),
+        lay_lo: Vec.new<f64>(),
+        lay_hi: Vec.new<f64>(),
+        p_lo: Vec.new<f64>(),
+        p_hi: Vec.new<f64>(),
+        s_lo: Vec.new<f64>(),
+        s_hi: Vec.new<f64>(),
+        in_p: Vec.new<f64>(),
+        in_s: Vec.new<f64>(),
+        kids_s_end: Vec.new<f64>(),
+        track_head: Vec.new<u32>(),
+        track_count: Vec.new<u32>(),
+        track_y: Vec.new<f64>(),
+        track_next: Vec.new<u32>(),
+        side_u: Vec.new<u8>(),
+        side_v: Vec.new<u8>(),
+        port_key: Vec.new<f64>(),
+        port_off: Vec.new<u32>(),
+        port_entry: Vec.new<u32>(),
+        port_pos: Vec.new<f64>(),
+        route_kind: Vec.new<u8>(),
+        route_a: Vec.new<u32>(),
+        route_a_end: Vec.new<u32>(),
+        route_b: Vec.new<u32>(),
+        route_b_end: Vec.new<u32>(),
+        seg_chan: Vec.new<u32>(),
+        seg_y: Vec.new<f64>(),
+        seg_in: Vec.new<f64>(),
+        seg_out: Vec.new<f64>(),
+        seg_x: Vec.new<f64>(),
+        chan_off: Vec.new<u32>(),
+        chan_segs: Vec.new<u32>(),
+        chan_split: Vec.new<u32>(),
+        lane_key: Vec.new<f64>(),
+        lane: Vec.new<u32>(),
+    }
+}
+
+pub fn prefix_sum(mut v: Vec<u32>) {
+    let i: u64 = 1u64
+    while i < v.len() {
+        v[i] = v[i] + v[i - 1u64]
+        i = i + 1u64
+    }
+}
+
+pub fn copy_u32(from: Vec<u32>, mut to: Vec<u32>) {
+    to.clear()
+    to.reserve(from.len())
+    let i: u64 = 0u64
+    while i < from.len() {
+        to.push(from[i])
+        i = i + 1u64
+    }
+}

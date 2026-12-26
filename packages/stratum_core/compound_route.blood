@@ -1,0 +1,1078 @@
+namespace stratum_core
+
+// Orthogonal edge routing for nested containers.
+//
+// The children of every container (and of the top level) sit in layers. The channels between two
+// layers are empty over the whole width of the container, and so are the gaps between two
+// neighbours of a layer. Routes use only these two kinds of space:
+// - A turn runs along a channel, so it can never meet a child of that container.
+// - Between turns a route runs straight along the flow and crosses a layer only through a gap.
+// Each end of an edge is walked outward from its node, container by container, up to the innermost
+// container that holds both ends. There the two walks are joined.
+//
+// "Primary" is the axis layers follow each other on, "secondary" the one across it. Sides are 0
+// for the low end of the primary axis and 1 for the high end.
+
+// Smallest useful corridor. Narrower spacings are widened, only for graphs with edges between
+// containers.
+const MIN_ROOM: f64 = 4.0
+// Turns a route may take inside one container before it moves to the free strip after all children.
+const MAX_JOGS: u64 = 8u64
+// Most turns inside one container: the jogs, the move to the free strip and the final join.
+const MAX_TURNS: u64 = 10u64
+
+const ROUTE_NONE: u8 = 0u8
+const ROUTE_LOOP: u8 = 1u8
+const ROUTE_JOIN: u8 = 2u8
+const ROUTE_FROM_ANCESTOR: u8 = 3u8
+const ROUTE_TO_ANCESTOR: u8 = 4u8
+
+priv fn low(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+
+priv fn high(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+
+priv fn distance(a: f64, b: f64) -> f64 { if a > b { a - b } else { b - a } }
+
+priv fn finite_or(v: f64, fallback: f64) -> f64 {
+    if v != v || (v - v) != 0.0 || v < 0.0 { fallback } else { v }
+}
+
+// Copies parent pointers, turning invalid ones into "top level" and cutting every cycle open.
+priv fn clean_parents(mut cs: CompoundScratch, parent_idx: [i32]) {
+    let n = parent_idx.len()
+    cs.parent.clear()
+    cs.parent.reserve(n)
+    let i: u64 = 0u64
+    while i < n {
+        let p = parent_idx[i]
+        cs.parent.push(if p < 0i32 || p.to_u64() >= n || p.to_u64() == i { -1i32 } else { p })
+        i = i + 1u64
+    }
+    reset_fill_u32(mut cs.cursor, n, 0u32)
+    i = 0u64
+    while i < n {
+        let stamp = (i + 1u64).to_u32()
+        let cur = i
+        while cs.cursor[cur] == 0u32 {
+            cs.cursor[cur] = stamp
+            if cs.parent[cur] < 0i32 {
+                break
+            }
+            let up = cs.parent[cur].to_u64()
+            if cs.cursor[up] == stamp {
+                cs.parent[cur] = -1i32
+                break
+            }
+            cur = up
+        }
+        i = i + 1u64
+    }
+}
+
+// Most points `layout_compound_routed` can write for this graph, known before any layout runs.
+pub fn max_bend_count_compound(parent_idx: [i32], edge_src: [u32], edge_tgt: [u32]) -> u64 {
+    let n = parent_idx.len()
+    let m = if edge_src.len() < edge_tgt.len() { edge_src.len() } else { edge_tgt.len() }
+    let cs = compound_scratch_new()
+    clean_parents(mut cs, parent_idx)
+    let _ = compound_depths(cs.parent, mut cs.depth)
+    let turns = Vec.filled<u64>(n + 1u64, 0u64)
+    let i: u64 = 0u64
+    while i < n {
+        let g = level_of(cs, i)
+        if turns[g] < MAX_TURNS {
+            turns[g] = turns[g] + 1u64
+        }
+        i = i + 1u64
+    }
+    let total: u64 = 0u64
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n {
+            let shared = common_container(cs.parent, cs.depth, u, v)
+            let top = if shared < 0i32 { n } else { shared.to_u64() }
+            let count = turns[top]
+            let end: u64 = 0u64
+            while end < 2u64 && u != v {
+                let x = if end == 0u64 { u } else { v }
+                if x != top {
+                    let g = level_of(cs, x)
+                    while g != top {
+                        count = count + turns[g]
+                        g = level_of(cs, g)
+                    }
+                }
+                end = end + 1u64
+            }
+            total = total + 2u64 + 2u64 * count
+        }
+        e = e + 1u64
+    }
+    total
+}
+
+// Container that holds node `x`, or n for the top level.
+priv fn level_of(cs: CompoundScratch, x: u64) -> u64 {
+    if cs.parent[x] < 0i32 { cs.parent.len() } else { cs.parent[x].to_u64() }
+}
+
+pub fn reset_level_layers(mut cs: CompoundScratch, n: u64) {
+    reset_fill_u32(mut cs.lvl_first, n + 1u64, 0u32)
+    reset_fill_u32(mut cs.lvl_count, n + 1u64, 0u32)
+    reset_fill_u32(mut cs.chan_base, n + 1u64, 0u32)
+    reset_fill_u32(mut cs.node_layer, n, 0u32)
+    cs.chan_total = 0u64
+    cs.lay_off.clear()
+    cs.lay_off.push(0u32)
+    cs.lay_nodes.clear()
+}
+
+// Keeps the layers of the level that was just laid out. LEFT and UP mirror the primary axis, so
+// `reverse` stores their layers back to front to follow the coordinates.
+pub fn record_level_layers(ws: LayoutWorkspace, mut cs: CompoundScratch, g: u64, reverse: bool) {
+    let first_child = cs.child_off[g].to_u64()
+    let cn = cs.child_off[g + 1u64].to_u64() - first_child
+    let first = cs.lay_off.len() - 1u64
+    if cn > 0u64 {
+        let layers = ws.layer_off.len() - 1u64
+        let k: u64 = 0u64
+        while k < layers {
+            let l = if reverse { layers - 1u64 - k } else { k }
+            let before = cs.lay_nodes.len()
+            let idx = ws.layer_off[l].to_u64()
+            let end_l = ws.layer_off[l + 1u64].to_u64()
+            while idx < end_l {
+                let c = ws.layer_nodes[idx].to_u64()
+                if c < cn {
+                    let node = cs.child_nodes[first_child + c]
+                    cs.node_layer[node.to_u64()] = (cs.lay_off.len() - 1u64).to_u32()
+                    cs.lay_nodes.push(node)
+                }
+                idx = idx + 1u64
+            }
+            if cs.lay_nodes.len() > before {
+                cs.lay_off.push(cs.lay_nodes.len().to_u32())
+            }
+            k = k + 1u64
+        }
+    }
+    let count = cs.lay_off.len() - 1u64 - first
+    cs.lvl_first[g] = first.to_u32()
+    cs.lvl_count[g] = count.to_u32()
+    cs.chan_base[g] = cs.chan_total.to_u32()
+    cs.chan_total = cs.chan_total + count + 1u64
+}
+
+// Boxes on the primary and secondary axes. `margin` extends the canvas on every side.
+priv fn measure(
+    mut cs: CompoundScratch,
+    n: u64,
+    vertical: bool,
+    header: f64,
+    canvas: StratumBounds,
+    margin: f64,
+    out_x: [f64],
+    out_y: [f64],
+    out_w: [f64],
+    out_h: [f64],
+) {
+    cs.p_lo.clear()
+    cs.p_hi.clear()
+    cs.s_lo.clear()
+    cs.s_hi.clear()
+    cs.in_p.clear()
+    cs.in_s.clear()
+    let i: u64 = 0u64
+    while i <= n {
+        let x = if i < n { out_x[i] } else { -margin }
+        let y = if i < n { out_y[i] } else { -margin }
+        let x_end = if i < n { x + out_w[i] } else { canvas.width + margin }
+        let y_end = if i < n { y + out_h[i] } else { canvas.height + margin }
+        let top = if i < n { y + header } else { y }
+        cs.p_lo.push(if vertical { y } else { x })
+        cs.p_hi.push(if vertical { y_end } else { x_end })
+        cs.s_lo.push(if vertical { x } else { y })
+        cs.s_hi.push(if vertical { x_end } else { y_end })
+        cs.in_p.push(if vertical { top } else { x })
+        cs.in_s.push(if vertical { x } else { top })
+        i = i + 1u64
+    }
+
+    reset_fill_f64(mut cs.kids_s_end, n + 1u64, 0.0)
+    i = 0u64
+    while i <= n {
+        cs.kids_s_end[i] = cs.in_s[i]
+        i = i + 1u64
+    }
+    i = 0u64
+    while i < n {
+        let g = level_of(cs, i)
+        cs.kids_s_end[g] = high(cs.kids_s_end[g], cs.s_hi[i])
+        i = i + 1u64
+    }
+
+    cs.lay_lo.clear()
+    cs.lay_hi.clear()
+    let l: u64 = 0u64
+    while l + 1u64 < cs.lay_off.len() {
+        let k = cs.lay_off[l].to_u64()
+        let k_end = cs.lay_off[l + 1u64].to_u64()
+        let lo = cs.p_lo[cs.lay_nodes[k].to_u64()]
+        let hi = cs.p_hi[cs.lay_nodes[k].to_u64()]
+        while k < k_end {
+            lo = low(lo, cs.p_lo[cs.lay_nodes[k].to_u64()])
+            hi = high(hi, cs.p_hi[cs.lay_nodes[k].to_u64()])
+            k = k + 1u64
+        }
+        cs.lay_lo.push(lo)
+        cs.lay_hi.push(hi)
+        l = l + 1u64
+    }
+
+    let sets = cs.lay_nodes.len() + cs.lay_lo.len() + 3u64 * n + 1u64
+    reset_fill_u32(mut cs.track_head, sets, NO_INDEX)
+    reset_fill_u32(mut cs.track_count, sets, 0u32)
+    cs.track_y.clear()
+    cs.track_next.clear()
+}
+
+// Track sets: one per gap of every layer, then one per level for its free strip, then two per node.
+priv fn gap_set(cs: CompoundScratch, layer: u64, gap: u64) -> u64 {
+    cs.lay_off[layer].to_u64() + layer + gap
+}
+
+priv fn strip_set(cs: CompoundScratch, g: u64) -> u64 {
+    cs.lay_nodes.len() + cs.lay_lo.len() + g
+}
+
+priv fn side_set(cs: CompoundScratch, x: u64, side: u8) -> u64 {
+    cs.lay_nodes.len() + cs.lay_lo.len() + cs.parent.len() + 1u64 + 2u64 * x + side.to_u64()
+}
+
+priv fn add_track(mut cs: CompoundScratch, set: u64, y: f64) {
+    let id = cs.track_y.len().to_u32()
+    cs.track_y.push(y)
+    cs.track_next.push(cs.track_head[set])
+    cs.track_head[set] = id
+    cs.track_count[set] = cs.track_count[set] + 1u32
+}
+
+priv fn nearest_track(cs: CompoundScratch, set: u64, y: f64) -> f64 {
+    let best: f64 = 1e300
+    let t = cs.track_head[set]
+    while t != NO_INDEX {
+        best = low(best, distance(cs.track_y[t.to_u64()], y))
+        t = cs.track_next[t.to_u64()]
+    }
+    best
+}
+
+// Splits 0..1 in half, then the halves, and so on, so every k gives a new position.
+priv fn spread(k: u64) -> f64 {
+    let v: f64 = 0.0
+    let step: f64 = 0.5
+    let rest = k + 1u64
+    while rest > 0u64 {
+        if rest % 2u64 == 1u64 {
+            v = v + step
+        }
+        step = step * 0.5
+        rest = rest / 2u64
+    }
+    v
+}
+
+// Reserves a position in lo..hi, as close to `want` as the tracks already there allow.
+priv fn take_track(mut cs: CompoundScratch, set: u64, lo: f64, hi: f64, want: f64) -> f64 {
+    let margin = low(3.0, high(hi - lo, 0.0) * 0.25)
+    let a = lo + margin
+    let b = high(hi - margin, a)
+    let y = low(high(want, a), b)
+    let count = cs.track_count[set].to_u64()
+    if count > 32u64 {
+        y = a + (b - a) * spread(count)
+    } else if count > 0u64 {
+        // With this gap the tracks cannot block all of a..b.
+        let share = (b - a) / (2u64 * count + 2u64).to_f64()
+        if nearest_track(cs, set, y) < low(2.5, share) {
+            let gap = low(6.0, share)
+            let found = a + (b - a) * spread(count)
+            let found_at: f64 = 1e300
+            let t = cs.track_head[set]
+            while t != NO_INDEX {
+                let k: u64 = 0u64
+                while k < 2u64 {
+                    let c = if k == 0u64 { cs.track_y[t.to_u64()] - gap } else { cs.track_y[t.to_u64()] + gap }
+                    if c >= a && c <= b && distance(c, y) < found_at && nearest_track(cs, set, c) >= gap * 0.999 {
+                        found = c
+                        found_at = distance(c, y)
+                    }
+                    k = k + 1u64
+                }
+                t = cs.track_next[t.to_u64()]
+            }
+            y = found
+        }
+    }
+    add_track(mut cs, set, y)
+    y
+}
+
+// Picks the gap that a route at `y`, heading for `target`, uses to cross one layer of level `g`.
+priv fn cross_layer(mut cs: CompoundScratch, g: u64, layer: u64, y: f64, target: f64) -> f64 {
+    let first = cs.lay_off[layer].to_u64()
+    let count = cs.lay_off[layer + 1u64].to_u64() - first
+    let from: u64 = 0u64
+    let to = count
+    while from < to {
+        let mid = (from + to) / 2u64
+        if cs.s_hi[cs.lay_nodes[first + mid].to_u64()] > y { to = mid } else { from = mid + 1u64 }
+    }
+
+    let gap = if from > 3u64 { from - 3u64 } else { 0u64 }
+    let gap_end = if from + 4u64 < count { from + 4u64 } else { count }
+    let best_gap = gap
+    let best_lo: f64 = 0.0
+    let best_hi: f64 = 0.0
+    let best_cost: f64 = 1e300
+    while gap <= gap_end {
+        let lo = if gap == 0u64 { cs.in_s[g] } else { cs.s_hi[cs.lay_nodes[first + gap - 1u64].to_u64()] }
+        let hi = if gap == count { cs.s_hi[g] } else { cs.s_lo[cs.lay_nodes[first + gap].to_u64()] }
+        hi = high(hi, lo)
+        let margin = low(3.0, (hi - lo) * 0.25)
+        let at = low(high(y, lo + margin), hi - margin)
+        let cost = distance(at, y) + distance(at, target)
+        if at != y {
+            cost = cost + 20.0
+        }
+        let used = (cs.track_count[gap_set(cs, layer, gap)] + 1u32).to_f64() * 4.0
+        if used > hi - lo {
+            cost = cost + (used - (hi - lo)) * 4.0
+        }
+        if cost < best_cost {
+            best_gap = gap
+            best_lo = lo
+            best_hi = hi
+            best_cost = cost
+        }
+        gap = gap + 1u64
+    }
+    let set = gap_set(cs, layer, best_gap)
+    take_track(mut cs, set, best_lo, best_hi, y)
+}
+
+// Starts a route at a node end.
+priv fn start_route(mut cs: CompoundScratch, y: f64) {
+    cs.seg_chan.push(NO_INDEX)
+    cs.seg_y.push(y)
+    cs.seg_in.push(y)
+    cs.seg_out.push(y)
+}
+
+// Adds a turn in a channel from `y` to `next`. `side` is the direction the route moves in.
+priv fn add_turn(mut cs: CompoundScratch, chan: u64, y: f64, next: f64, side: u8) {
+    cs.seg_chan.push(chan.to_u32())
+    cs.seg_y.push(next)
+    cs.seg_in.push(if side == 1u8 { y } else { next })
+    cs.seg_out.push(if side == 1u8 { next } else { y })
+}
+
+// The channel next to a layer of level `g`.
+priv fn channel_beside(cs: CompoundScratch, g: u64, layer: u64, side: u8) -> u64 {
+    cs.chan_base[g].to_u64() + layer - cs.lvl_first[g].to_u64() + side.to_u64()
+}
+
+// Crosses the `steps` layers of level `g` that follow `layer` in the direction of `side`.
+priv fn cross_layers(mut cs: CompoundScratch, g: u64, layer: u64, steps: u64, side: u8, from: f64, target: f64) -> f64 {
+    let y = from
+    let step: u64 = 1u64
+    let jogs: u64 = 0u64
+    while step <= steps {
+        let at = if side == 1u8 { layer + step } else { layer - step }
+        let next = if jogs < MAX_JOGS {
+            cross_layer(mut cs, g, at, y, target)
+        } else {
+            let set = strip_set(cs, g)
+            let lo = cs.kids_s_end[g]
+            let hi = cs.s_hi[g]
+            take_track(mut cs, set, lo, hi, hi)
+        }
+        let turned = next != y
+        if turned {
+            add_turn(mut cs, channel_beside(cs, g, at, 1u8 - side), y, next, side)
+            y = next
+        }
+        // The strip after the last child is free along the whole level.
+        if jogs == MAX_JOGS {
+            break
+        }
+        if turned {
+            jogs = jogs + 1u64
+        }
+        step = step + 1u64
+    }
+    y
+}
+
+// Walks one end of an edge outward from node `x` until it is out of every container inside level
+// `top`. With `through` it also crosses `top` itself, up to the border of that container.
+priv fn walk_out(mut cs: CompoundScratch, x: u64, side: u8, top: u64, through: bool, from: f64, target: f64) -> f64 {
+    let n = cs.parent.len()
+    let y = from
+    let cur = x
+    while true {
+        let g = level_of(cs, cur)
+        if g == n || (g == top && !through) {
+            break
+        }
+        let layer = cs.node_layer[cur].to_u64()
+        let first = cs.lvl_first[g].to_u64()
+        let steps = if side == 1u8 { first + cs.lvl_count[g].to_u64() - 1u64 - layer } else { layer - first }
+        y = cross_layers(mut cs, g, layer, steps, side, y, target)
+        let set = side_set(cs, g, side)
+        add_track(mut cs, set, y)
+        if g == top {
+            break
+        }
+        cur = g
+    }
+    y
+}
+
+// The child of level `top` that holds `x`.
+priv fn child_of_level(cs: CompoundScratch, x: u64, top: u64) -> u64 {
+    let cur = x
+    while level_of(cs, cur) != top {
+        cur = level_of(cs, cur)
+    }
+    cur
+}
+
+priv fn center(cs: CompoundScratch, x: u64) -> f64 { (cs.s_lo[x] + cs.s_hi[x]) * 0.5 }
+
+// `a` sorts before `b`. Equal keys keep the order of the edges, so parallel edges do not cross.
+priv fn key_before(keys: Vec<f64>, a: u32, b: u32) -> bool {
+    let ka = keys[a.to_u64()]
+    let kb = keys[b.to_u64()]
+    ka < kb || (ka == kb && a < b)
+}
+
+// In-place heap sort of ids[from..to] by key.
+priv fn sort_ids(mut ids: Vec<u32>, from: u64, to: u64, keys: Vec<f64>) {
+    let len = to - from
+    if len < 2u64 {
+        return
+    }
+    let build = len / 2u64
+    let end = len
+    while end > 1u64 {
+        let root: u64 = 0u64
+        if build > 0u64 {
+            build = build - 1u64
+            root = build
+        } else {
+            end = end - 1u64
+            let last = ids[from + end]
+            ids[from + end] = ids[from]
+            ids[from] = last
+        }
+        while root * 2u64 + 1u64 < end {
+            let child = root * 2u64 + 1u64
+            if child + 1u64 < end && key_before(keys, ids[from + child], ids[from + child + 1u64]) {
+                child = child + 1u64
+            }
+            if !key_before(keys, ids[from + root], ids[from + child]) {
+                break
+            }
+            let t = ids[from + root]
+            ids[from + root] = ids[from + child]
+            ids[from + child] = t
+            root = child
+        }
+    }
+}
+
+// Chooses the kind of every route, the side each end leaves from, and where on that side. Ends on
+// one side are spread evenly, ordered by the position of the other end.
+priv fn plan_ends(mut cs: CompoundScratch, edge_src: [u32], edge_tgt: [u32], forward: u8) {
+    let n = cs.parent.len()
+    let m = edge_src.len()
+    reset_fill_u8(mut cs.route_kind, m, ROUTE_NONE)
+    reset_fill_u8(mut cs.side_u, m, forward)
+    reset_fill_u8(mut cs.side_v, m, 1u8 - forward)
+    reset_fill_f64(mut cs.port_key, 2u64 * m, 0.0)
+    reset_fill_f64(mut cs.port_pos, 2u64 * m, 0.0)
+    reset_fill_u32(mut cs.port_off, 2u64 * n + 1u64, 0u32)
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n {
+            let shared = common_container(cs.parent, cs.depth, u, v)
+            let top = if shared < 0i32 { n } else { shared.to_u64() }
+            if u == v {
+                cs.route_kind[e] = ROUTE_LOOP
+                cs.side_v[e] = forward
+            } else if top == u {
+                cs.route_kind[e] = ROUTE_FROM_ANCESTOR
+            } else if top == v {
+                cs.route_kind[e] = ROUTE_TO_ANCESTOR
+            } else {
+                cs.route_kind[e] = ROUTE_JOIN
+                let la = cs.node_layer[child_of_level(cs, u, top)]
+                let lb = cs.node_layer[child_of_level(cs, v, top)]
+                cs.side_u[e] = if la == lb { forward } else if la < lb { 1u8 } else { 0u8 }
+                cs.side_v[e] = if la == lb { forward } else if la < lb { 0u8 } else { 1u8 }
+            }
+            cs.port_key[2u64 * e] = center(cs, v)
+            cs.port_key[2u64 * e + 1u64] = center(cs, u)
+            count_port(mut cs, u, cs.side_u[e])
+            count_port(mut cs, v, cs.side_v[e])
+        }
+        e = e + 1u64
+    }
+    prefix_sum(mut cs.port_off)
+    copy_u32(cs.port_off, mut cs.cursor)
+    reset_fill_u32(mut cs.port_entry, cs.port_off[2u64 * n].to_u64(), 0u32)
+    e = 0u64
+    while e < m {
+        if cs.route_kind[e] != ROUTE_NONE {
+            store_port(mut cs, edge_src[e].to_u64(), cs.side_u[e], 2u64 * e)
+            store_port(mut cs, edge_tgt[e].to_u64(), cs.side_v[e], 2u64 * e + 1u64)
+        }
+        e = e + 1u64
+    }
+
+    let side: u64 = 0u64
+    while side < 2u64 * n {
+        let from = cs.port_off[side].to_u64()
+        let to = cs.port_off[side + 1u64].to_u64()
+        sort_ids(mut cs.port_entry, from, to, cs.port_key)
+        let x = side / 2u64
+        let k = from
+        while k < to {
+            let share = (k - from + 1u64).to_f64() / (to - from + 1u64).to_f64()
+            cs.port_pos[cs.port_entry[k].to_u64()] = cs.s_lo[x] + (cs.s_hi[x] - cs.s_lo[x]) * share
+            k = k + 1u64
+        }
+        side = side + 1u64
+    }
+}
+
+// Containers get no fixed ends: routes of nodes inside them cross the same sides.
+priv fn count_port(mut cs: CompoundScratch, x: u64, side: u8) {
+    if cs.lvl_count[x] == 0u32 {
+        let slot = 2u64 * x + side.to_u64() + 1u64
+        cs.port_off[slot] = cs.port_off[slot] + 1u32
+    }
+}
+
+priv fn store_port(mut cs: CompoundScratch, x: u64, side: u8, entry: u64) {
+    if cs.lvl_count[x] == 0u32 {
+        let slot = 2u64 * x + side.to_u64()
+        cs.port_entry[cs.cursor[slot].to_u64()] = entry.to_u32()
+        cs.cursor[slot] = cs.cursor[slot] + 1u32
+    }
+}
+
+// Where an edge end sits on its node: the planned position, or a free one on a container.
+priv fn end_position(mut cs: CompoundScratch, x: u64, side: u8, entry: u64) -> f64 {
+    if cs.lvl_count[x] == 0u32 {
+        return cs.port_pos[entry]
+    }
+    let set = side_set(cs, x, side)
+    let lo = cs.s_lo[x]
+    let hi = cs.s_hi[x]
+    let want = cs.port_key[entry]
+    take_track(mut cs, set, lo, hi, want)
+}
+
+// Finds the turns of one edge. Their exact place inside each channel comes later, from `assign_lanes`.
+priv fn trace_route(mut cs: CompoundScratch, e: u64, u: u64, v: u64) {
+    let n = cs.parent.len()
+    let kind = cs.route_kind[e]
+    let side_u = cs.side_u[e]
+    let side_v = cs.side_v[e]
+    let shared = common_container(cs.parent, cs.depth, u, v)
+    let top = if shared < 0i32 { n } else { shared.to_u64() }
+
+    let v_end: f64 = 0.0
+    if kind != ROUTE_TO_ANCESTOR {
+        v_end = end_position(mut cs, v, side_v, 2u64 * e + 1u64)
+    }
+    cs.route_b[e] = cs.seg_y.len().to_u32()
+    if kind == ROUTE_JOIN || kind == ROUTE_FROM_ANCESTOR {
+        start_route(mut cs, v_end)
+        let target = cs.port_key[2u64 * e + 1u64]
+        v_end = walk_out(mut cs, v, side_v, top, kind == ROUTE_FROM_ANCESTOR, v_end, target)
+    }
+    cs.route_b_end[e] = cs.seg_y.len().to_u32()
+
+    cs.route_a[e] = cs.seg_y.len().to_u32()
+    if kind != ROUTE_FROM_ANCESTOR {
+        let y = end_position(mut cs, u, side_u, 2u64 * e)
+        start_route(mut cs, y)
+        if kind == ROUTE_LOOP {
+            let layer = cs.node_layer[u].to_u64()
+            add_turn(mut cs, channel_beside(cs, top, layer, side_u), y, v_end, side_u)
+        } else {
+            let target = if kind == ROUTE_JOIN { v_end } else { cs.port_key[2u64 * e] }
+            y = walk_out(mut cs, u, side_u, top, kind == ROUTE_TO_ANCESTOR, y, target)
+        }
+        if kind == ROUTE_JOIN {
+            let la = cs.node_layer[child_of_level(cs, u, top)].to_u64()
+            let lb = cs.node_layer[child_of_level(cs, v, top)].to_u64()
+            if la != lb {
+                let steps = if la < lb { lb - la - 1u64 } else { la - lb - 1u64 }
+                y = cross_layers(mut cs, top, la, steps, side_u, y, v_end)
+            }
+            if la == lb || distance(y, v_end) > 1e-9 {
+                add_turn(mut cs, channel_beside(cs, top, lb, side_v), y, v_end, side_u)
+            }
+        }
+    }
+    cs.route_a_end[e] = cs.seg_y.len().to_u32()
+}
+
+// Gives every turn its own lane in its channel. Turns towards the high end of the secondary axis
+// come first, the furthest one nearest to where the routes arrive, so routes that turn the same
+// way do not cross. Turns that do not overlap share lanes.
+priv fn assign_lanes(mut cs: CompoundScratch) {
+    let segs = cs.seg_y.len()
+    let chans = cs.chan_total
+    reset_fill_u32(mut cs.chan_off, chans + 1u64, 0u32)
+    reset_fill_u32(mut cs.chan_split, chans, 0u32)
+    reset_fill_f64(mut cs.lane_key, segs, 0.0)
+    reset_fill_u32(mut cs.lane, segs, 0u32)
+    reset_fill_f64(mut cs.seg_x, segs, 0.0)
+    let i: u64 = 0u64
+    while i < segs {
+        if cs.seg_chan[i] != NO_INDEX {
+            let slot = cs.seg_chan[i].to_u64() + 1u64
+            cs.chan_off[slot] = cs.chan_off[slot] + 1u32
+            cs.lane_key[i] = if cs.seg_out[i] > cs.seg_in[i] { -cs.seg_in[i] } else { cs.seg_in[i] }
+        }
+        i = i + 1u64
+    }
+    prefix_sum(mut cs.chan_off)
+    copy_u32(cs.chan_off, mut cs.cursor)
+    reset_fill_u32(mut cs.chan_segs, cs.chan_off[chans].to_u64(), 0u32)
+    let pass: u64 = 0u64
+    while pass < 2u64 {
+        i = 0u64
+        while i < segs {
+            if cs.seg_chan[i] != NO_INDEX && (cs.seg_out[i] > cs.seg_in[i]) == (pass == 0u64) {
+                let c = cs.seg_chan[i].to_u64()
+                cs.chan_segs[cs.cursor[c].to_u64()] = i.to_u32()
+                cs.cursor[c] = cs.cursor[c] + 1u32
+            }
+            i = i + 1u64
+        }
+        let c: u64 = 0u64
+        while c < chans && pass == 0u64 {
+            cs.chan_split[c] = cs.cursor[c]
+            c = c + 1u64
+        }
+        pass = pass + 1u64
+    }
+
+    let g: u64 = 0u64
+    while g <= cs.parent.len() {
+        let layers = cs.lvl_count[g].to_u64()
+        let first = cs.lvl_first[g].to_u64()
+        let k: u64 = 0u64
+        while k <= layers && layers > 0u64 {
+            let lo = if k == 0u64 { cs.in_p[g] } else { cs.lay_hi[first + k - 1u64] }
+            let hi = if k == layers { cs.p_hi[g] } else { cs.lay_lo[first + k] }
+            fill_channel(mut cs, cs.chan_base[g].to_u64() + k, lo, high(hi, lo))
+            k = k + 1u64
+        }
+        g = g + 1u64
+    }
+}
+
+priv fn fill_channel(mut cs: CompoundScratch, chan: u64, lo: f64, hi: f64) {
+    let from = cs.chan_off[chan].to_u64()
+    let to = cs.chan_off[chan + 1u64].to_u64()
+    let split = cs.chan_split[chan].to_u64()
+    if from == to {
+        return
+    }
+    sort_ids(mut cs.chan_segs, from, split, cs.lane_key)
+    sort_ids(mut cs.chan_segs, split, to, cs.lane_key)
+    let lanes: u32 = 0u32
+    // Comparing all pairs is only worth it while the channel is not crowded.
+    let share_lanes = to - from <= 128u64
+    let i = from
+    while i < to {
+        let s = cs.chan_segs[i].to_u64()
+        let lane = if share_lanes { 0u32 } else { (i - from).to_u32() }
+        let j = from
+        while j < i && share_lanes {
+            let t = cs.chan_segs[j].to_u64()
+            let apart = low(cs.seg_in[s], cs.seg_out[s]) > high(cs.seg_in[t], cs.seg_out[t]) + 2.0
+                || low(cs.seg_in[t], cs.seg_out[t]) > high(cs.seg_in[s], cs.seg_out[s]) + 2.0
+            if !apart && cs.lane[t] >= lane {
+                lane = cs.lane[t] + 1u32
+            }
+            j = j + 1u64
+        }
+        cs.lane[s] = lane
+        if lane >= lanes {
+            lanes = lane + 1u32
+        }
+        i = i + 1u64
+    }
+    i = from
+    while i < to {
+        let s = cs.chan_segs[i].to_u64()
+        cs.seg_x[s] = lo + (hi - lo) * (cs.lane[s] + 1u32).to_f64() / (lanes + 1u32).to_f64()
+        i = i + 1u64
+    }
+}
+
+@derive(Copy)
+priv struct PointWriter {
+    count: u64
+    cap: u64
+    vertical: bool
+}
+
+priv fn write_point(mut w: PointWriter, primary: f64, secondary: f64, mut out_bend_x: [f64], mut out_bend_y: [f64]) {
+    if w.count < w.cap {
+        out_bend_x[w.count] = if w.vertical { secondary } else { primary }
+        out_bend_y[w.count] = if w.vertical { primary } else { secondary }
+    }
+    w.count = w.count + 1u64
+}
+
+// Primary coordinate of one side of a node.
+priv fn side_position(cs: CompoundScratch, x: u64, side: u8) -> f64 {
+    if side == 1u8 { cs.p_hi[x] } else { cs.p_lo[x] }
+}
+
+priv fn write_routes(
+    cs: CompoundScratch,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    vertical: bool,
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let cap = if out_bend_x.len() < out_bend_y.len() { out_bend_x.len() } else { out_bend_y.len() }
+    let w = PointWriter { count: 0u64, cap: cap, vertical: vertical }
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let begin = w.count
+        out_bend_start[e] = begin.to_u32()
+        let kind = cs.route_kind[e]
+        if kind != ROUTE_NONE {
+            let u = edge_src[e].to_u64()
+            let v = edge_tgt[e].to_u64()
+            let a = cs.route_a[e].to_u64()
+            let a_end = cs.route_a_end[e].to_u64()
+            let b = cs.route_b[e].to_u64()
+            let b_end = cs.route_b_end[e].to_u64()
+            // An edge to or from an ancestor meets the border of that container from the inside.
+            let from_side = if kind == ROUTE_FROM_ANCESTOR { cs.side_v[e] } else { cs.side_u[e] }
+            let to_side = if kind == ROUTE_TO_ANCESTOR { cs.side_u[e] } else { cs.side_v[e] }
+            let y = if kind == ROUTE_FROM_ANCESTOR { cs.seg_y[b_end - 1u64] } else { cs.seg_y[a] }
+            write_point(mut w, side_position(cs, u, from_side), y, mut out_bend_x, mut out_bend_y)
+            let k = a + 1u64
+            while k < a_end {
+                write_point(mut w, cs.seg_x[k], y, mut out_bend_x, mut out_bend_y)
+                y = cs.seg_y[k]
+                write_point(mut w, cs.seg_x[k], y, mut out_bend_x, mut out_bend_y)
+                k = k + 1u64
+            }
+            k = b_end
+            while k > b + 1u64 {
+                k = k - 1u64
+                write_point(mut w, cs.seg_x[k], y, mut out_bend_x, mut out_bend_y)
+                y = cs.seg_y[k - 1u64]
+                write_point(mut w, cs.seg_x[k], y, mut out_bend_x, mut out_bend_y)
+            }
+            let to = side_position(cs, v, to_side)
+            if w.count == begin + 1u64 {
+                // Like `layout_flat`, give a straight edge its two bends too, both halfway.
+                let half = (side_position(cs, u, from_side) + to) * 0.5
+                write_point(mut w, half, y, mut out_bend_x, mut out_bend_y)
+                write_point(mut w, half, y, mut out_bend_x, mut out_bend_y)
+            }
+            write_point(mut w, to, y, mut out_bend_x, mut out_bend_y)
+        }
+        out_bend_len[e] = (w.count - begin).to_u32()
+        e = e + 1u64
+    }
+    w.count
+}
+
+// Two control points per edge, on the line between the node centers.
+priv fn write_splines(
+    cs: CompoundScratch,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    vertical: bool,
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let n = cs.parent.len()
+    let cap = if out_bend_x.len() < out_bend_y.len() { out_bend_x.len() } else { out_bend_y.len() }
+    let w = PointWriter { count: 0u64, cap: cap, vertical: vertical }
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        out_bend_start[e] = w.count.to_u32()
+        out_bend_len[e] = 0u32
+        if u < n && v < n && u != v {
+            let from = (cs.p_lo[u] + cs.p_hi[u]) * 0.5
+            let to = (cs.p_lo[v] + cs.p_hi[v]) * 0.5
+            let pull = (to - from) * 0.4
+            write_point(mut w, from + pull, center(cs, u), mut out_bend_x, mut out_bend_y)
+            write_point(mut w, to - pull, center(cs, v), mut out_bend_x, mut out_bend_y)
+            out_bend_len[e] = 2u32
+        }
+        e = e + 1u64
+    }
+    w.count
+}
+
+// Compound layout plus a route for every edge, in the start/len/x/y form of `layout_flat`.
+//
+// Orthogonal routes hold the whole path: the first and last point are on the borders of the two
+// nodes, and every point between them is a bend. A straight route still has two bends. Splines get two control points and polylines
+// none, as straight lines between node centers. Edges with an endpoint out of range get no points.
+//
+// Positions are those of `layout_compound_flat`, except that orthogonal routing of edges between
+// containers needs corridors: spacings below 4 are raised to 4, and the canvas grows if a route
+// has to go around the outermost nodes of a layout with less padding than that.
+pub fn layout_compound_routed(
+    node_w: [f64],
+    node_h: [f64],
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    group_padding: f64,
+    group_header_height: f64,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds {
+    let ws = workspace_new()
+    layout_compound_routed_with_workspace(
+        mut ws, node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+        mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
+    )
+}
+
+pub fn layout_compound_routed_with_workspace(
+    mut ws: LayoutWorkspace,
+    node_w: [f64],
+    node_h: [f64],
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    group_padding: f64,
+    group_header_height: f64,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> StratumBounds {
+    let n = node_w.len()
+    let m = edge_src.len()
+    if node_h.len() != n || parent_idx.len() != n || out_x.len() < n || out_y.len() < n || out_w.len() < n || out_h.len() < n {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -1i32 }
+    }
+    if edge_tgt.len() != m || out_bend_start.len() < m || out_bend_len.len() < m {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -2i32 }
+    }
+    let e: u64 = 0u64
+    while e < m {
+        out_bend_start[e] = 0u32
+        out_bend_len[e] = 0u32
+        e = e + 1u64
+    }
+    if n == 0u64 {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: 0i32 }
+    }
+
+    // Taken out of the workspace, because the flat layout of each level needs the rest of it.
+    let cs = std.mem.replace(mut ws.compound, compound_scratch_new())
+    clean_parents(mut cs, parent_idx)
+    cs.in_w.clear()
+    cs.in_w.reserve(n)
+    cs.in_h.clear()
+    cs.in_h.reserve(n)
+    let i: u64 = 0u64
+    while i < n {
+        cs.in_w.push(finite_or(node_w[i], 0.0))
+        cs.in_h.push(finite_or(node_h[i], 0.0))
+        i = i + 1u64
+    }
+
+    let orthogonal = opts.edge_routing != 1u32 && opts.edge_routing != 2u32
+    let between = false
+    e = 0u64
+    while e < m && orthogonal && !between {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        between = u < n && v < n && cs.parent[u] != cs.parent[v]
+        e = e + 1u64
+    }
+    let room = if between { MIN_ROOM } else { 0.0 }
+    let used = opts
+    used.padding = finite_or(opts.padding, 12.0)
+    used.spacing_node_node = high(finite_or(opts.spacing_node_node, 20.0), room)
+    used.spacing_between_layers = high(finite_or(opts.spacing_between_layers, 20.0), room)
+    let inner_padding = high(finite_or(group_padding, 24.0), room)
+    let header = finite_or(group_header_height, 28.0)
+    let vertical = opts.direction == 2u32 || opts.direction == 3u32
+
+    let bounds = place_with_scratch(
+        mut ws, mut cs, edge_src, edge_tgt, used, inner_padding, header,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+    )
+    if bounds.status == 0i32 && opts.edge_routing != 1u32 {
+        let margin = high(room - used.padding, 0.0)
+        measure(mut cs, n, vertical, header, bounds, margin, out_x, out_y, out_w, out_h)
+        if orthogonal {
+            let forward = if opts.direction == 1u32 || opts.direction == 3u32 { 0u8 } else { 1u8 }
+            route_compound(mut cs, edge_src, edge_tgt, forward)
+            bounds.total_bends = write_routes(
+                cs, edge_src, edge_tgt, vertical,
+                mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
+            )
+            if margin > 0.0 {
+                grow_canvas(mut bounds, n, mut out_x, mut out_y, mut out_bend_x, mut out_bend_y)
+            }
+        } else {
+            bounds.total_bends = write_splines(
+                cs, edge_src, edge_tgt, vertical,
+                mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
+            )
+        }
+    }
+    ws.compound = cs
+    bounds
+}
+
+priv fn place_with_scratch(
+    mut ws: LayoutWorkspace,
+    mut cs: CompoundScratch,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    group_padding: f64,
+    group_header_height: f64,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+) -> StratumBounds {
+    // `place_compound` reads its input next to the scratch it writes, so lend it out separately.
+    let in_w = std.mem.replace(mut cs.in_w, Vec.new<f64>())
+    let in_h = std.mem.replace(mut cs.in_h, Vec.new<f64>())
+    let parent = std.mem.replace(mut cs.parent, Vec.new<i32>())
+    let bounds = place_compound(
+        mut ws, mut cs, in_w, in_h, parent, edge_src, edge_tgt, opts, group_padding, group_header_height, true,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+    )
+    cs.in_w = in_w
+    cs.in_h = in_h
+    cs.parent = parent
+    bounds
+}
+
+priv fn route_compound(mut cs: CompoundScratch, edge_src: [u32], edge_tgt: [u32], forward: u8) {
+    let m = edge_src.len()
+    plan_ends(mut cs, edge_src, edge_tgt, forward)
+    reset_fill_u32(mut cs.route_a, m, 0u32)
+    reset_fill_u32(mut cs.route_a_end, m, 0u32)
+    reset_fill_u32(mut cs.route_b, m, 0u32)
+    reset_fill_u32(mut cs.route_b_end, m, 0u32)
+    cs.seg_chan.clear()
+    cs.seg_y.clear()
+    cs.seg_in.clear()
+    cs.seg_out.clear()
+    // Edges that end on a container go last. They can move out of the way of the routes that cross
+    // the same border.
+    let pass: u64 = 0u64
+    while pass < 2u64 {
+        let e: u64 = 0u64
+        while e < m {
+            if cs.route_kind[e] != ROUTE_NONE {
+                let u = edge_src[e].to_u64()
+                let v = edge_tgt[e].to_u64()
+                let on_container = cs.lvl_count[u] > 0u32 || cs.lvl_count[v] > 0u32
+                if on_container == (pass == 1u64) {
+                    trace_route(mut cs, e, u, v)
+                }
+            }
+            e = e + 1u64
+        }
+        pass = pass + 1u64
+    }
+    assign_lanes(mut cs)
+}
+
+// Moves the layout into view when a route left the canvas, which only a small padding allows.
+priv fn grow_canvas(
+    mut bounds: StratumBounds,
+    n: u64,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) {
+    let cap = if out_bend_x.len() < out_bend_y.len() { out_bend_x.len() } else { out_bend_y.len() }
+    let points = if bounds.total_bends < cap { bounds.total_bends } else { cap }
+    let x_lo: f64 = 0.0
+    let y_lo: f64 = 0.0
+    let x_hi = bounds.width
+    let y_hi = bounds.height
+    let k: u64 = 0u64
+    while k < points {
+        x_lo = low(x_lo, out_bend_x[k])
+        x_hi = high(x_hi, out_bend_x[k])
+        y_lo = low(y_lo, out_bend_y[k])
+        y_hi = high(y_hi, out_bend_y[k])
+        k = k + 1u64
+    }
+    if x_lo == 0.0 && y_lo == 0.0 && x_hi == bounds.width && y_hi == bounds.height {
+        return
+    }
+    let i: u64 = 0u64
+    while i < n {
+        out_x[i] = out_x[i] - x_lo
+        out_y[i] = out_y[i] - y_lo
+        i = i + 1u64
+    }
+    k = 0u64
+    while k < points {
+        out_bend_x[k] = out_bend_x[k] - x_lo
+        out_bend_y[k] = out_bend_y[k] - y_lo
+        k = k + 1u64
+    }
+    bounds.width = x_hi - x_lo
+    bounds.height = y_hi - y_lo
+}

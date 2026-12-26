@@ -32,6 +32,8 @@ export interface ElkEdge {
   sourcePort?: string;
   targetPort?: string;
   sections?: ElkEdgeSection[];
+  /** Container that the section points are relative to. Set for graphs with nested children. */
+  container?: string;
   [key: string]: unknown;
 }
 

@@ -59,6 +59,8 @@ pub struct LayoutWorkspace {
     // Best-of-K crossing minimization snapshot buffers.
     pub best_layer_nodes: Vec<u32>
     pub best_pos_in_layer: Vec<u32>
+    // Compound layout and edge routing (stays empty for flat graphs).
+    pub compound: CompoundScratch
 }
 
 pub fn workspace_new() -> LayoutWorkspace {
@@ -114,6 +116,7 @@ pub fn workspace_new() -> LayoutWorkspace {
         self_loop_count: Vec.new<u32>(),
         best_layer_nodes: Vec.new<u32>(),
         best_pos_in_layer: Vec.new<u32>(),
+        compound: compound_scratch_new(),
     }
 }
 

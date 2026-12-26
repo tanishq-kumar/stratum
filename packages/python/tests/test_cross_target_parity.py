@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 import stratum
+from test_compound_routes import random_nested_graph
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WASM_PATH = REPO_ROOT / "packages" / "js" / "wasm" / "stratum.wasm"
@@ -79,3 +81,65 @@ def test_native_c_abi_and_wasm_produce_identical_coordinates() -> None:
         for pb, wb in zip(pe["bends"], we["bends"], strict=True):
             assert pb[0] == pytest.approx(wb[0], abs=1e-9)
             assert pb[1] == pytest.approx(wb[1], abs=1e-9)
+
+
+@pytest.mark.skipif(
+    shutil.which("node") is None or not WASM_PATH.exists(),
+    reason="node or compiled packages/js/wasm/stratum.wasm not available",
+)
+def test_python_and_wasm_route_nested_graphs_the_same_way() -> None:
+    rng = random.Random(7)
+    cases = []
+    for i in range(80):
+        nodes, edges = random_nested_graph(rng, 2 + i % 3)
+        options = {
+            "direction": ["RIGHT", "LEFT", "DOWN", "UP"][i % 4],
+            "nodePlacement": rng.choice(["simple", "brandes_koepf"]),
+            "edgeRouting": rng.choice(["orthogonal", "orthogonal", "splines", "polyline"]),
+            "spacingNodeNode": rng.choice([0, 7.3, 20]),
+            "padding": rng.choice([0, 12]),
+            "groupPadding": rng.choice([0, 24]),
+            "parentKey": "parent_id",
+        }
+        cases.append({"nodes": nodes, "edges": edges, "options": options})
+    js_script = f"""
+    import {{ readFileSync }} from "node:fs";
+    import {{ initStratum, layoutCompound }} from {json.dumps(str(JS_ENTRY))};
+    await initStratum();
+    const cases = JSON.parse(readFileSync(0, "utf8"));
+    const out = cases.map((c) => layoutCompound(c.nodes, c.edges, c.options));
+    process.stdout.write(JSON.stringify(out));
+    """
+    proc = subprocess.run(
+        ["node", "--input-type=module", "-e", js_script],
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    for case, wasm in zip(cases, json.loads(proc.stdout), strict=True):
+        options = case["options"]
+        native = stratum.layout_compound(
+            case["nodes"],
+            case["edges"],
+            direction=options["direction"],
+            node_placement=options["nodePlacement"],
+            edge_routing=options["edgeRouting"],
+            spacing_node_node=options["spacingNodeNode"],
+            padding=options["padding"],
+            group_padding=options["groupPadding"],
+        )
+        assert (native["width"], native["height"]) == pytest.approx(
+            (wasm["width"], wasm["height"]), abs=1e-9
+        )
+        for pn, wn in zip(native["nodes"], wasm["nodes"], strict=True):
+            for key in ("x", "y", "width", "height"):
+                assert pn[key] == pytest.approx(wn[key], abs=1e-9)
+        for pe, we in zip(native["edges"], wasm["edges"], strict=True):
+            native_points = [pe.get("source_point"), *pe["bends"], pe.get("target_point")]
+            wasm_points = [we.get("sourcePoint"), *we["bends"], we.get("targetPoint")]
+            assert len(native_points) == len(wasm_points)
+            for pp, wp in zip(native_points, wasm_points, strict=True):
+                assert (pp is None) == (wp is None)
+                if pp is not None:
+                    assert pp == pytest.approx(wp, abs=1e-9)
