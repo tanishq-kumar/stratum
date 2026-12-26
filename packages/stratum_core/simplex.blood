@@ -40,17 +40,19 @@ pub struct SimplexScratch {
     pub comp: Vec<u32>
     pub adj_off: Vec<u32>
     pub adj: Vec<u32>
-    // Spanning tree in preorder: the subtree of v is order[pre[v] .. pre[v] + size[v]].
+    // Spanning tree: the parent of each node, the edge to it, and the list of its children.
     pub parent: Vec<u32>
     pub up: Vec<u32>
     pub flow: Vec<i64>
-    pub pre: Vec<u32>
     pub size: Vec<u32>
-    pub order: Vec<u32>
+    pub first_child: Vec<u32>
+    pub next_child: Vec<u32>
+    pub prev_child: Vec<u32>
     pub joined: Vec<u32>
     pub shift: Vec<i64>
-    pub moved: Vec<u32>
-    pub path: Vec<u32>
+    // The subtree a pivot moves. A node v is in it if inside[v] is the number of the pivot.
+    pub subtree: Vec<u32>
+    pub inside: Vec<u32>
     // Binary heaps of (key, edge) for edges out of and into the tree.
     pub heap_out: Vec<u64>
     pub heap_in: Vec<u64>
@@ -82,13 +84,14 @@ pub fn simplex_scratch_new() -> SimplexScratch {
         parent: Vec.new<u32>(),
         up: Vec.new<u32>(),
         flow: Vec.new<i64>(),
-        pre: Vec.new<u32>(),
         size: Vec.new<u32>(),
-        order: Vec.new<u32>(),
+        first_child: Vec.new<u32>(),
+        next_child: Vec.new<u32>(),
+        prev_child: Vec.new<u32>(),
         joined: Vec.new<u32>(),
         shift: Vec.new<i64>(),
-        moved: Vec.new<u32>(),
-        path: Vec.new<u32>(),
+        subtree: Vec.new<u32>(),
+        inside: Vec.new<u32>(),
         heap_out: Vec.new<u64>(),
         heap_in: Vec.new<u64>(),
     }
@@ -334,8 +337,27 @@ priv fn build_tree(mut s: SimplexScratch, root: u32) {
     }
 }
 
-// Preorder, subtree sizes and flows of the tree over joined[first..].
-priv fn number_tree(mut s: SimplexScratch, first: u64) {
+priv fn link_child(mut s: SimplexScratch, v: u64, p: u64) {
+    let old = s.first_child[p]
+    s.next_child[v] = old
+    s.prev_child[v] = NONE
+    if old != NONE { s.prev_child[old.to_u64()] = v.to_u32() }
+    s.first_child[p] = v.to_u32()
+}
+
+priv fn unlink_child(mut s: SimplexScratch, v: u64) {
+    let before = s.prev_child[v]
+    let after = s.next_child[v]
+    if before == NONE {
+        s.first_child[s.parent[v].to_u64()] = after
+    } else {
+        s.next_child[before.to_u64()] = after
+    }
+    if after != NONE { s.prev_child[after.to_u64()] = before }
+}
+
+// Child lists, subtree sizes and flows of the tree over joined[first..].
+priv fn measure_tree(mut s: SimplexScratch, first: u64) {
     let end = s.joined.len()
     let i = first
     while i < end {
@@ -361,59 +383,30 @@ priv fn number_tree(mut s: SimplexScratch, first: u64) {
         s.size[p] = s.size[p] + s.size[v]
         s.flow[p] = s.flow[p] + s.flow[v]
         if s.from[s.up[v].to_u64()].to_u64() == v { s.flow[v] = 0i64 - s.flow[v] }
+        link_child(mut s, v, p)
     }
-    // `moved` holds the next free position under each parent.
-    i = first
-    while i < end {
-        let v = s.joined[i]
-        let vi = v.to_u64()
-        let at = first.to_u32()
-        if i > first {
-            let p = s.parent[vi].to_u64()
-            at = s.moved[p]
-            s.moved[p] = at + s.size[vi]
+}
+
+// Lists the subtree of `top` in `subtree`, and marks its nodes with `mark`.
+priv fn list_subtree(mut s: SimplexScratch, top: u64, mark: u32) {
+    s.subtree.clear()
+    s.subtree.push(top.to_u32())
+    let i: u64 = 0u64
+    while i < s.subtree.len() {
+        let v = s.subtree[i].to_u64()
+        s.inside[v] = mark
+        let c = s.first_child[v]
+        while c != NONE {
+            s.subtree.push(c)
+            c = s.next_child[c.to_u64()]
         }
-        s.pre[vi] = at
-        s.moved[vi] = at + 1u32
-        s.order[at.to_u64()] = v
         i = i + 1u64
     }
 }
 
-priv fn in_subtree(s: SimplexScratch, top: u64, v: u64) -> bool {
-    s.pre[v] >= s.pre[top] && s.pre[v] < s.pre[top] + s.size[top]
-}
-
 // Moves the subtree of `top` under `new_parent`, turned so that `q` is its root.
 priv fn move_subtree(mut s: SimplexScratch, top: u64, q: u64, new_parent: u64, e: u32, flow: i64) {
-    let count = s.size[top].to_u64()
-    let old_at = s.pre[top].to_u64()
-
-    // New preorder of the subtree: q's own subtree, then what is left of each ancestor's.
-    s.path.clear()
-    s.path.reserve(count)
-    let c = q
-    let done_at: u64 = 0u64
-    let done_end: u64 = 0u64
-    while true {
-        let a = s.pre[c].to_u64()
-        let b = a + s.size[c].to_u64()
-        let i = a
-        while i < b {
-            if i == done_at && done_end > done_at {
-                i = done_end
-            } else {
-                s.path.push(s.order[i])
-                i = i + 1u64
-            }
-        }
-        done_at = a
-        done_end = b
-        if c == top { break }
-        c = s.parent[c].to_u64()
-    }
-
-    // Turn the parent links between q and top around.
+    let count = s.size[top]
     let v = q
     let p = new_parent
     let up = e
@@ -424,10 +417,12 @@ priv fn move_subtree(mut s: SimplexScratch, top: u64, q: u64, new_parent: u64, e
         let next_up = s.up[v]
         let next_fl = s.flow[v]
         let old_size = s.size[v]
+        unlink_child(mut s, v)
+        link_child(mut s, v, p)
         s.parent[v] = p.to_u32()
         s.up[v] = up
         s.flow[v] = fl
-        s.size[v] = count.to_u32() - below
+        s.size[v] = count - below
         below = old_size
         if v == top { break }
         p = v
@@ -435,60 +430,27 @@ priv fn move_subtree(mut s: SimplexScratch, top: u64, q: u64, new_parent: u64, e
         fl = next_fl
         v = next.to_u64()
     }
-
-    // Close the gap, and open one right behind the new parent.
-    let np = s.pre[new_parent].to_u64()
-    let at: u64 = 0u64
-    if np < old_at {
-        at = np + 1u64
-        let i = old_at
-        while i > at {
-            i = i - 1u64
-            let w = s.order[i]
-            s.order[i + count] = w
-            s.pre[w.to_u64()] = (i + count).to_u32()
-        }
-    } else {
-        let i = old_at + count
-        while i <= np {
-            let w = s.order[i]
-            s.order[i - count] = w
-            s.pre[w.to_u64()] = (i - count).to_u32()
-            i = i + 1u64
-        }
-        at = np + 1u64 - count
-    }
-    let i: u64 = 0u64
-    while i < count {
-        let w = s.path[i]
-        s.order[at + i] = w
-        s.pre[w.to_u64()] = (at + i).to_u32()
-        i = i + 1u64
-    }
 }
 
-// Adds `theta` along the tree path from `v` up to `stop`; `with` is true if the cycle runs upwards.
-priv fn push_flow(mut s: SimplexScratch, v: u64, stop: u64, theta: i64, with: bool) {
-    let c = v
-    while c != stop {
-        let points_up = s.from[s.up[c].to_u64()].to_u64() == c
-        s.flow[c] = if points_up == with { s.flow[c] + theta } else { s.flow[c] - theta }
-        c = s.parent[c].to_u64()
-    }
+// Adds `theta` to the flow above `c`. `with` is true if the cycle runs upwards there.
+priv fn push_flow(mut s: SimplexScratch, c: u64, theta: i64, with: bool) {
+    let points_up = s.from[s.up[c].to_u64()].to_u64() == c
+    s.flow[c] = if points_up == with { s.flow[c] + theta } else { s.flow[c] - theta }
 }
 
 // One exchange: the edge above `x` leaves the tree. Returns the work done, or 0 if nothing can enter.
-priv fn pivot(mut s: SimplexScratch, x: u64) -> u64 {
+// `mark` is a number no earlier pivot had.
+priv fn pivot(mut s: SimplexScratch, x: u64, mark: u32) -> u64 {
     let leaving = s.up[x].to_u64()
     let head_inside = s.to[leaving].to_u64() == x
     // The leaving edge grows, so the entering edge runs from the side of its head to that of its tail.
     let best: u32 = NONE
     let best_slack: i64 = 9223372036854775807i64
-    let i = s.pre[x].to_u64()
-    let end = i + s.size[x].to_u64()
-    let work = s.size[x].to_u64()
-    while i < end {
-        let v = s.order[i].to_u64()
+    list_subtree(mut s, x, mark)
+    let count = s.subtree.len()
+    let i: u64 = 0u64
+    while i < count {
+        let v = s.subtree[i].to_u64()
         let a = s.adj_off[v].to_u64()
         let a_end = s.adj_off[v + 1u64].to_u64()
         while a < a_end {
@@ -497,7 +459,7 @@ priv fn pivot(mut s: SimplexScratch, x: u64) -> u64 {
             let near = if head_inside { s.from[k].to_u64() } else { s.to[k].to_u64() }
             if near == v {
                 let far = if head_inside { s.to[k].to_u64() } else { s.from[k].to_u64() }
-                if !in_subtree(s, x, far) {
+                if s.inside[far] != mark {
                     let slack = s.y[s.to[k].to_u64()] - s.y[s.from[k].to_u64()] - s.len[k].to_i64()
                     if slack < best_slack || (slack == best_slack && e < best) {
                         best = e
@@ -514,9 +476,9 @@ priv fn pivot(mut s: SimplexScratch, x: u64) -> u64 {
     let bk = best.to_u64()
     if best_slack != 0i64 {
         let by = if head_inside { best_slack } else { 0i64 - best_slack }
-        i = s.pre[x].to_u64()
-        while i < end {
-            let v = s.order[i].to_u64()
+        i = 0u64
+        while i < count {
+            let v = s.subtree[i].to_u64()
             s.y[v] = s.y[v] + by
             i = i + 1u64
         }
@@ -527,29 +489,29 @@ priv fn pivot(mut s: SimplexScratch, x: u64) -> u64 {
     let q = if head_inside { tail } else { head }
     let outer = if head_inside { head } else { tail }
     let theta = 0i64 - s.flow[x]
-    // Lowest common ancestor of the two ends.
-    let meet = outer
-    while !in_subtree(s, meet, q) {
-        meet = s.parent[meet].to_u64()
-    }
-    // The cycle goes through the entering edge from tail to head, and back through the tree.
-    push_flow(mut s, head, meet, theta, true)
-    push_flow(mut s, tail, meet, theta, false)
-    let old_at = s.pre[x].to_u64()
-    let np = s.pre[outer].to_u64()
-    // Ancestors on both sides change size.
-    let c = s.parent[x].to_u64()
-    while c != meet {
-        s.size[c] = s.size[c] - s.size[x]
-        c = s.parent[c].to_u64()
-    }
-    c = outer
-    while c != meet {
-        s.size[c] = s.size[c] + s.size[x]
-        c = s.parent[c].to_u64()
+    // The cycle goes through the entering edge from tail to head, and back through the tree. Both
+    // sides are followed up to where they meet: the smaller of two subtrees never holds the other
+    // one, so that side goes up. Ancestors outside the moved subtree change size on the way.
+    let moved = s.size[x]
+    let u = outer
+    let v = q
+    let left = false
+    let work = 4u64 * count
+    while u != v {
+        if s.size[u] < s.size[v] {
+            push_flow(mut s, u, theta, head_inside)
+            s.size[u] = s.size[u] + moved
+            u = s.parent[u].to_u64()
+        } else {
+            push_flow(mut s, v, theta, !head_inside)
+            if left { s.size[v] = s.size[v] - moved }
+            if v == x { left = true }
+            v = s.parent[v].to_u64()
+        }
+        work = work + 4u64
     }
     move_subtree(mut s, x, q, outer, best, theta)
-    work + if np > old_at { np - old_at } else { old_at - np }
+    work
 }
 
 // True if the layers in `ws.layer` are proven to have the least total edge span. False means unknown.
@@ -666,16 +628,17 @@ priv fn solve(
     let core_n = s.core.len()
     reset_fill_u32(mut s.parent, n, NONE)
     reset_fill_u32(mut s.up, n, NONE)
-    reset_fill_u32(mut s.pre, n, 0u32)
     reset_fill_u32(mut s.size, n, 0u32)
-    reset_fill_u32(mut s.moved, n, 0u32)
-    reset_fill_u32(mut s.order, core_n, 0u32)
+    reset_fill_u32(mut s.first_child, n, NONE)
+    reset_fill_u32(mut s.next_child, n, NONE)
+    reset_fill_u32(mut s.prev_child, n, NONE)
+    reset_fill_u32(mut s.inside, n, NONE)
     fill_i64(mut s.flow, n)
     fill_i64(mut s.shift, n)
     s.joined.clear()
     s.joined.reserve(core_n)
-    s.path.clear()
-    s.path.reserve(core_n)
+    s.subtree.clear()
+    s.subtree.reserve(core_n)
     s.heap_out.clear()
     s.heap_out.reserve(m)
     s.heap_in.clear()
@@ -687,7 +650,7 @@ priv fn solve(
         if s.comp[r.to_u64()] == NONE {
             let first = s.joined.len()
             build_tree(mut s, r)
-            number_tree(mut s, first)
+            measure_tree(mut s, first)
         }
         i = i + 1u64
     }
@@ -697,6 +660,7 @@ priv fn solve(
     let at: u64 = 0u64
     let clean: u64 = 0u64
     let work: u64 = 0u64
+    let pivots: u32 = 0u32
     while clean < core_n && work < max_work {
         let pick: u32 = NONE
         let low: i64 = 0i64
@@ -713,7 +677,8 @@ priv fn solve(
         }
         work = work + k
         if pick != NONE {
-            let w = pivot(mut s, pick.to_u64())
+            let w = pivot(mut s, pick.to_u64(), pivots)
+            pivots = pivots + 1u32
             if w > 0u64 { clean = 0u64 }
             work = work + w
         }
