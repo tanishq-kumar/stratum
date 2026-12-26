@@ -177,6 +177,19 @@ def _load_lib() -> ctypes.CDLL:
     ]
     lib.stratum_layout_constrained.argtypes = constrained_argtypes
     lib.stratum_layout_constrained.restype = _StratumBoundsC
+    lib.stratum_layout_ex.argtypes = [
+        *constrained_argtypes[:10],
+        c_dbl_p,
+        ctypes.c_size_t,  # label_w
+        c_dbl_p,
+        ctypes.c_size_t,  # label_h
+        *constrained_argtypes[10:],
+        c_dbl_p,
+        ctypes.c_size_t,  # out_label_lo
+        c_dbl_p,
+        ctypes.c_size_t,  # out_label_hi
+    ]
+    lib.stratum_layout_ex.restype = _StratumBoundsC
 
     _LIB = lib
     return lib
@@ -208,6 +221,8 @@ def run_layout_flat(
     *,
     parallel: bool = False,
     constraints: list[int] | None = None,
+    label_sizes: tuple[list[float], list[float]] | None = None,
+    label_gaps: list[tuple[float, float]] | None = None,
 ) -> tuple[
     list[float],
     list[float],
@@ -218,7 +233,11 @@ def run_layout_flat(
     float,
     float,
 ]:
-    """Execute the Blood layout kernel over contiguous C-backed array buffers."""
+    """Execute the Blood layout kernel over contiguous C-backed array buffers.
+
+    ``label_sizes`` holds one label width and height per edge. The core then widens the layer
+    gaps to fit them, and ``label_gaps`` receives the flow-axis bounds of each edge's gap.
+    """
     lib = _load_lib()
     n = len(widths)
     m = len(edge_src)
@@ -233,8 +252,11 @@ def run_layout_flat(
     c_src = (ctypes.c_uint32 * m).from_buffer(src_arr) if m else None
     c_tgt = (ctypes.c_uint32 * m).from_buffer(tgt_arr) if m else None
     use_constrained = constraints is not None and len(constraints) == n and any(constraints)
+    use_ex = label_sizes is not None and m > 0
     bend_cap = int(
-        lib.stratum_max_bends(n, c_src, m, c_tgt, m, int(parallel and not use_constrained))
+        lib.stratum_max_bends(
+            n, c_src, m, c_tgt, m, int(parallel and not use_constrained and not use_ex)
+        )
     )
 
     out_x_arr = array("d", [0.0]) * n
@@ -264,7 +286,48 @@ def run_layout_flat(
     c_arr = array("B", constraints) if use_constrained and constraints else None
     c_constraints = (ctypes.c_uint8 * n).from_buffer(c_arr) if c_arr is not None else None
 
-    if use_constrained:
+    if use_ex:
+        assert label_sizes is not None
+        lw_arr = array("d", label_sizes[0])
+        lh_arr = array("d", label_sizes[1])
+        lo_arr = array("d", [0.0]) * m
+        hi_arr = array("d", [0.0]) * m
+        bounds = lib.stratum_layout_ex(
+            c_w,
+            n,
+            c_h,
+            n,
+            c_src,
+            m,
+            c_tgt,
+            m,
+            c_constraints,
+            n if use_constrained else 0,
+            (ctypes.c_double * m).from_buffer(lw_arr),
+            len(lw_arr),
+            (ctypes.c_double * m).from_buffer(lh_arr),
+            len(lh_arr),
+            ctypes.byref(c_opts),
+            out_x,
+            n,
+            out_y,
+            n,
+            out_bs,
+            m,
+            out_bl,
+            m,
+            out_bx,
+            bend_cap,
+            out_by,
+            bend_cap,
+            (ctypes.c_double * m).from_buffer(lo_arr),
+            m,
+            (ctypes.c_double * m).from_buffer(hi_arr),
+            m,
+        )
+        if label_gaps is not None:
+            label_gaps.extend(zip(lo_arr, hi_arr, strict=True))
+    elif use_constrained:
         bounds = lib.stratum_layout_constrained(
             c_w,
             n,

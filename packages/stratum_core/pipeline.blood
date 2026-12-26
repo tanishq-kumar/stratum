@@ -124,6 +124,56 @@ pub fn layout_flat_constrained_with_workspace(
     mut out_bend_x: [f64],
     mut out_bend_y: [f64],
 ) -> StratumBounds {
+    let label_w: Vec<f64> = Vec.new<f64>()
+    let label_h: Vec<f64> = Vec.new<f64>()
+    let label_lo: Vec<f64> = Vec.new<f64>()
+    let label_hi: Vec<f64> = Vec.new<f64>()
+    layout_flat_ex_with_workspace(
+        mut ws,
+        node_w,
+        node_h,
+        edge_src,
+        edge_tgt,
+        constraints,
+        label_w,
+        label_h,
+        opts,
+        mut out_x,
+        mut out_y,
+        mut out_bend_start,
+        mut out_bend_len,
+        mut out_bend_x,
+        mut out_bend_y,
+        mut label_lo,
+        mut label_hi,
+    )
+}
+
+// The constrained layout plus optional per-edge inputs. An empty slice leaves its feature off.
+//
+// Edge labels: `label_w` and `label_h` hold one size per edge. The gap between two layers grows
+// to fit the labels placed in it, along the flow direction. `out_label_lo[e]` and
+// `out_label_hi[e]` then bound the gap that holds edge `e`'s label, on the flow axis (x for
+// RIGHT/LEFT, y for DOWN/UP). Both are 0 for self-loops and edges within one layer.
+pub fn layout_flat_ex_with_workspace(
+    mut ws: LayoutWorkspace,
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    constraints: [u8],
+    label_w: [f64],
+    label_h: [f64],
+    opts: StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+    mut out_label_lo: [f64],
+    mut out_label_hi: [f64],
+) -> StratumBounds {
     let n = node_w.len()
     let m = edge_src.len()
 
@@ -132,6 +182,10 @@ pub fn layout_flat_constrained_with_workspace(
     }
     if edge_tgt.len() != m || out_bend_start.len() < m || out_bend_len.len() < m {
         return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -2i32 }
+    }
+    let has_labels = label_w.len() > 0u64 || label_h.len() > 0u64
+    if has_labels && (label_w.len() != m || label_h.len() != m || out_label_lo.len() < m || out_label_hi.len() < m) {
+        return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -3i32 }
     }
     if n == 0u64 {
         return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: 0i32 }
@@ -177,8 +231,14 @@ pub fn layout_flat_constrained_with_workspace(
     minimize_crossings(mut ws, ext_n, num_layers, safe_opts.crossing_sweeps.to_u64(), safe_opts.random_seed)
 
     // Phase 4: Coordinate assignment & direction transform (writes real nodes to out_x/y and all ext_n to ws.ext_out_x/y)
+    reserve_label_gaps(mut ws, n, num_layers, edge_src, edge_tgt, label_w, label_h, vertical, safe_opts.spacing_between_layers)
     let canvas = assign_coordinates(mut ws, ext_n, num_layers, safe_opts, mut out_x, mut out_y)
     prepare_detours(mut ws, n, num_layers)
+    if has_labels {
+        let total_prim = if vertical { canvas.height } else { canvas.width }
+        let reverse = safe_opts.direction == 1u32 || safe_opts.direction == 3u32
+        write_label_gaps(ws, n, edge_src, edge_tgt, total_prim, reverse, mut out_label_lo, mut out_label_hi)
+    }
 
     // Phase 5: Edge routing (self-loops, multi-edge channels, dummy waypoints, orthogonal/spline/polyline)
     let total_bends = route_edges(

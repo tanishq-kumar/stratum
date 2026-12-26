@@ -138,6 +138,13 @@ function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW,
     if (edge.targetPort != null) ge.targetPort = String(edge.targetPort);
     else if (tgtOwner) ge.targetPort = rawTgt;
 
+    const label = Array.isArray(edge.labels) ? edge.labels[0] : undefined;
+    if (label) {
+      if (label.text != null) ge.label = label.text;
+      if (label.width != null) ge.labelWidth = Number(label.width);
+      if (label.height != null) ge.labelHeight = Number(label.height);
+    }
+
     outEdges.push(ge);
   }
 
@@ -224,6 +231,10 @@ export function elkLayout(graph, options = {}) {
         section.bendPoints = re.bends.map(([x, y]) => ({ x, y }));
       }
       edge.sections = [section];
+      if (re.labelPosition) {
+        const { x, y, width, height } = re.labelPosition;
+        Object.assign(edge.labels[0], { x, y, width, height });
+      }
     }
   }
 

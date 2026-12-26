@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stratum._native import run_layout_flat
-from stratum.labels import EdgeLabelBox, place_edge_label
+from stratum.labels import EdgeLabelBox, label_size, label_text, place_edge_label
 from stratum.options import (
     Direction,
     EdgeRouting,
@@ -82,7 +83,7 @@ def layout(
     edge_src: list[int] = []
     edge_tgt: list[int] = []
     edge_ids: list[str] = []
-    has_any_label = False
+    label_sizes: dict[int, tuple[float, float]] = {}
     for idx, edge in enumerate(edges):
         src_raw = edge["source"]
         tgt_raw = edge["target"]
@@ -100,8 +101,19 @@ def layout(
             if isinstance(raw_eid, str)
             else (str(raw_eid) if raw_eid is not None else f"e{idx}")
         )
-        if not has_any_label and ("label" in edge or "label_width" in edge or "labelWidth" in edge):
-            has_any_label = True
+        if "label" in edge or "label_width" in edge or "labelWidth" in edge:
+            raw_lw = edge.get("label_width")
+            raw_lh = edge.get("label_height")
+            size = label_size(
+                edge.get("label"),
+                edge.get("labelWidth") if raw_lw is None else raw_lw,
+                edge.get("labelHeight") if raw_lh is None else raw_lh,
+            )
+            if size is not None:
+                label_sizes[idx] = size
+
+    has_any_label = bool(label_sizes)
+    label_gaps: list[tuple[float, float]] = []
 
     xs, ys, bend_start, bend_len, bend_x, bend_y, total_w, total_h = run_layout_flat(
         widths,
@@ -111,6 +123,15 @@ def layout(
         effective_opts,
         parallel=parallel,
         constraints=constraints if has_constraints else None,
+        label_sizes=(
+            (
+                [label_sizes.get(i, (0.0, 0.0))[0] for i in range(len(edge_ids))],
+                [label_sizes.get(i, (0.0, 0.0))[1] for i in range(len(edge_ids))],
+            )
+            if has_any_label
+            else None
+        ),
+        label_gaps=label_gaps,
     )
 
     pinned: dict[str, tuple[float, float]] = (
@@ -185,6 +206,7 @@ def layout(
             "height": total_h,
         }
 
+    vertical = effective_opts.direction in (Direction.DOWN, Direction.UP)
     label_obstacles: list[tuple[float, float, float, float]] | None = None
     node_center_by_id: dict[str, tuple[float, float]] | None = None
     positioned_edges = []
@@ -217,11 +239,7 @@ def layout(
                 if tgt_pt is not None:
                     edge_out["target_point"] = tgt_pt
 
-        raw_label = raw_edge.get("label")
-        has_label_dims = (
-            raw_edge.get("label_width") is not None or raw_edge.get("labelWidth") is not None
-        )
-        if raw_label is not None or has_label_dims:
+        if idx in label_sizes:
             if label_obstacles is None or node_center_by_id is None:
                 label_obstacles = [
                     (float(n["x"]), float(n["y"]), float(n["width"]), float(n["height"]))
@@ -234,16 +252,24 @@ def layout(
                     )
                     for n in positioned_nodes
                 }
-            label_text = str(raw_label) if raw_label is not None else ""
-            raw_lw = raw_edge.get("label_width", raw_edge.get("labelWidth"))
-            raw_lh = raw_edge.get("label_height", raw_edge.get("labelHeight"))
-            lw = float(raw_lw) if raw_lw is not None else max(24.0, len(label_text) * 7.2 + 12.0)
-            lh = float(raw_lh) if raw_lh is not None else 20.0
+            lw, lh = label_sizes[idx]
             start_pt = src_pt if src_pt is not None else node_center_by_id[src_id]
             end_pt = tgt_pt if tgt_pt is not None else node_center_by_id[tgt_id]
             polyline: list[tuple[float, float]] = [start_pt, *bends, end_pt]
-            placed: EdgeLabelBox = place_edge_label(polyline, lw, lh, label_obstacles)
+            gap: tuple[float, float] | None = None
+            lo, hi = label_gaps[idx]
+            # A pinned node was moved after layout, so the gap no longer describes its edges.
+            moved = has_fixed and any(i in fixed and i in pinned for i in (src_id, tgt_id))
+            if hi > lo and not moved:
+                shift = oy if vertical else ox
+                gap = (lo + shift, hi + shift)
+            placed: EdgeLabelBox = place_edge_label(
+                polyline, lw, lh, label_obstacles, vertical=vertical, gap=gap
+            )
             label_obstacles.append((placed.x, placed.y, placed.width, placed.height))
+            text = label_text(raw_edge.get("label"))
+            if text is not None:
+                edge_out["label"] = text
             edge_out["label_position"] = {
                 "x": placed.x,
                 "y": placed.y,
@@ -254,9 +280,70 @@ def layout(
             }
         positioned_edges.append(edge_out)
 
+    if label_sizes:
+        padding = effective_opts.padding
+        if not (math.isfinite(padding) and padding >= 0.0):
+            padding = 12.0
+        total_w, total_h = _cover_labels(
+            positioned_nodes,
+            positioned_edges,
+            (total_w, total_h),
+            offset,
+            padding,
+            # Pinned nodes have to stay where the caller put them.
+            may_shift=not has_fixed,
+        )
+
     return {
         "nodes": positioned_nodes,
         "edges": positioned_edges,
         "width": total_w,
         "height": total_h,
     }
+
+
+def _cover_labels(
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    size: tuple[float, float],
+    offset: tuple[float, float],
+    padding: float,
+    *,
+    may_shift: bool,
+) -> tuple[float, float]:
+    """Return the canvas size that holds every label with ``padding`` around it.
+
+    A label closer than ``padding`` to the left or top edge moves the whole result, in place.
+    """
+    boxes = [e["label_position"] for e in edges if "label_position" in e]
+    ox, oy = offset
+    dx = dy = 0.0
+    if may_shift:
+        dx = max(0.0, padding - (min(b["x"] for b in boxes) - ox))
+        dy = max(0.0, padding - (min(b["y"] for b in boxes) - oy))
+
+    if dx or dy:
+
+        def move(point: tuple[float, float]) -> tuple[float, float]:
+            return point[0] + dx, point[1] + dy
+
+        for node in nodes:
+            node["x"] += dx
+            node["y"] += dy
+            for port in node.get("ports", ()):
+                port["x"] += dx
+                port["y"] += dy
+        for edge in edges:
+            edge["bends"] = [move(p) for p in edge["bends"]]
+            for key in ("source_point", "target_point"):
+                if key in edge:
+                    edge[key] = move(edge[key])
+        for box in boxes:
+            box["x"] += dx
+            box["y"] += dy
+            box["cx"] += dx
+            box["cy"] += dy
+
+    right = max(b["x"] + b["width"] for b in boxes) - ox
+    bottom = max(b["y"] + b["height"] for b in boxes) - oy
+    return max(size[0] + dx, right + padding), max(size[1] + dy, bottom + padding)

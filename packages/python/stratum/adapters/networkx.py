@@ -51,7 +51,7 @@ def from_networkx(
             "target": str(v),
         }
         if "label" in attrs:
-            ge["label"] = str(attrs["label"])
+            ge["label"] = attrs["label"]
         edges_list.append(ge)
 
     res = layout(

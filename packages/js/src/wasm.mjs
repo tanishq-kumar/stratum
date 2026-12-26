@@ -71,6 +71,10 @@ export function parseConstraint(v) {
   return CONSTRAINT_MAP[k];
 }
 
+// Sizes of the core's `StratumOptions` and `StratumBounds` C structs.
+const OPTIONS_BYTES = 56;
+const BOUNDS_BYTES = 32;
+
 function checkedAlloc(exports, bytes, align) {
   if (bytes <= 0) return 0;
   const ptr = exports.blood_alloc(bytes, align);
@@ -106,6 +110,32 @@ class WasmArena {
     this.pBy = 0;
 
     this.pMetrics = checkedAlloc(exports, 3 * 8, 8);
+
+    // Only used with edge labels: `stratum_layout_ex` takes and returns C structs.
+    this.lCap = 0;
+    this.pLw = 0;
+    this.pLh = 0;
+    this.pLo = 0;
+    this.pHi = 0;
+    this.pOpts = checkedAlloc(exports, OPTIONS_BYTES, 8);
+    this.pBounds = checkedAlloc(exports, BOUNDS_BYTES, 8);
+  }
+
+  ensureLabels(m) {
+    if (m <= this.lCap) return;
+    const { blood_free } = this.exports;
+    if (this.lCap > 0) {
+      blood_free(this.pLw, this.lCap * 8);
+      blood_free(this.pLh, this.lCap * 8);
+      blood_free(this.pLo, this.lCap * 8);
+      blood_free(this.pHi, this.lCap * 8);
+    }
+    const cap = Math.max(m, 64);
+    this.pLw = checkedAlloc(this.exports, cap * 8, 8);
+    this.pLh = checkedAlloc(this.exports, cap * 8, 8);
+    this.pLo = checkedAlloc(this.exports, cap * 8, 8);
+    this.pHi = checkedAlloc(this.exports, cap * 8, 8);
+    this.lCap = cap;
   }
 
   ensureNodes(n) {
@@ -262,8 +292,17 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const constraints = options.constraints ?? null;
   const hasConstraints = constraints != null && constraints.length === n;
 
+  const labelWidths = options.labelWidths ?? null;
+  const labelHeights = options.labelHeights ?? null;
+  const hasLabels = labelWidths != null || labelHeights != null;
+  if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
+    throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
+  }
+  const useEx = hasLabels && m > 0;
+
   arena.ensureNodes(n);
   arena.ensureEdges(m);
+  if (useEx) arena.ensureLabels(m);
   if (m > 0) {
     new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
     new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
@@ -280,47 +319,106 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
     new Uint8Array(buf, arena.pC, n).set(constraints);
   }
 
-  const status = exports.stratum_layout_wasm(
-    arena.pW,
-    n,
-    arena.pH,
-    n,
-    arena.pSrc,
-    m,
-    arena.pTgt,
-    m,
-    hasConstraints ? arena.pC : 0,
-    hasConstraints ? n : 0,
-    dir,
-    layering,
-    placement,
-    sweeps,
-    snn,
-    sbl,
-    padding,
-    routing,
-    seed,
-    arena.pOx,
-    n,
-    arena.pOy,
-    n,
-    arena.pBs,
-    m,
-    arena.pBl,
-    m,
-    arena.pBx,
-    bendCap,
-    arena.pBy,
-    bendCap,
-    arena.pMetrics,
-    3,
-  );
-  if (status !== 0) {
-    throw new Error(`stratum_layout_wasm failed with status ${status}`);
+  let status;
+  let res;
+  if (useEx) {
+    new Float64Array(buf, arena.pLw, m).set(labelWidths);
+    new Float64Array(buf, arena.pLh, m).set(labelHeights);
+    const view = new DataView(buf);
+    view.setUint32(arena.pOpts, dir, true);
+    view.setUint32(arena.pOpts + 4, layering, true);
+    view.setUint32(arena.pOpts + 8, placement, true);
+    view.setUint32(arena.pOpts + 12, sweeps, true);
+    view.setFloat64(arena.pOpts + 16, snn, true);
+    view.setFloat64(arena.pOpts + 24, sbl, true);
+    view.setFloat64(arena.pOpts + 32, padding, true);
+    view.setUint32(arena.pOpts + 40, routing, true);
+    view.setBigUint64(arena.pOpts + 48, BigInt(seed), true);
+    exports.stratum_layout_ex(
+      arena.pBounds, // the returned struct
+      arena.pW,
+      n,
+      arena.pH,
+      n,
+      arena.pSrc,
+      m,
+      arena.pTgt,
+      m,
+      hasConstraints ? arena.pC : 0,
+      hasConstraints ? n : 0,
+      arena.pLw,
+      m,
+      arena.pLh,
+      m,
+      arena.pOpts,
+      arena.pOx,
+      n,
+      arena.pOy,
+      n,
+      arena.pBs,
+      m,
+      arena.pBl,
+      m,
+      arena.pBx,
+      bendCap,
+      arena.pBy,
+      bendCap,
+      arena.pLo,
+      m,
+      arena.pHi,
+      m,
+    );
+    // Re-read memory.buffer in case WASM memory grew during layout!
+    const bounds = new DataView(exports.memory.buffer, arena.pBounds, BOUNDS_BYTES);
+    res = {
+      width: bounds.getFloat64(0, true),
+      height: bounds.getFloat64(8, true),
+      totalBends: Number(bounds.getBigUint64(16, true)),
+    };
+    status = bounds.getInt32(24, true);
+  } else {
+      status = exports.stratum_layout_wasm(
+        arena.pW,
+        n,
+        arena.pH,
+        n,
+        arena.pSrc,
+        m,
+        arena.pTgt,
+        m,
+        hasConstraints ? arena.pC : 0,
+        hasConstraints ? n : 0,
+        dir,
+        layering,
+        placement,
+        sweeps,
+        snn,
+        sbl,
+        padding,
+        routing,
+        seed,
+        arena.pOx,
+        n,
+        arena.pOy,
+        n,
+        arena.pBs,
+        m,
+        arena.pBl,
+        m,
+        arena.pBx,
+        bendCap,
+        arena.pBy,
+        bendCap,
+        arena.pMetrics,
+        3,
+      );
+    // Re-read memory.buffer in case WASM memory grew during layout!
+    const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
+    res = { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
   }
-  // Re-read memory.buffer in case WASM memory grew during layout!
-  const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
-  const res = { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
+  if (status !== 0) {
+    throw new Error(`stratum_layout_${useEx ? "ex" : "wasm"} failed with status ${status}`);
+  }
   if (res.totalBends > bendCap) {
     throw new Error(`${res.totalBends} bends do not fit the buffer of ${bendCap}`);
   }
@@ -333,7 +431,15 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const bendX = new Float64Array(outBuf, arena.pBx, res.totalBends).slice();
   const bendY = new Float64Array(outBuf, arena.pBy, res.totalBends).slice();
 
+  const labelGaps = useEx
+    ? {
+        labelLo: new Float64Array(outBuf, arena.pLo, m).slice(),
+        labelHi: new Float64Array(outBuf, arena.pHi, m).slice(),
+      }
+    : {};
+
   return {
+    ...labelGaps,
     x,
     y,
     bendStart,
