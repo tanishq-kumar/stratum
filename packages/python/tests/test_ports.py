@@ -85,3 +85,45 @@ def test_react_flow_handle_routing() -> None:
     assert "targetPoint" in out_edges[0]
     assert out_edges[0]["sourcePoint"]["x"] == pytest.approx(out_nodes[0]["position"]["x"] + 120.0)
     assert out_edges[0]["targetPoint"]["x"] == pytest.approx(out_nodes[1]["position"]["x"])
+
+
+@pytest.mark.parametrize(
+    ("direction", "side", "axis"),
+    [("RIGHT", "EAST", "y"), ("LEFT", "WEST", "y"), ("DOWN", "SOUTH", "x"), ("UP", "NORTH", "x")],
+)
+def test_nodes_are_ordered_by_the_ports_their_edges_use(
+    direction: str, side: str, axis: str
+) -> None:
+    ports = [{"id": f"p{i}", "side": side, "offset": 20.0 * i - 10.0} for i in (3, 2, 1)]
+    nodes = [
+        {"id": "s", "width": 60.0, "height": 60.0, "ports": ports},
+        *({"id": i, "width": 60.0, "height": 60.0} for i in "abc"),
+    ]
+    edges = [{"source": "s", "target": t, "source_port": f"p{3 - i}"} for i, t in enumerate("abc")]
+
+    def order(edges: list[dict[str, str]]) -> list[str]:
+        out = stratum.layout(nodes, edges, direction=direction)
+        return [n["id"] for n in sorted(out["nodes"][1:], key=lambda n: n[axis])]
+
+    assert order(edges) == ["c", "b", "a"]
+    # The same graph, with edges that do not name a port.
+    assert order([{"source": "s", "target": t} for t in "abc"]) == ["a", "b", "c"]
+
+
+def test_ports_and_labels_together() -> None:
+    ports = [
+        {"id": "low", "side": "EAST", "offset": 50.0},
+        {"id": "high", "side": "EAST", "offset": 10.0},
+    ]
+    nodes = [
+        {"id": "s", "width": 60.0, "height": 60.0, "ports": ports},
+        {"id": "a", "width": 60.0, "height": 60.0},
+        {"id": "b", "width": 60.0, "height": 60.0},
+    ]
+    edges = [
+        {"source": "s", "target": "a", "source_port": "low", "label": "x", "label_width": 200.0},
+        {"source": "s", "target": "b", "source_port": "high"},
+    ]
+    s, a, b = stratum.layout(nodes, edges, direction="RIGHT")["nodes"]
+    assert b["y"] < a["y"]
+    assert a["x"] - (s["x"] + 60.0) >= 200.0

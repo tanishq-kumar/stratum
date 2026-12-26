@@ -6,6 +6,7 @@ namespace stratum_core
 // Exact crossings between neighbouring layers, in O(E log W) with a Fenwick tree over the positions
 // of the lower layer. Stops early once the total reaches `limit`.
 pub fn count_crossings_up_to(mut ws: LayoutWorkspace, num_layers: u64, limit: u64) -> u64 {
+    if has_ports(ws) { return count_port_crossings_up_to(mut ws, num_layers, limit) }
     let total: u64 = 0u64
     let l: u64 = 0u64
     while l + 1u64 < num_layers && total < limit {
@@ -57,6 +58,7 @@ pub fn count_crossings_up_to(mut ws: LayoutWorkspace, num_layers: u64, limit: u6
 }
 
 priv fn barycenter_sweep(mut ws: LayoutWorkspace, num_layers: u64, go_forward: bool) {
+    let ports = has_ports(ws)
     if go_forward {
         let l: u64 = 1u64
         while l < num_layers {
@@ -75,6 +77,7 @@ priv fn barycenter_sweep(mut ws: LayoutWorkspace, num_layers: u64, go_forward: b
                     cnt = cnt + 1u64
                     idx = idx + 1u64
                 }
+                if ports { sum = sum + port_shift(ws, u, true) }
                 ws.bary[u] = if cnt > 0u64 { sum / cnt.to_f64() } else { ws.pos_in_layer[u].to_f64() }
                 k = k + 1u64
             }
@@ -100,6 +103,7 @@ priv fn barycenter_sweep(mut ws: LayoutWorkspace, num_layers: u64, go_forward: b
                     cnt = cnt + 1u64
                     idx = idx + 1u64
                 }
+                if ports { sum = sum + port_shift(ws, u, false) }
                 ws.bary[u] = if cnt > 0u64 { sum / cnt.to_f64() } else { ws.pos_in_layer[u].to_f64() }
                 k = k + 1u64
             }
@@ -238,7 +242,7 @@ pub fn minimize_crossings(
     seed: u64,
 ) {
     reset_fill_f64(mut ws.bary, n, 0.0)
-    if order_is_free(ws, num_layers) {
+    if !has_ports(ws) && order_is_free(ws, num_layers) {
         return
     }
     // One start for large graphs, and when few sweeps are asked for.
@@ -286,6 +290,9 @@ pub fn minimize_crossings(
 // Counts exact crossings between adjacent nodes `left` and `right` in the same layer
 // across both incoming (from layer l-1) and outgoing (to layer l+1) edges.
 priv fn pair_crossings(ws: LayoutWorkspace, left: u64, right: u64) -> u64 {
+    if has_ports(ws) {
+        return pair_port_crossings(ws, left, right, true) + pair_port_crossings(ws, left, right, false)
+    }
     let cross: u64 = 0u64
 
     let li_s = ws.dag_in_off[left].to_u64()

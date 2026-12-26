@@ -199,6 +199,10 @@ def _load_lib() -> ctypes.CDLL:
         ctypes.c_size_t,  # label_w
         c_dbl_p,
         ctypes.c_size_t,  # label_h
+        c_u8_p,
+        ctypes.c_size_t,  # port_side
+        c_dbl_p,
+        ctypes.c_size_t,  # port_offset
         *constrained_argtypes[10:],
         c_dbl_p,
         ctypes.c_size_t,  # out_label_lo
@@ -254,6 +258,7 @@ def run_layout_flat(
     constraints: list[int] | None = None,
     label_sizes: tuple[list[float], list[float]] | None = None,
     label_gaps: list[tuple[float, float]] | None = None,
+    ports: tuple[list[int], list[float]] | None = None,
 ) -> tuple[
     list[float],
     list[float],
@@ -268,6 +273,9 @@ def run_layout_flat(
 
     ``label_sizes`` holds one label width and height per edge. The core then widens the layer
     gaps to fit them, and ``label_gaps`` receives the flow-axis bounds of each edge's gap.
+
+    ``ports`` holds the side codes and offsets of the ports at both ends of each edge, two entries
+    per edge with the source end first. The core uses them to order nodes with fewer crossings.
     """
     lib = _load_lib()
     n = len(widths)
@@ -283,7 +291,7 @@ def run_layout_flat(
     c_src = (ctypes.c_uint32 * m).from_buffer(src_arr) if m else None
     c_tgt = (ctypes.c_uint32 * m).from_buffer(tgt_arr) if m else None
     use_constrained = constraints is not None and len(constraints) == n and any(constraints)
-    use_ex = label_sizes is not None and m > 0
+    use_ex = (label_sizes is not None or ports is not None) and m > 0
     bend_cap = int(
         lib.stratum_max_bends(
             n, c_src, m, c_tgt, m, int(parallel and not use_constrained and not use_ex)
@@ -318,9 +326,10 @@ def run_layout_flat(
     c_constraints = (ctypes.c_uint8 * n).from_buffer(c_arr) if c_arr is not None else None
 
     if use_ex:
-        assert label_sizes is not None
-        lw_arr = array("d", label_sizes[0])
-        lh_arr = array("d", label_sizes[1])
+        lw_arr = array("d", label_sizes[0] if label_sizes else [])
+        lh_arr = array("d", label_sizes[1] if label_sizes else [])
+        ps_arr = array("B", ports[0] if ports else [])
+        po_arr = array("d", ports[1] if ports else [])
         lo_arr = array("d", [0.0]) * m
         hi_arr = array("d", [0.0]) * m
         bounds = lib.stratum_layout_ex(
@@ -334,10 +343,14 @@ def run_layout_flat(
             m,
             c_constraints,
             n if use_constrained else 0,
-            (ctypes.c_double * m).from_buffer(lw_arr),
+            (ctypes.c_double * m).from_buffer(lw_arr) if lw_arr else None,
             len(lw_arr),
-            (ctypes.c_double * m).from_buffer(lh_arr),
+            (ctypes.c_double * m).from_buffer(lh_arr) if lh_arr else None,
             len(lh_arr),
+            (ctypes.c_uint8 * len(ps_arr)).from_buffer(ps_arr) if ps_arr else None,
+            len(ps_arr),
+            (ctypes.c_double * len(po_arr)).from_buffer(po_arr) if po_arr else None,
+            len(po_arr),
             ctypes.byref(c_opts),
             out_x,
             n,

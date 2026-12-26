@@ -111,17 +111,19 @@ class WasmArena {
 
     this.pMetrics = checkedAlloc(exports, 3 * 8, 8);
 
-    // Only used with edge labels: `stratum_layout_ex` takes and returns C structs.
+    // Only used with edge labels or ports: `stratum_layout_ex` takes and returns C structs.
     this.lCap = 0;
     this.pLw = 0;
     this.pLh = 0;
     this.pLo = 0;
     this.pHi = 0;
+    this.pPs = 0;
+    this.pPo = 0;
     this.pOpts = checkedAlloc(exports, OPTIONS_BYTES, 8);
     this.pBounds = checkedAlloc(exports, BOUNDS_BYTES, 8);
   }
 
-  ensureLabels(m) {
+  ensureEdgeExtras(m) {
     if (m <= this.lCap) return;
     const { blood_free } = this.exports;
     if (this.lCap > 0) {
@@ -129,12 +131,16 @@ class WasmArena {
       blood_free(this.pLh, this.lCap * 8);
       blood_free(this.pLo, this.lCap * 8);
       blood_free(this.pHi, this.lCap * 8);
+      blood_free(this.pPs, this.lCap * 2);
+      blood_free(this.pPo, this.lCap * 16);
     }
     const cap = Math.max(m, 64);
     this.pLw = checkedAlloc(this.exports, cap * 8, 8);
     this.pLh = checkedAlloc(this.exports, cap * 8, 8);
     this.pLo = checkedAlloc(this.exports, cap * 8, 8);
     this.pHi = checkedAlloc(this.exports, cap * 8, 8);
+    this.pPs = checkedAlloc(this.exports, cap * 2, 1);
+    this.pPo = checkedAlloc(this.exports, cap * 16, 8);
     this.lCap = cap;
   }
 
@@ -298,11 +304,17 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
     throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
   }
-  const useEx = hasLabels && m > 0;
+  const portSides = options.portSides ?? null;
+  const portOffsets = options.portOffsets ?? null;
+  const hasPorts = portSides != null || portOffsets != null;
+  if (hasPorts && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
+    throw new Error(`portSides and portOffsets must both have two entries per edge (${2 * m})`);
+  }
+  const useEx = (hasLabels || hasPorts) && m > 0;
 
   arena.ensureNodes(n);
   arena.ensureEdges(m);
-  if (useEx) arena.ensureLabels(m);
+  if (useEx) arena.ensureEdgeExtras(m);
   if (m > 0) {
     new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
     new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
@@ -322,8 +334,14 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   let status;
   let res;
   if (useEx) {
-    new Float64Array(buf, arena.pLw, m).set(labelWidths);
-    new Float64Array(buf, arena.pLh, m).set(labelHeights);
+    if (hasLabels) {
+      new Float64Array(buf, arena.pLw, m).set(labelWidths);
+      new Float64Array(buf, arena.pLh, m).set(labelHeights);
+    }
+    if (hasPorts) {
+      new Uint8Array(buf, arena.pPs, 2 * m).set(portSides);
+      new Float64Array(buf, arena.pPo, 2 * m).set(portOffsets);
+    }
     const view = new DataView(buf);
     view.setUint32(arena.pOpts, dir, true);
     view.setUint32(arena.pOpts + 4, layering, true);
@@ -346,10 +364,14 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
       m,
       hasConstraints ? arena.pC : 0,
       hasConstraints ? n : 0,
-      arena.pLw,
-      m,
-      arena.pLh,
-      m,
+      hasLabels ? arena.pLw : 0,
+      hasLabels ? m : 0,
+      hasLabels ? arena.pLh : 0,
+      hasLabels ? m : 0,
+      hasPorts ? arena.pPs : 0,
+      hasPorts ? 2 * m : 0,
+      hasPorts ? arena.pPo : 0,
+      hasPorts ? 2 * m : 0,
       arena.pOpts,
       arena.pOx,
       n,
@@ -431,7 +453,7 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const bendX = new Float64Array(outBuf, arena.pBx, res.totalBends).slice();
   const bendY = new Float64Array(outBuf, arena.pBy, res.totalBends).slice();
 
-  const labelGaps = useEx
+  const labelGaps = hasLabels && m > 0
     ? {
         labelLo: new Float64Array(outBuf, arena.pLo, m).slice(),
         labelHi: new Float64Array(outBuf, arena.pHi, m).slice(),

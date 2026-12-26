@@ -122,6 +122,52 @@ def resolve_node_ports(
     return [resolved[spec.id] for spec in parsed]
 
 
+# Codes of the sides in the native core. 0 means no port.
+_SIDE_CODES = {PortSide.NORTH: 1, PortSide.SOUTH: 2, PortSide.EAST: 3, PortSide.WEST: 4}
+
+
+def edge_port_ids(edge: Mapping[str, Any]) -> tuple[Any, Any]:
+    """Ids of the ports an edge starts and ends at, or None."""
+    return (
+        edge.get("source_port") or edge.get("sourceHandle"),
+        edge.get("target_port") or edge.get("targetHandle"),
+    )
+
+
+def edge_port_specs(
+    nodes: Sequence[Mapping[str, Any]],
+    edges: Sequence[Mapping[str, Any]],
+    ends: Sequence[tuple[int, int]],
+    sizes: Sequence[tuple[float, float]],
+) -> tuple[list[int], list[float]] | None:
+    """Side codes and offsets of the ports at both ends of every edge, or None if there are none.
+
+    ``ends`` holds the node indices of each edge. Both lists have two entries per edge, the source
+    end first.
+    """
+    by_node: dict[int, dict[str, tuple[int, float]]] = {}
+    for idx, node in enumerate(nodes):
+        raw_ports = node.get("ports")
+        if raw_ports:
+            by_node[idx] = {
+                p.id: (
+                    _SIDE_CODES[p.side],
+                    p.x if p.side in (PortSide.NORTH, PortSide.SOUTH) else p.y,
+                )
+                for p in resolve_node_ports(0.0, 0.0, *sizes[idx], raw_ports)
+            }
+    if not by_node:
+        return None
+    sides: list[int] = []
+    offsets: list[float] = []
+    for edge, end_nodes in zip(edges, ends, strict=True):
+        for node_idx, port_id in zip(end_nodes, edge_port_ids(edge), strict=True):
+            side, offset = by_node.get(node_idx, {}).get(str(port_id), (0, 0.0))
+            sides.append(side)
+            offsets.append(offset)
+    return (sides, offsets) if any(sides) else None
+
+
 def attach_port_anchors(
     bends: list[tuple[float, float]],
     src_port: PositionedPort | None,

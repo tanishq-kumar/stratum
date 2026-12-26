@@ -154,6 +154,12 @@ export function layoutBuffers(
     /** One label size per edge; layer gaps grow to fit them. */
     labelWidths?: Float64Array | null;
     labelHeights?: Float64Array | null;
+    /**
+     * Ports, used to order nodes with fewer crossings. Two entries per edge, the source end first.
+     * Sides: 0 none, 1 north, 2 south, 3 east, 4 west. Offsets are pixels from the left or top corner.
+     */
+    portSides?: Uint8Array | null;
+    portOffsets?: Float64Array | null;
   }
 ): BufferLayoutResult;
 

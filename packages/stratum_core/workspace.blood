@@ -70,6 +70,8 @@ pub struct LayoutWorkspace {
     // Fenwick tree for counting crossings.
     pub cross_tree: Vec<u32>
     pub local_layer: Vec<u32>
+    // Port positions (stays empty for graphs without ports).
+    pub ports: PortScratch
     pub simplex: SimplexScratch
     // Compound layout and edge routing (stays empty for flat graphs).
     pub compound: CompoundScratch
@@ -135,6 +137,7 @@ pub fn workspace_new() -> LayoutWorkspace {
         best_pos_in_layer: Vec.new<u32>(),
         cross_tree: Vec.new<u32>(),
         local_layer: Vec.new<u32>(),
+        ports: port_scratch_new(),
         simplex: simplex_scratch_new(),
         compound: compound_scratch_new(),
     }
