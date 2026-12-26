@@ -2,8 +2,8 @@ namespace stratum_core
 
 // Phase 2: Layer Assignment
 // - strategy 0: Kahn topological longest-path + source pull-down
-// - strategy 1: Network Simplex tight-span refinement (minimizes total edge span
-//               sum(layer[v] - layer[u]) subject to layer[v] >= layer[u] + 1)
+// - strategy 1: Network simplex (simplex.blood): the least total edge span
+//               sum(layer[v] - layer[u]) subject to layer[v] >= layer[u] + 1
 // Plus flat CSR layer-bucket construction (zero Vec<Vec<u32>> fragmentation).
 
 pub fn assign_layers(mut ws: LayoutWorkspace, n: u64, strategy: u32) -> u64 {
@@ -82,7 +82,7 @@ pub fn assign_layers_constrained(
     }
 
     if strategy == 1u32 {
-        max_layer = refine_network_simplex(mut ws, n, max_layer)
+        max_layer = shortest_span_layers(mut ws, n, max_layer)
     }
 
     if constraints.len() == n {
@@ -140,7 +140,63 @@ pub fn assign_layers_constrained(
     max_layer.to_u64() + 1u64
 }
 
-// Iterative tight-span refinement (Network Simplex rank tightening):
+priv fn total_span(ws: LayoutWorkspace, n: u64) -> u64 {
+    let total: u64 = 0u64
+    let u: u64 = 0u64
+    while u < n {
+        let i = ws.dag_out_off[u].to_u64()
+        let end = ws.dag_out_off[u + 1u64].to_u64()
+        while i < end {
+            total = total + (ws.layer[ws.dag_out_to[i].to_u64()] - ws.layer[u]).to_u64()
+            i = i + 1u64
+        }
+        u = u + 1u64
+    }
+    total
+}
+
+// Network simplex layering. The local pass often finds the shortest total span by itself, and its
+// layers are kept then.
+priv fn shortest_span_layers(mut ws: LayoutWorkspace, n: u64, init_max: u32) -> u32 {
+    let max_layer = refine_network_simplex(mut ws, n, init_max)
+    let span = total_span(ws, n)
+    if span == ws.dag_out_to.len() {
+        return max_layer
+    }
+    ws.local_layer.clear()
+    ws.local_layer.reserve(n)
+    let i: u64 = 0u64
+    while i < n {
+        ws.local_layer.push(ws.layer[i])
+        i = i + 1u64
+    }
+    let _ = network_simplex(mut ws, n, simplex_work_limit(n, ws.dag_out_to.len()))
+    if total_span(ws, n) >= span {
+        i = 0u64
+        while i < n {
+            ws.layer[i] = ws.local_layer[i]
+            i = i + 1u64
+        }
+        return max_layer
+    }
+    max_layer = 0u32
+    i = 0u64
+    while i < n {
+        if ws.layer[i] > max_layer {
+            max_layer = ws.layer[i]
+        }
+        i = i + 1u64
+    }
+    max_layer
+}
+
+// Pivots cost up to O(n) each, so large random graphs could take seconds. Graphs of a few thousand
+// nodes finish well below this limit; larger ones stop with valid layers that are close to the best.
+priv fn simplex_work_limit(n: u64, m: u64) -> u64 {
+    1000000u64 + 128u64 * (n + m)
+}
+
+// Iterative tight-span refinement:
 // Moves each node within its feasible rank window [max_pred + 1, min_succ - 1]
 // in the direction of its degree gradient (out_deg - in_deg) until convergence.
 priv fn refine_network_simplex(mut ws: LayoutWorkspace, n: u64, init_max: u32) -> u32 {
