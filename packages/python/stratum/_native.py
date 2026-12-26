@@ -15,6 +15,22 @@ BufferLike = Any
 
 
 @dataclass(frozen=True, slots=True)
+class CompoundLayoutResult:
+    """Node boxes and edge routes of a nested graph, from the Blood layout core."""
+
+    x: list[float]
+    y: list[float]
+    width: list[float]
+    height: list[float]
+    bend_start: list[int]
+    bend_len: list[int]
+    bend_x: list[float]
+    bend_y: list[float]
+    total_width: float
+    total_height: float
+
+
+@dataclass(frozen=True, slots=True)
 class BufferLayoutResult:
     """Zero-copy contiguous buffer output from the Blood layout core."""
 
@@ -177,6 +193,34 @@ def _load_lib() -> ctypes.CDLL:
     ]
     lib.stratum_layout_constrained.argtypes = constrained_argtypes
     lib.stratum_layout_constrained.restype = _StratumBoundsC
+    lib.stratum_layout_ex.argtypes = [
+        *constrained_argtypes[:10],
+        c_dbl_p,
+        ctypes.c_size_t,  # label_w
+        c_dbl_p,
+        ctypes.c_size_t,  # label_h
+        *constrained_argtypes[10:],
+        c_dbl_p,
+        ctypes.c_size_t,  # out_label_lo
+        c_dbl_p,
+        ctypes.c_size_t,  # out_label_hi
+    ]
+    lib.stratum_layout_ex.restype = _StratumBoundsC
+    compound_argtypes: list[Any] = [
+        *layout_argtypes[:4],
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_size_t,  # parent_idx
+        *layout_argtypes[4:9],
+        ctypes.c_double,  # group_padding
+        ctypes.c_double,  # group_header_height
+        *layout_argtypes[9:13],
+        *layout_argtypes[9:13],  # out_w, out_h
+        *layout_argtypes[13:],
+    ]
+    lib.stratum_layout_compound_routed.argtypes = compound_argtypes
+    lib.stratum_layout_compound_routed.restype = _StratumBoundsC
+    lib.stratum_max_bends_compound.argtypes = compound_argtypes[4:10]
+    lib.stratum_max_bends_compound.restype = ctypes.c_uint64
 
     _LIB = lib
     return lib
@@ -208,6 +252,8 @@ def run_layout_flat(
     *,
     parallel: bool = False,
     constraints: list[int] | None = None,
+    label_sizes: tuple[list[float], list[float]] | None = None,
+    label_gaps: list[tuple[float, float]] | None = None,
 ) -> tuple[
     list[float],
     list[float],
@@ -218,7 +264,11 @@ def run_layout_flat(
     float,
     float,
 ]:
-    """Execute the Blood layout kernel over contiguous C-backed array buffers."""
+    """Execute the Blood layout kernel over contiguous C-backed array buffers.
+
+    ``label_sizes`` holds one label width and height per edge. The core then widens the layer
+    gaps to fit them, and ``label_gaps`` receives the flow-axis bounds of each edge's gap.
+    """
     lib = _load_lib()
     n = len(widths)
     m = len(edge_src)
@@ -233,8 +283,11 @@ def run_layout_flat(
     c_src = (ctypes.c_uint32 * m).from_buffer(src_arr) if m else None
     c_tgt = (ctypes.c_uint32 * m).from_buffer(tgt_arr) if m else None
     use_constrained = constraints is not None and len(constraints) == n and any(constraints)
+    use_ex = label_sizes is not None and m > 0
     bend_cap = int(
-        lib.stratum_max_bends(n, c_src, m, c_tgt, m, int(parallel and not use_constrained))
+        lib.stratum_max_bends(
+            n, c_src, m, c_tgt, m, int(parallel and not use_constrained and not use_ex)
+        )
     )
 
     out_x_arr = array("d", [0.0]) * n
@@ -264,7 +317,48 @@ def run_layout_flat(
     c_arr = array("B", constraints) if use_constrained and constraints else None
     c_constraints = (ctypes.c_uint8 * n).from_buffer(c_arr) if c_arr is not None else None
 
-    if use_constrained:
+    if use_ex:
+        assert label_sizes is not None
+        lw_arr = array("d", label_sizes[0])
+        lh_arr = array("d", label_sizes[1])
+        lo_arr = array("d", [0.0]) * m
+        hi_arr = array("d", [0.0]) * m
+        bounds = lib.stratum_layout_ex(
+            c_w,
+            n,
+            c_h,
+            n,
+            c_src,
+            m,
+            c_tgt,
+            m,
+            c_constraints,
+            n if use_constrained else 0,
+            (ctypes.c_double * m).from_buffer(lw_arr),
+            len(lw_arr),
+            (ctypes.c_double * m).from_buffer(lh_arr),
+            len(lh_arr),
+            ctypes.byref(c_opts),
+            out_x,
+            n,
+            out_y,
+            n,
+            out_bs,
+            m,
+            out_bl,
+            m,
+            out_bx,
+            bend_cap,
+            out_by,
+            bend_cap,
+            (ctypes.c_double * m).from_buffer(lo_arr),
+            m,
+            (ctypes.c_double * m).from_buffer(hi_arr),
+            m,
+        )
+        if label_gaps is not None:
+            label_gaps.extend(zip(lo_arr, hi_arr, strict=True))
+    elif use_constrained:
         bounds = lib.stratum_layout_constrained(
             c_w,
             n,
@@ -338,6 +432,108 @@ def run_layout_flat(
         _used_bends(out_by, total_bends).tolist(),
         float(bounds.width),
         float(bounds.height),
+    )
+
+
+def run_layout_compound(
+    widths: list[float],
+    heights: list[float],
+    parents: list[int],
+    edge_src: list[int],
+    edge_tgt: list[int],
+    options: LayoutOptions,
+    *,
+    group_padding: float,
+    group_header_height: float,
+) -> CompoundLayoutResult:
+    """Lay out nested containers and route every edge. ``parents`` holds -1 for the top level."""
+    lib = _load_lib()
+    n = len(widths)
+    m = len(edge_src)
+    if len(heights) != n or len(parents) != n:
+        raise ValueError(f"widths ({n}), heights and parents must have the same length")
+    if len(edge_tgt) != m:
+        raise ValueError(f"edge_src ({m}) and edge_tgt ({len(edge_tgt)}) length mismatch")
+
+    c_w = (ctypes.c_double * n)(*widths)
+    c_h = (ctypes.c_double * n)(*heights)
+    c_parents = (ctypes.c_int32 * n)(*parents)
+    c_src = (ctypes.c_uint32 * m)(*edge_src)
+    c_tgt = (ctypes.c_uint32 * m)(*edge_tgt)
+    out_x, out_y, out_w, out_h = ((ctypes.c_double * n)() for _ in range(4))
+    out_bs = (ctypes.c_uint32 * m)()
+    out_bl = (ctypes.c_uint32 * m)()
+    bend_cap = int(lib.stratum_max_bends_compound(c_parents, n, c_src, m, c_tgt, m))
+    out_bx = _bend_buffer(bend_cap)
+    out_by = _bend_buffer(bend_cap)
+
+    c_opts = _StratumOptionsC(
+        direction=int(options.direction),
+        layering=int(options.layering),
+        node_placement=int(options.node_placement),
+        crossing_sweeps=options.crossing_sweeps,
+        spacing_node_node=options.spacing_node_node,
+        spacing_between_layers=options.spacing_between_layers,
+        padding=options.padding,
+        edge_routing=int(options.edge_routing),
+        random_seed=options.random_seed,
+    )
+    bounds = lib.stratum_layout_compound_routed(
+        c_w,
+        n,
+        c_h,
+        n,
+        c_parents,
+        n,
+        c_src,
+        m,
+        c_tgt,
+        m,
+        ctypes.byref(c_opts),
+        group_padding,
+        group_header_height,
+        out_x,
+        n,
+        out_y,
+        n,
+        out_w,
+        n,
+        out_h,
+        n,
+        out_bs,
+        m,
+        out_bl,
+        m,
+        out_bx,
+        bend_cap,
+        out_by,
+        bend_cap,
+    )
+
+    trap_code = int(lib.blood_last_trap_code())
+    if trap_code != 0:
+        raw_msg = lib.blood_last_trap_msg()
+        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
+        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    if bounds.status != 0:
+        raise StratumNativeError(
+            f"stratum_layout_compound_routed failed with status {bounds.status}"
+        )
+    total_bends = int(bounds.total_bends)
+    if total_bends > bend_cap:
+        raise StratumNativeError(f"{total_bends} bends do not fit the buffer of {bend_cap}")
+
+    return CompoundLayoutResult(
+        x=list(out_x),
+        y=list(out_y),
+        width=list(out_w),
+        height=list(out_h),
+        bend_start=list(out_bs),
+        bend_len=list(out_bl),
+        bend_x=_used_bends(out_bx, total_bends).tolist(),
+        bend_y=_used_bends(out_by, total_bends).tolist(),
+        total_width=float(bounds.width),
+        total_height=float(bounds.height),
     )
 
 

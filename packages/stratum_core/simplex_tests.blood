@@ -1,0 +1,98 @@
+namespace stratum_core
+
+// Tests for network simplex layering.
+
+priv fn small_dag(mut random: std.Tape, n: u64, mut src: Vec<u32>, mut tgt: Vec<u32>, m: u64) {
+    let i: u64 = 0u64
+    while i < m {
+        let a = random.pick(n)
+        let b = random.pick(n)
+        if a != b {
+            src.push((if a < b { a } else { b }).to_u32())
+            tgt.push((if a < b { b } else { a }).to_u32())
+        }
+        i = i + 1u64
+    }
+}
+
+priv fn layer_of(mut ws: LayoutWorkspace, n: u64, src: Vec<u32>, tgt: Vec<u32>, strategy: u32) {
+    let valid_m = build_initial_csr(mut ws, n, src, tgt)
+    break_cycles(mut ws, n, src.len())
+    build_dag_csr(mut ws, n, valid_m, src, tgt)
+    let _ = assign_layers(mut ws, n, strategy)
+}
+
+priv fn valid_layers(ws: LayoutWorkspace, src: Vec<u32>, tgt: Vec<u32>) -> bool {
+    let e: u64 = 0u64
+    while e < src.len() {
+        if ws.layer[tgt[e].to_u64()] < ws.layer[src[e].to_u64()] + 1u32 { return false }
+        e = e + 1u64
+    }
+    true
+}
+
+test "simplex: no set of nodes can move to shorten the edges" (seed: u64, mut random: std.Tape) {
+    // The layers are the best possible exactly when moving any set of nodes by one layer
+    // is either not allowed or does not make the total span smaller.
+    let graph: u64 = 0u64
+    while graph < 50u64 {
+        let n = random.pick(7u64) + 2u64
+        let src = Vec.new<u32>()
+        let tgt = Vec.new<u32>()
+        small_dag(mut random, n, mut src, mut tgt, random.pick(20u64) + 1u64)
+        let ws = workspace_new()
+        layer_of(mut ws, n, src, tgt, 1u32)
+        assert valid_layers(ws, src, tgt)
+        let set: u64 = 1u64
+        while set < (1u64 << n) {
+            let gain: i64 = 0i64
+            let allowed = true
+            let e: u64 = 0u64
+            while e < src.len() {
+                let u_in = (set >> src[e].to_u64()) & 1u64 == 1u64
+                let v_in = (set >> tgt[e].to_u64()) & 1u64 == 1u64
+                if u_in && !v_in {
+                    gain = gain + 1i64
+                    if ws.layer[tgt[e].to_u64()] == ws.layer[src[e].to_u64()] + 1u32 { allowed = false }
+                } else if v_in && !u_in {
+                    gain = gain - 1i64
+                }
+                e = e + 1u64
+            }
+            assert !allowed || gain <= 0i64
+            set = set + 1u64
+        }
+        graph = graph + 1u64
+    }
+}
+
+test "simplex: stopping early still gives valid layers" (seed: u64, mut random: std.Tape) {
+    let n = random.pick(59u64) + 2u64
+    let src = Vec.new<u32>()
+    let tgt = Vec.new<u32>()
+    small_dag(mut random, n, mut src, mut tgt, random.pick(150u64) + 1u64)
+    let ws = workspace_new()
+    layer_of(mut ws, n, src, tgt, 0u32)
+    let _ = network_simplex(mut ws, n, random.pick(201u64))
+    assert valid_layers(ws, src, tgt)
+    assert network_simplex(mut ws, n, 18446744073709551615u64)
+    assert valid_layers(ws, src, tgt)
+}
+
+@budget(max_heap_allocs: 0)
+priv fn solve_again(mut ws: LayoutWorkspace, n: u64) -> bool {
+    network_simplex(mut ws, n, 18446744073709551615u64)
+}
+
+test "simplex: a reused workspace makes no heap allocations" (seed: u64, mut random: std.Tape) {
+    let n: u64 = 40u64
+    let src = Vec.new<u32>()
+    let tgt = Vec.new<u32>()
+    small_dag(mut random, n, mut src, mut tgt, 90u64)
+    let ws = workspace_new()
+    layer_of(mut ws, n, src, tgt, 0u32)
+    let _ = network_simplex(mut ws, n, 18446744073709551615u64)
+    layer_of(mut ws, n, src, tgt, 0u32)
+    assert solve_again(mut ws, n)
+    assert valid_layers(ws, src, tgt)
+}

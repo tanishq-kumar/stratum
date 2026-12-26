@@ -130,6 +130,47 @@ describe("stratum-layout/elk (ELK-compatible entrypoint)", () => {
   });
 });
 
+describe("stratum-layout/elk nested edges", () => {
+  it("gives sections relative to the container that holds both ends", async () => {
+    const graph = {
+      id: "root",
+      children: [
+        {
+          id: "outer",
+          children: [
+            { id: "g", children: [{ id: "a", width: 80, height: 40 }] },
+            { id: "b", width: 80, height: 40 },
+          ],
+        },
+        { id: "c", width: 80, height: 40 },
+      ],
+      edges: [
+        { id: "inside", sources: ["a"], targets: ["b"] },
+        { id: "across", sources: ["a"], targets: ["c"] },
+        { id: "down", sources: ["outer"], targets: ["a"] },
+      ],
+    };
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
+    const elk = new ELK();
+    for (const [routing, half] of [["ORTHOGONAL", 1], ["POLYLINE", 0.5]]) {
+      const res = await elk.layout(graph, { edgeRouting: routing });
+      const [outer, c] = res.children;
+      const [g, b] = outer.children;
+      const a = g.children[0];
+      assert.deepEqual(res.edges.map((e) => e.container), ["outer", "root", "outer"]);
+      const [inside, across, down] = res.edges.map((e) => e.sections[0]);
+      near(inside.startPoint.x, g.x + a.x + a.width * half);
+      near(inside.endPoint.x, b.x + b.width * (1 - half));
+      near(across.startPoint.x, outer.x + g.x + a.x + a.width * half);
+      near(across.endPoint.x, c.x + c.width * (1 - half));
+      if (routing === "ORTHOGONAL") {
+        near(down.startPoint.x, 0);
+        assert.equal(inside.startPoint.y, inside.bendPoints[0].y);
+      }
+    }
+  });
+});
+
 describe("stratum-layout/dagre (dagre-compatible entrypoint)", () => {
   it("lays out a graphlib.Graph with center-origin coordinates and edge points", async () => {
     await dagre.initStratum();
@@ -212,5 +253,10 @@ describe("stratum-layout/dagre (dagre-compatible entrypoint)", () => {
 
     assert.ok(g.node("c2").y > g.node("c1").y);
     assert.ok(g.node("group").height > 60);
+
+    // Edge points start and end on the borders of the two nodes.
+    const { points } = g.edge("c1", "c2");
+    assert.equal(points[0].y, g.node("c1").y + 15);
+    assert.equal(points.at(-1).y, g.node("c2").y - 15);
   });
 });

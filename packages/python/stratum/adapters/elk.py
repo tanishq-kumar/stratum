@@ -92,7 +92,7 @@ def _flatten_elk_tree(
         if labels and isinstance(labels, list) and isinstance(labels[0], Mapping):
             lbl = labels[0]
             if "text" in lbl:
-                ge["label"] = str(lbl["text"])
+                ge["label"] = lbl["text"]
             if "width" in lbl:
                 ge["label_width"] = float(lbl["width"])
             if "height" in lbl:
@@ -100,6 +100,38 @@ def _flatten_elk_tree(
         out_edges.append(ge)
 
     return has_compound
+
+
+class _EdgeContainers:
+    """Finds the container that the points of an edge are relative to, as ELK defines it.
+
+    That is the innermost container that holds both ends. For an edge between a node and its
+    own ancestor, it is the ancestor itself.
+    """
+
+    def __init__(
+        self, flat_nodes: list[dict[str, Any]], positions: Mapping[str, Mapping[str, Any]]
+    ) -> None:
+        self._parent_of: dict[str, str | None] = {n["id"]: n.get("parentId") for n in flat_nodes}
+        self._positions = positions
+
+    def _path(self, nid: str) -> list[str]:
+        path: list[str] = []
+        cur: str | None = nid
+        while cur is not None and cur not in path:
+            path.append(cur)
+            cur = self._parent_of.get(cur)
+        return path
+
+    def origin(self, nid: str) -> tuple[float, float]:
+        steps = [self._positions[step] for step in self._path(nid)]
+        return sum(p["x"] for p in steps), sum(p["y"] for p in steps)
+
+    def find(self, source: str, target: str) -> str | None:
+        if source == target:
+            return self._parent_of.get(source)
+        above = set(self._path(source))
+        return next((nid for nid in self._path(target) if nid in above), None)
 
 
 def elk_json(
@@ -180,6 +212,8 @@ def elk_json(
     pos_by_id: dict[str, dict[str, Any]] = {str(n["id"]): n for n in res["nodes"]}
     edge_by_id: dict[str, dict[str, Any]] = {str(e["id"]): e for e in res["edges"]}
 
+    containers = _EdgeContainers(flat_nodes, pos_by_id) if has_compound else None
+
     def _apply_tree(container: dict[str, Any]) -> None:
         for child in container.get("children", ()):
             cid = str(child["id"])
@@ -216,13 +250,27 @@ def elk_json(
                 tn["x"] + tn["width"] * 0.5,
                 tn["y"] + tn["height"] * 0.5,
             )
+            bends = re.get("bends") or []
+            if containers is not None:
+                # Routes are absolute here, while node positions are relative to their parent.
+                holder = containers.find(src_id, tgt_id)
+                cx, cy = containers.origin(holder) if holder is not None else (0.0, 0.0)
+                if "source_point" not in re:
+                    sx, sy = containers.origin(src_id)
+                    tx, ty = containers.origin(tgt_id)
+                    sp = (sx + sn["width"] * 0.5, sy + sn["height"] * 0.5)
+                    tp = (tx + tn["width"] * 0.5, ty + tn["height"] * 0.5)
+                sp = (sp[0] - cx, sp[1] - cy)
+                tp = (tp[0] - cx, tp[1] - cy)
+                bends = [(bx - cx, by - cy) for bx, by in bends]
+                edge["container"] = holder if holder is not None else out.get("id")
             section: dict[str, Any] = {
                 "id": f"{eid}_s0",
                 "startPoint": {"x": sp[0], "y": sp[1]},
                 "endPoint": {"x": tp[0], "y": tp[1]},
             }
-            if re.get("bends"):
-                section["bendPoints"] = [{"x": bx, "y": by} for bx, by in re["bends"]]
+            if bends:
+                section["bendPoints"] = [{"x": bx, "y": by} for bx, by in bends]
             edge["sections"] = [section]
             if "label_position" in re and edge.get("labels"):
                 lp = re["label_position"]

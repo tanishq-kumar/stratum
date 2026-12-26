@@ -76,6 +76,51 @@ pub fn stratum_layout_constrained(
     )
 }
 
+// `stratum_layout_constrained` plus optional per-edge inputs, each off when its slice is empty.
+// Edge labels: `label_w` and `label_h` hold one size per edge; `out_label_lo` and `out_label_hi`
+// receive the flow-axis bounds of the layer gap holding each label (both 0 when there is none).
+// Status -3 means a label slice has the wrong length.
+@export("stratum_layout_ex")
+pub fn stratum_layout_ex(
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    constraints: [u8],
+    label_w: [f64],
+    label_h: [f64],
+    opts: stratum_core.StratumOptions,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+    mut out_label_lo: [f64],
+    mut out_label_hi: [f64],
+) -> stratum_core.StratumBounds {
+    let ws = stratum_core.workspace_new()
+    stratum_core.layout_flat_ex_with_workspace(
+        mut ws,
+        node_w,
+        node_h,
+        edge_src,
+        edge_tgt,
+        constraints,
+        label_w,
+        label_h,
+        opts,
+        mut out_x,
+        mut out_y,
+        mut out_bend_start,
+        mut out_bend_len,
+        mut out_bend_x,
+        mut out_bend_y,
+        mut out_label_lo,
+        mut out_label_hi,
+    )
+}
+
 @export("stratum_layout_wasm")
 pub fn stratum_layout_wasm(
     node_w: [f64],
@@ -181,6 +226,91 @@ pub fn stratum_layout_compound_wasm(
     if out_metrics.len() >= 2u64 {
         out_metrics[0u64] = b.width
         out_metrics[1u64] = b.height
+    }
+    b.status
+}
+
+// Bend buffer length that is always enough for `stratum_layout_compound_routed` on this graph.
+@export("stratum_max_bends_compound")
+pub fn stratum_max_bends_compound(parent_idx: [i32], edge_src: [u32], edge_tgt: [u32]) -> u64 {
+    stratum_core.max_bend_count_compound(parent_idx, edge_src, edge_tgt)
+}
+
+// Compound layout with a route for every edge. The first and last point of an orthogonal route are
+// on the borders of its two nodes.
+@export("stratum_layout_compound_routed")
+pub fn stratum_layout_compound_routed(
+    node_w: [f64],
+    node_h: [f64],
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: stratum_core.StratumOptions,
+    group_padding: f64,
+    group_header_height: f64,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> stratum_core.StratumBounds {
+    stratum_core.layout_compound_routed(
+        node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+        mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
+    )
+}
+
+@export("stratum_layout_compound_routed_wasm")
+pub fn stratum_layout_compound_routed_wasm(
+    node_w: [f64],
+    node_h: [f64],
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    direction: u32,
+    layering: u32,
+    node_placement: u32,
+    crossing_sweeps: u32,
+    spacing_node_node: f64,
+    spacing_between_layers: f64,
+    padding: f64,
+    edge_routing: u32,
+    group_padding: f64,
+    group_header_height: f64,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+    mut out_metrics: [f64],
+) -> i32 {
+    let opts = stratum_core.StratumOptions {
+        direction: direction,
+        layering: layering,
+        node_placement: node_placement,
+        crossing_sweeps: crossing_sweeps,
+        spacing_node_node: spacing_node_node,
+        spacing_between_layers: spacing_between_layers,
+        padding: padding,
+        edge_routing: edge_routing,
+        random_seed: 1u64,
+    }
+    let b = stratum_core.layout_compound_routed(
+        node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+        mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
+    )
+    if out_metrics.len() >= 3u64 {
+        out_metrics[0u64] = b.width
+        out_metrics[1u64] = b.height
+        out_metrics[2u64] = b.total_bends.to_f64()
     }
     b.status
 }

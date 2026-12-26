@@ -1,43 +1,54 @@
 namespace stratum_core
 
-// Phase 3: Crossing Minimization via alternating two-sided barycenter sweeps,
-// greedy adjacent-swap transpose post-pass, and multi-seed best-of-K selection.
+// Phase 3: Crossing Minimization via alternating two-sided barycenter sweeps from several
+// starting orders, keeping the best one, and a greedy adjacent-swap transpose post-pass.
 
-pub fn count_total_crossings(ws: LayoutWorkspace, num_layers: u64) -> u64 {
-    if num_layers < 2u64 {
-        return 0u64
-    }
+// Exact crossings between neighbouring layers, in O(E log W) with a Fenwick tree over the positions
+// of the lower layer. Stops early once the total reaches `limit`.
+pub fn count_crossings_up_to(mut ws: LayoutWorkspace, num_layers: u64, limit: u64) -> u64 {
     let total: u64 = 0u64
     let l: u64 = 0u64
-    while l + 1u64 < num_layers {
+    while l + 1u64 < num_layers && total < limit {
         let start = ws.layer_off[l].to_u64()
         let end_l = ws.layer_off[l + 1u64].to_u64()
-        if end_l > start + 1u64 && (end_l - start) <= 128u64 {
-            let a = start
-            while a + 1u64 < end_l {
-                let u = ws.layer_nodes[a].to_u64()
-                let u_s = ws.dag_out_off[u].to_u64()
-                let u_e = ws.dag_out_off[u + 1u64].to_u64()
-                let b = a + 1u64
-                while b < end_l {
-                    let v = ws.layer_nodes[b].to_u64()
-                    let v_s = ws.dag_out_off[v].to_u64()
-                    let v_e = ws.dag_out_off[v + 1u64].to_u64()
-                    let i = u_s
-                    while i < u_e {
-                        let pu = ws.pos_in_layer[ws.dag_out_to[i].to_u64()]
-                        let j = v_s
-                        while j < v_e {
-                            if pu > ws.pos_in_layer[ws.dag_out_to[j].to_u64()] {
-                                total = total + 1u64
-                            }
-                            j = j + 1u64
+        let width = ws.layer_off[l + 2u64].to_u64() - end_l
+        if end_l > start + 1u64 && width > 1u64 {
+            reset_fill_u32(mut ws.cross_tree, width + 1u64, 0u32)
+            let seen: u64 = 0u64
+            let k = start
+            while k < end_l {
+                let u = ws.layer_nodes[k].to_u64()
+                let s = ws.dag_out_off[u].to_u64()
+                let e = ws.dag_out_off[u + 1u64].to_u64()
+                let i = s
+                while i < e {
+                    let v = ws.dag_out_to[i].to_u64()
+                    // Edges over several layers (above the dummy limits) have no position here.
+                    if ws.layer[v].to_u64() == l + 1u64 {
+                        let below: u64 = 0u64
+                        let t = ws.pos_in_layer[v].to_u64() + 1u64
+                        while t > 0u64 {
+                            below = below + ws.cross_tree[t].to_u64()
+                            t = t & (t - 1u64)
                         }
-                        i = i + 1u64
+                        total = total + (seen - below)
                     }
-                    b = b + 1u64
+                    i = i + 1u64
                 }
-                a = a + 1u64
+                i = s
+                while i < e {
+                    let v = ws.dag_out_to[i].to_u64()
+                    if ws.layer[v].to_u64() == l + 1u64 {
+                        let t = ws.pos_in_layer[v].to_u64() + 1u64
+                        while t <= width {
+                            ws.cross_tree[t] = ws.cross_tree[t] + 1u32
+                            t = t + (t - (t & (t - 1u64)))
+                        }
+                        seen = seen + 1u64
+                    }
+                    i = i + 1u64
+                }
+                k = k + 1u64
             }
         }
         l = l + 1u64
@@ -45,69 +56,71 @@ pub fn count_total_crossings(ws: LayoutWorkspace, num_layers: u64) -> u64 {
     total
 }
 
+priv fn barycenter_sweep(mut ws: LayoutWorkspace, num_layers: u64, go_forward: bool) {
+    if go_forward {
+        let l: u64 = 1u64
+        while l < num_layers {
+            let start = ws.layer_off[l].to_u64()
+            let end_l = ws.layer_off[l + 1u64].to_u64()
+            let k = start
+            while k < end_l {
+                let u = ws.layer_nodes[k].to_u64()
+                let sum: f64 = 0.0
+                let cnt: u64 = 0u64
+                let idx = ws.dag_in_off[u].to_u64()
+                let end_i = ws.dag_in_off[u + 1u64].to_u64()
+                while idx < end_i {
+                    let p = ws.dag_in_from[idx].to_u64()
+                    sum = sum + ws.pos_in_layer[p].to_f64()
+                    cnt = cnt + 1u64
+                    idx = idx + 1u64
+                }
+                ws.bary[u] = if cnt > 0u64 { sum / cnt.to_f64() } else { ws.pos_in_layer[u].to_f64() }
+                k = k + 1u64
+            }
+            sort_layer_slice(mut ws.layer_nodes, start, end_l, ws.bary, mut ws.pos_in_layer)
+            l = l + 1u64
+        }
+    } else if num_layers > 1u64 {
+        let l = num_layers - 1u64
+        while l > 0u64 {
+            l = l - 1u64
+            let start = ws.layer_off[l].to_u64()
+            let end_l = ws.layer_off[l + 1u64].to_u64()
+            let k = start
+            while k < end_l {
+                let u = ws.layer_nodes[k].to_u64()
+                let sum: f64 = 0.0
+                let cnt: u64 = 0u64
+                let idx = ws.dag_out_off[u].to_u64()
+                let end_o = ws.dag_out_off[u + 1u64].to_u64()
+                while idx < end_o {
+                    let c = ws.dag_out_to[idx].to_u64()
+                    sum = sum + ws.pos_in_layer[c].to_f64()
+                    cnt = cnt + 1u64
+                    idx = idx + 1u64
+                }
+                ws.bary[u] = if cnt > 0u64 { sum / cnt.to_f64() } else { ws.pos_in_layer[u].to_f64() }
+                k = k + 1u64
+            }
+            sort_layer_slice(mut ws.layer_nodes, start, end_l, ws.bary, mut ws.pos_in_layer)
+        }
+    }
+}
+
 priv fn run_barycenter_and_transpose(
     mut ws: LayoutWorkspace,
     num_layers: u64,
     sweeps: u64,
-    start_backward: bool,
 ) {
     let sweep: u64 = 0u64
     while sweep < sweeps {
-        let go_forward = if start_backward { sweep % 2u64 == 1u64 } else { sweep % 2u64 == 0u64 }
-        if go_forward {
-            let l: u64 = 1u64
-            while l < num_layers {
-                let start = ws.layer_off[l].to_u64()
-                let end_l = ws.layer_off[l + 1u64].to_u64()
-                let k = start
-                while k < end_l {
-                    let u = ws.layer_nodes[k].to_u64()
-                    let sum: f64 = 0.0
-                    let cnt: u64 = 0u64
-                    let idx = ws.dag_in_off[u].to_u64()
-                    let end_i = ws.dag_in_off[u + 1u64].to_u64()
-                    while idx < end_i {
-                        let p = ws.dag_in_from[idx].to_u64()
-                        sum = sum + ws.pos_in_layer[p].to_f64()
-                        cnt = cnt + 1u64
-                        idx = idx + 1u64
-                    }
-                    ws.bary[u] = if cnt > 0u64 { sum / cnt.to_f64() } else { ws.pos_in_layer[u].to_f64() }
-                    k = k + 1u64
-                }
-                sort_layer_slice(mut ws.layer_nodes, start, end_l, ws.bary, mut ws.pos_in_layer)
-                l = l + 1u64
-            }
-        } else if num_layers > 1u64 {
-            let l = num_layers - 1u64
-            while l > 0u64 {
-                l = l - 1u64
-                let start = ws.layer_off[l].to_u64()
-                let end_l = ws.layer_off[l + 1u64].to_u64()
-                let k = start
-                while k < end_l {
-                    let u = ws.layer_nodes[k].to_u64()
-                    let sum: f64 = 0.0
-                    let cnt: u64 = 0u64
-                    let idx = ws.dag_out_off[u].to_u64()
-                    let end_o = ws.dag_out_off[u + 1u64].to_u64()
-                    while idx < end_o {
-                        let c = ws.dag_out_to[idx].to_u64()
-                        sum = sum + ws.pos_in_layer[c].to_f64()
-                        cnt = cnt + 1u64
-                        idx = idx + 1u64
-                    }
-                    ws.bary[u] = if cnt > 0u64 { sum / cnt.to_f64() } else { ws.pos_in_layer[u].to_f64() }
-                    k = k + 1u64
-                }
-                sort_layer_slice(mut ws.layer_nodes, start, end_l, ws.bary, mut ws.pos_in_layer)
-            }
-        }
+        barycenter_sweep(mut ws, num_layers, sweep % 2u64 == 0u64)
         sweep = sweep + 1u64
     }
 
     if sweeps > 0u64 && num_layers > 1u64 {
-        transpose_layers(mut ws, num_layers)
+        transpose_layers(mut ws, num_layers, 4u64)
     }
 }
 
@@ -159,29 +172,115 @@ priv fn reverse_all_layers(mut ws: LayoutWorkspace, num_layers: u64) {
     }
 }
 
+// Random order for one layer (Fisher-Yates). Returns the next state of the generator.
+priv fn shuffle_layer(mut ws: LayoutWorkspace, l: u64, seed: u64) -> u64 {
+    let state = seed
+    let start = ws.layer_off[l].to_u64()
+    let k = ws.layer_off[l + 1u64].to_u64()
+    while k > start + 1u64 {
+        state = (state * 48271u64) % 2147483647u64
+        let j = start + state % (k - start)
+        k = k - 1u64
+        let a = ws.layer_nodes[k]
+        let b = ws.layer_nodes[j]
+        ws.layer_nodes[k] = b
+        ws.layer_nodes[j] = a
+        ws.pos_in_layer[b.to_u64()] = (k - start).to_u32()
+        ws.pos_in_layer[a.to_u64()] = (j - start).to_u32()
+    }
+    state
+}
+
+priv fn same_targets(ws: LayoutWorkspace, u: u64, v: u64) -> bool {
+    let a = ws.dag_out_off[u].to_u64()
+    let b = ws.dag_out_off[v].to_u64()
+    let count = ws.dag_out_off[u + 1u64].to_u64() - a
+    if ws.dag_out_off[v + 1u64].to_u64() - b != count {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < count {
+        if ws.dag_out_to[a + i] != ws.dag_out_to[b + i] {
+            return false
+        }
+        i = i + 1u64
+    }
+    true
+}
+
+// True if all nodes of a layer have the same targets, in every layer, as in a complete bipartite
+// graph. Every order then has the same number of crossings.
+priv fn order_is_free(ws: LayoutWorkspace, num_layers: u64) -> bool {
+    let l: u64 = 0u64
+    while l < num_layers {
+        let start = ws.layer_off[l].to_u64()
+        let end_l = ws.layer_off[l + 1u64].to_u64()
+        let k = start + 1u64
+        while k < end_l {
+            if !same_targets(ws, ws.layer_nodes[start].to_u64(), ws.layer_nodes[k].to_u64()) {
+                return false
+            }
+            k = k + 1u64
+        }
+        l = l + 1u64
+    }
+    true
+}
+
+// Sweeps without a better order before a start is given up.
+priv const PATIENCE: u64 = 2u64
+
 pub fn minimize_crossings(
     mut ws: LayoutWorkspace,
     n: u64,
     num_layers: u64,
     sweeps: u64,
+    seed: u64,
 ) {
     reset_fill_f64(mut ws.bary, n, 0.0)
-    run_barycenter_and_transpose(mut ws, num_layers, sweeps, false)
-
-    // Multi-seed best-of-2 pass for interactive graphs (n <= 2048): if any crossings remain,
-    // try a reversed-initial + backward-first pass and keep whichever has strictly fewer crossings.
-    if sweeps >= 4u64 && num_layers > 1u64 && n <= 2048u64 {
-        let best_cross = count_total_crossings(ws, num_layers)
-        if best_cross > 0u64 {
-            snapshot_ordering(mut ws, n)
-            reverse_all_layers(mut ws, num_layers)
-            run_barycenter_and_transpose(mut ws, num_layers, sweeps, true)
-            let alt_cross = count_total_crossings(ws, num_layers)
-            if alt_cross >= best_cross {
-                restore_ordering(mut ws, n)
-            }
-        }
+    if order_is_free(ws, num_layers) {
+        return
     }
+    // One start for large graphs, and when few sweeps are asked for.
+    if sweeps < 4u64 || num_layers < 2u64 || n > 2048u64 {
+        run_barycenter_and_transpose(mut ws, num_layers, sweeps)
+        return
+    }
+
+    // Starts: the given order, its reverse, then random orders of the first or last layer.
+    // The first sweep of each runs away from the layer that was changed.
+    let starts = sweeps / 2u64 + 1u64
+    let state = seed % 2147483646u64 + 1u64
+    let best: u64 = 18446744073709551615u64
+    let t: u64 = 0u64
+    while t < starts && best > 0u64 {
+        if t == 1u64 {
+            reverse_all_layers(mut ws, num_layers)
+        } else if t > 1u64 {
+            state = shuffle_layer(mut ws, if t % 2u64 == 0u64 { 0u64 } else { num_layers - 1u64 }, state)
+        }
+        let run_best: u64 = 18446744073709551615u64
+        let stale: u64 = 0u64
+        let s: u64 = 0u64
+        while s < 4u64 * sweeps && stale < PATIENCE {
+            barycenter_sweep(mut ws, num_layers, (s + t) % 2u64 == 0u64)
+            let crossings = count_crossings_up_to(mut ws, num_layers, run_best)
+            if crossings < run_best {
+                run_best = crossings
+                stale = 0u64
+                if crossings < best {
+                    best = crossings
+                    snapshot_ordering(mut ws, n)
+                }
+            } else {
+                stale = stale + 1u64
+            }
+            s = s + 1u64
+        }
+        t = t + 1u64
+    }
+    restore_ordering(mut ws, n)
+    transpose_layers(mut ws, num_layers, 4u64)
 }
 
 // Counts exact crossings between adjacent nodes `left` and `right` in the same layer
@@ -232,9 +331,9 @@ priv fn pair_crossings(ws: LayoutWorkspace, left: u64, right: u64) -> u64 {
     cross
 }
 
-priv fn transpose_layers(mut ws: LayoutWorkspace, num_layers: u64) {
+priv fn transpose_layers(mut ws: LayoutWorkspace, num_layers: u64, passes: u64) {
     let pass: u64 = 0u64
-    while pass < 4u64 {
+    while pass < passes {
         let improved = false
         let l: u64 = 0u64
         while l < num_layers {

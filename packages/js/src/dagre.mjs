@@ -258,11 +258,13 @@ export function layout(g, opts = {}) {
     const sn = posById.get(e.v);
     const tn = posById.get(e.w);
     const lbl = g.edge(e) ?? {};
-    const pts = [{ x: sn.x + sn.width * 0.5, y: sn.y + sn.height * 0.5 }];
+    const [sx, sy] = re?.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
+    const [tx, ty] = re?.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
+    const pts = [{ x: sx, y: sy }];
     if (re && re.bends) {
       for (const [bx, by] of re.bends) pts.push({ x: bx, y: by });
     }
-    pts.push({ x: tn.x + tn.width * 0.5, y: tn.y + tn.height * 0.5 });
+    pts.push({ x: tx, y: ty });
     lbl.points = pts;
     g.setEdge(e, lbl);
   }

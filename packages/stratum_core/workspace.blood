@@ -35,6 +35,8 @@ pub struct LayoutWorkspace {
     pub layer_max_prim: Vec<f64>
     pub layer_total_sec: Vec<f64>
     pub layer_prim_pos: Vec<f64>
+    // Gap after each layer; wider than the layer spacing where an edge label needs it.
+    pub layer_gap: Vec<f64>
     pub prim_coord: Vec<f64>
     pub sec_coord: Vec<f64>
     // Brandes-Kopf scratch arrays (allocated lazily only when BK placement is used).
@@ -52,6 +54,12 @@ pub struct LayoutWorkspace {
     // Long-edge dummy splitting metadata (zero allocations when graph has no long edges).
     pub edge_dummy_start: Vec<u32>
     pub edge_dummy_count: Vec<u32>
+    // Edges between two different nodes, and how many of them skip layers but got no dummy nodes.
+    pub plain_edges: u64
+    pub capped_edges: u64
+    // A tree over the outer node borders of the layers, only filled if there are capped edges.
+    pub border_min: Vec<f64>
+    pub border_max: Vec<f64>
     pub ext_out_x: Vec<f64>
     pub ext_out_y: Vec<f64>
     // Self-loop staggering counter (length n, zero allocations on warmed workspace).
@@ -59,6 +67,12 @@ pub struct LayoutWorkspace {
     // Best-of-K crossing minimization snapshot buffers.
     pub best_layer_nodes: Vec<u32>
     pub best_pos_in_layer: Vec<u32>
+    // Fenwick tree for counting crossings.
+    pub cross_tree: Vec<u32>
+    pub local_layer: Vec<u32>
+    pub simplex: SimplexScratch
+    // Compound layout and edge routing (stays empty for flat graphs).
+    pub compound: CompoundScratch
 }
 
 pub fn workspace_new() -> LayoutWorkspace {
@@ -94,6 +108,7 @@ pub fn workspace_new() -> LayoutWorkspace {
         layer_max_prim: Vec.new<f64>(),
         layer_total_sec: Vec.new<f64>(),
         layer_prim_pos: Vec.new<f64>(),
+        layer_gap: Vec.new<f64>(),
         prim_coord: Vec.new<f64>(),
         sec_coord: Vec.new<f64>(),
         bk_root: Vec.new<u32>(),
@@ -109,11 +124,19 @@ pub fn workspace_new() -> LayoutWorkspace {
         bk_nbrs: Vec.new<u32>(),
         edge_dummy_start: Vec.new<u32>(),
         edge_dummy_count: Vec.new<u32>(),
+        plain_edges: 0u64,
+        capped_edges: 0u64,
+        border_min: Vec.new<f64>(),
+        border_max: Vec.new<f64>(),
         ext_out_x: Vec.new<f64>(),
         ext_out_y: Vec.new<f64>(),
         self_loop_count: Vec.new<u32>(),
         best_layer_nodes: Vec.new<u32>(),
         best_pos_in_layer: Vec.new<u32>(),
+        cross_tree: Vec.new<u32>(),
+        local_layer: Vec.new<u32>(),
+        simplex: simplex_scratch_new(),
+        compound: compound_scratch_new(),
     }
 }
 

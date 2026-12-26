@@ -52,6 +52,23 @@ export interface EdgeInput {
   targetHandle?: string;
   sourcePort?: string;
   targetPort?: string;
+  /**
+   * Label text. Only strings and numbers are labels; any other value counts as no text.
+   * Without `labelWidth` the width is estimated from the longest line, and without
+   * `labelHeight` the height from the number of lines.
+   */
+  label?: string | number;
+  labelWidth?: number;
+  labelHeight?: number;
+}
+
+export interface LabelPosition {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
 }
 
 export interface PositionedNode {
@@ -70,6 +87,7 @@ export interface PositionedEdge {
   bends: [number, number][];
   sourcePoint?: [number, number];
   targetPoint?: [number, number];
+  labelPosition?: LabelPosition;
 }
 
 export interface LayoutResult {
@@ -89,6 +107,35 @@ export interface BufferLayoutResult {
   width: number;
   height: number;
   totalBends: number;
+  /** Flow-axis bounds of the layer gap holding each edge label; set when label sizes are given. */
+  labelLo?: Float64Array;
+  labelHi?: Float64Array;
+}
+
+export interface CompoundBufferLayoutResult {
+  x: Float64Array;
+  y: Float64Array;
+  width: Float64Array;
+  height: Float64Array;
+  totalWidth: number;
+  totalHeight: number;
+}
+
+/**
+ * Orthogonal routes hold the whole path: the first and last point are on the borders of the two
+ * nodes, and every point between them is a bend. Splines get two control points, polylines none.
+ */
+export interface CompoundRoutedBufferLayoutResult extends CompoundBufferLayoutResult {
+  bendStart: Uint32Array;
+  bendLen: Uint32Array;
+  bendX: Float64Array;
+  bendY: Float64Array;
+  totalBends: number;
+}
+
+export interface CompoundLayoutOptions extends LayoutOptions {
+  groupPadding?: number;
+  groupHeaderHeight?: number;
 }
 
 export function initStratum(
@@ -102,8 +149,33 @@ export function layoutBuffers(
   heights: Float64Array,
   edgeSrc: Uint32Array,
   edgeTgt: Uint32Array,
-  options?: LayoutOptions & { constraints?: Uint8Array | null }
+  options?: LayoutOptions & {
+    constraints?: Uint8Array | null;
+    /** One label size per edge; layer gaps grow to fit them. */
+    labelWidths?: Float64Array | null;
+    labelHeights?: Float64Array | null;
+  }
 ): BufferLayoutResult;
+
+/** `parentIdx` holds the index of each node's container, or -1 for the top level. */
+export function layoutCompoundBuffers(
+  widths: Float64Array,
+  heights: Float64Array,
+  parentIdx: Int32Array,
+  edgeSrc: Uint32Array,
+  edgeTgt: Uint32Array,
+  options?: CompoundLayoutOptions
+): CompoundBufferLayoutResult;
+
+/** `layoutCompoundBuffers` plus a route for every edge. */
+export function layoutCompoundRoutedBuffers(
+  widths: Float64Array,
+  heights: Float64Array,
+  parentIdx: Int32Array,
+  edgeSrc: Uint32Array,
+  edgeTgt: Uint32Array,
+  options?: CompoundLayoutOptions
+): CompoundRoutedBufferLayoutResult;
 
 export function layout(
   nodes: NodeInput[],
@@ -114,10 +186,8 @@ export function layout(
 export function layoutCompound(
   nodes: (NodeInput & { parentId?: string | number })[],
   edges: EdgeInput[],
-  options?: LayoutOptions & {
+  options?: CompoundLayoutOptions & {
     parentKey?: string;
-    groupPadding?: number;
-    groupHeaderHeight?: number;
     relativeChildren?: boolean;
   }
 ): LayoutResult;

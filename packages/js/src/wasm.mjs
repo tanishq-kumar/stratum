@@ -71,6 +71,10 @@ export function parseConstraint(v) {
   return CONSTRAINT_MAP[k];
 }
 
+// Sizes of the core's `StratumOptions` and `StratumBounds` C structs.
+const OPTIONS_BYTES = 56;
+const BOUNDS_BYTES = 32;
+
 function checkedAlloc(exports, bytes, align) {
   if (bytes <= 0) return 0;
   const ptr = exports.blood_alloc(bytes, align);
@@ -106,6 +110,32 @@ class WasmArena {
     this.pBy = 0;
 
     this.pMetrics = checkedAlloc(exports, 3 * 8, 8);
+
+    // Only used with edge labels: `stratum_layout_ex` takes and returns C structs.
+    this.lCap = 0;
+    this.pLw = 0;
+    this.pLh = 0;
+    this.pLo = 0;
+    this.pHi = 0;
+    this.pOpts = checkedAlloc(exports, OPTIONS_BYTES, 8);
+    this.pBounds = checkedAlloc(exports, BOUNDS_BYTES, 8);
+  }
+
+  ensureLabels(m) {
+    if (m <= this.lCap) return;
+    const { blood_free } = this.exports;
+    if (this.lCap > 0) {
+      blood_free(this.pLw, this.lCap * 8);
+      blood_free(this.pLh, this.lCap * 8);
+      blood_free(this.pLo, this.lCap * 8);
+      blood_free(this.pHi, this.lCap * 8);
+    }
+    const cap = Math.max(m, 64);
+    this.pLw = checkedAlloc(this.exports, cap * 8, 8);
+    this.pLh = checkedAlloc(this.exports, cap * 8, 8);
+    this.pLo = checkedAlloc(this.exports, cap * 8, 8);
+    this.pHi = checkedAlloc(this.exports, cap * 8, 8);
+    this.lCap = cap;
   }
 
   ensureNodes(n) {
@@ -262,8 +292,17 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const constraints = options.constraints ?? null;
   const hasConstraints = constraints != null && constraints.length === n;
 
+  const labelWidths = options.labelWidths ?? null;
+  const labelHeights = options.labelHeights ?? null;
+  const hasLabels = labelWidths != null || labelHeights != null;
+  if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
+    throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
+  }
+  const useEx = hasLabels && m > 0;
+
   arena.ensureNodes(n);
   arena.ensureEdges(m);
+  if (useEx) arena.ensureLabels(m);
   if (m > 0) {
     new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
     new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
@@ -280,47 +319,106 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
     new Uint8Array(buf, arena.pC, n).set(constraints);
   }
 
-  const status = exports.stratum_layout_wasm(
-    arena.pW,
-    n,
-    arena.pH,
-    n,
-    arena.pSrc,
-    m,
-    arena.pTgt,
-    m,
-    hasConstraints ? arena.pC : 0,
-    hasConstraints ? n : 0,
-    dir,
-    layering,
-    placement,
-    sweeps,
-    snn,
-    sbl,
-    padding,
-    routing,
-    seed,
-    arena.pOx,
-    n,
-    arena.pOy,
-    n,
-    arena.pBs,
-    m,
-    arena.pBl,
-    m,
-    arena.pBx,
-    bendCap,
-    arena.pBy,
-    bendCap,
-    arena.pMetrics,
-    3,
-  );
-  if (status !== 0) {
-    throw new Error(`stratum_layout_wasm failed with status ${status}`);
+  let status;
+  let res;
+  if (useEx) {
+    new Float64Array(buf, arena.pLw, m).set(labelWidths);
+    new Float64Array(buf, arena.pLh, m).set(labelHeights);
+    const view = new DataView(buf);
+    view.setUint32(arena.pOpts, dir, true);
+    view.setUint32(arena.pOpts + 4, layering, true);
+    view.setUint32(arena.pOpts + 8, placement, true);
+    view.setUint32(arena.pOpts + 12, sweeps, true);
+    view.setFloat64(arena.pOpts + 16, snn, true);
+    view.setFloat64(arena.pOpts + 24, sbl, true);
+    view.setFloat64(arena.pOpts + 32, padding, true);
+    view.setUint32(arena.pOpts + 40, routing, true);
+    view.setBigUint64(arena.pOpts + 48, BigInt(seed), true);
+    exports.stratum_layout_ex(
+      arena.pBounds, // the returned struct
+      arena.pW,
+      n,
+      arena.pH,
+      n,
+      arena.pSrc,
+      m,
+      arena.pTgt,
+      m,
+      hasConstraints ? arena.pC : 0,
+      hasConstraints ? n : 0,
+      arena.pLw,
+      m,
+      arena.pLh,
+      m,
+      arena.pOpts,
+      arena.pOx,
+      n,
+      arena.pOy,
+      n,
+      arena.pBs,
+      m,
+      arena.pBl,
+      m,
+      arena.pBx,
+      bendCap,
+      arena.pBy,
+      bendCap,
+      arena.pLo,
+      m,
+      arena.pHi,
+      m,
+    );
+    // Re-read memory.buffer in case WASM memory grew during layout!
+    const bounds = new DataView(exports.memory.buffer, arena.pBounds, BOUNDS_BYTES);
+    res = {
+      width: bounds.getFloat64(0, true),
+      height: bounds.getFloat64(8, true),
+      totalBends: Number(bounds.getBigUint64(16, true)),
+    };
+    status = bounds.getInt32(24, true);
+  } else {
+      status = exports.stratum_layout_wasm(
+        arena.pW,
+        n,
+        arena.pH,
+        n,
+        arena.pSrc,
+        m,
+        arena.pTgt,
+        m,
+        hasConstraints ? arena.pC : 0,
+        hasConstraints ? n : 0,
+        dir,
+        layering,
+        placement,
+        sweeps,
+        snn,
+        sbl,
+        padding,
+        routing,
+        seed,
+        arena.pOx,
+        n,
+        arena.pOy,
+        n,
+        arena.pBs,
+        m,
+        arena.pBl,
+        m,
+        arena.pBx,
+        bendCap,
+        arena.pBy,
+        bendCap,
+        arena.pMetrics,
+        3,
+      );
+    // Re-read memory.buffer in case WASM memory grew during layout!
+    const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
+    res = { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
   }
-  // Re-read memory.buffer in case WASM memory grew during layout!
-  const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
-  const res = { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
+  if (status !== 0) {
+    throw new Error(`stratum_layout_${useEx ? "ex" : "wasm"} failed with status ${status}`);
+  }
   if (res.totalBends > bendCap) {
     throw new Error(`${res.totalBends} bends do not fit the buffer of ${bendCap}`);
   }
@@ -333,7 +431,15 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const bendX = new Float64Array(outBuf, arena.pBx, res.totalBends).slice();
   const bendY = new Float64Array(outBuf, arena.pBy, res.totalBends).slice();
 
+  const labelGaps = useEx
+    ? {
+        labelLo: new Float64Array(outBuf, arena.pLo, m).slice(),
+        labelHi: new Float64Array(outBuf, arena.pHi, m).slice(),
+      }
+    : {};
+
   return {
+    ...labelGaps,
     x,
     y,
     bendStart,
@@ -350,10 +456,27 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
  * Native Blood WASM hierarchical compound layout over flat TypedArrays (`parentIdx`: Int32Array, -1 = root).
  */
 export function layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options = {}) {
+  return runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, false);
+}
+
+/**
+ * `layoutCompoundBuffers` plus a route for every edge, as `bendStart`/`bendLen`/`bendX`/`bendY`.
+ * An orthogonal route starts and ends on the borders of its two nodes.
+ */
+export function layoutCompoundRoutedBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options = {}) {
+  return runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, true);
+}
+
+function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, routed) {
   const n = widths.length;
   const m = edgeSrc.length;
+  if (routed) {
+    if (heights.length !== n) throw new Error(`widths (${n}) and heights (${heights.length}) mismatch`);
+    if (parentIdx.length !== n) throw new Error(`widths (${n}) and parentIdx (${parentIdx.length}) mismatch`);
+    if (edgeTgt.length !== m) throw new Error(`edgeSrc (${m}) and edgeTgt (${edgeTgt.length}) mismatch`);
+  }
   if (n === 0) {
-    return {
+    const empty = {
       x: new Float64Array(0),
       y: new Float64Array(0),
       width: new Float64Array(0),
@@ -361,35 +484,63 @@ export function layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeT
       totalWidth: 0,
       totalHeight: 0,
     };
+    if (!routed) return empty;
+    return {
+      ...empty,
+      bendStart: new Uint32Array(m),
+      bendLen: new Uint32Array(m),
+      bendX: new Float64Array(0),
+      bendY: new Float64Array(0),
+      totalBends: 0,
+    };
   }
 
   const { exports } = getWasmRuntime();
-  const { blood_free } = exports;
-  let pW = 0, pH = 0, pP = 0, pSrc = 0, pTgt = 0;
-  let pOx = 0, pOy = 0, pOw = 0, pOh = 0, pMetrics = 0;
+  const blocks = [];
+  const alloc = (count, size) => {
+    const bytes = count * size;
+    const ptr = checkedAlloc(exports, bytes, size);
+    if (ptr) blocks.push([ptr, bytes]);
+    return ptr;
+  };
 
   try {
-    pW = checkedAlloc(exports, n * 8, 8);
-    pH = checkedAlloc(exports, n * 8, 8);
-    pP = checkedAlloc(exports, n * 4, 4);
-    pSrc = m > 0 ? checkedAlloc(exports, m * 4, 4) : 0;
-    pTgt = m > 0 ? checkedAlloc(exports, m * 4, 4) : 0;
-    pOx = checkedAlloc(exports, n * 8, 8);
-    pOy = checkedAlloc(exports, n * 8, 8);
-    pOw = checkedAlloc(exports, n * 8, 8);
-    pOh = checkedAlloc(exports, n * 8, 8);
-    pMetrics = checkedAlloc(exports, 2 * 8, 8);
+    const pW = alloc(n, 8);
+    const pH = alloc(n, 8);
+    const pP = alloc(n, 4);
+    const pSrc = alloc(m, 4);
+    const pTgt = alloc(m, 4);
+    const pOx = alloc(n, 8);
+    const pOy = alloc(n, 8);
+    const pOw = alloc(n, 8);
+    const pOh = alloc(n, 8);
+    const pMetrics = alloc(3, 8);
 
-    const buf = exports.memory.buffer;
-    new Float64Array(buf, pW, n).set(widths);
-    new Float64Array(buf, pH, n).set(heights);
+    let buf = exports.memory.buffer;
     new Int32Array(buf, pP, n).set(parentIdx);
     if (m > 0) {
       new Uint32Array(buf, pSrc, m).set(edgeSrc);
       new Uint32Array(buf, pTgt, m).set(edgeTgt);
     }
+    const bendArgs = [];
+    let bendCap = 0;
+    let pBs = 0, pBl = 0, pBx = 0, pBy = 0;
+    if (routed) {
+      bendCap = Number(exports.stratum_max_bends_compound(pP, n, pSrc, m, pTgt, m));
+      pBs = alloc(m, 4);
+      pBl = alloc(m, 4);
+      pBx = alloc(bendCap, 8);
+      pBy = alloc(bendCap, 8);
+      bendArgs.push(pBs, m, pBl, m, pBx, bendCap, pBy, bendCap);
+    }
 
-    const status = exports.stratum_layout_compound_wasm(
+    // Allocating may grow WASM memory, so take the buffer again.
+    buf = exports.memory.buffer;
+    new Float64Array(buf, pW, n).set(widths);
+    new Float64Array(buf, pH, n).set(heights);
+
+    const name = routed ? "stratum_layout_compound_routed_wasm" : "stratum_layout_compound_wasm";
+    const status = exports[name](
       pW,
       n,
       pH,
@@ -418,16 +569,17 @@ export function layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeT
       n,
       pOh,
       n,
+      ...bendArgs,
       pMetrics,
-      2,
+      3,
     );
     if (status !== 0) {
-      throw new Error(`stratum_layout_compound_wasm failed with status ${status}`);
+      throw new Error(`${name} failed with status ${status}`);
     }
 
     const outBuf = exports.memory.buffer;
-    const metrics = new Float64Array(outBuf, pMetrics, 2);
-    return {
+    const metrics = new Float64Array(outBuf, pMetrics, 3);
+    const res = {
       x: new Float64Array(outBuf, pOx, n).slice(),
       y: new Float64Array(outBuf, pOy, n).slice(),
       width: new Float64Array(outBuf, pOw, n).slice(),
@@ -435,16 +587,18 @@ export function layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeT
       totalWidth: metrics[0],
       totalHeight: metrics[1],
     };
+    if (!routed) return res;
+    const totalBends = Math.round(metrics[2]);
+    if (totalBends > bendCap) {
+      throw new Error(`${totalBends} bends do not fit the buffer of ${bendCap}`);
+    }
+    res.bendStart = new Uint32Array(outBuf, pBs, m).slice();
+    res.bendLen = new Uint32Array(outBuf, pBl, m).slice();
+    res.bendX = new Float64Array(outBuf, pBx, totalBends).slice();
+    res.bendY = new Float64Array(outBuf, pBy, totalBends).slice();
+    res.totalBends = totalBends;
+    return res;
   } finally {
-    if (pW) blood_free(pW, n * 8);
-    if (pH) blood_free(pH, n * 8);
-    if (pP) blood_free(pP, n * 4);
-    if (pSrc) blood_free(pSrc, m * 4);
-    if (pTgt) blood_free(pTgt, m * 4);
-    if (pOx) blood_free(pOx, n * 8);
-    if (pOy) blood_free(pOy, n * 8);
-    if (pOw) blood_free(pOw, n * 8);
-    if (pOh) blood_free(pOh, n * 8);
-    if (pMetrics) blood_free(pMetrics, 16);
+    for (const [ptr, bytes] of blocks) exports.blood_free(ptr, bytes);
   }
 }

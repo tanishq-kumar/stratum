@@ -1,0 +1,77 @@
+namespace stratum_core
+
+// Room for edge labels between layers. Each edge's label belongs to one gap: the middle one of
+// those the edge crosses (the one nearer the first layer when there are two middle gaps).
+
+// Clear space kept on each side of a label, along the flow direction.
+const LABEL_GAP_MARGIN: f64 = 4.0
+
+// Index of the layer in front of the gap that holds edge (u, v)'s label. A self-loop, an edge
+// within one layer or an edge with a bad endpoint has none.
+priv fn label_gap(ws: LayoutWorkspace, n: u64, u: u64, v: u64) -> Option<u64> {
+    if u >= n || v >= n || u == v {
+        return .None
+    }
+    let a = ws.layer[u].to_u64()
+    let b = ws.layer[v].to_u64()
+    if a == b {
+        return .None
+    }
+    let lo = if a < b { a } else { b }
+    let hi = if a < b { b } else { a }
+    .Some(lo + (hi - lo - 1u64) / 2u64)
+}
+
+// Fills `ws.layer_gap` for `assign_coordinates`: the layer spacing, widened where a label is larger.
+pub fn reserve_label_gaps(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    num_layers: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    label_w: [f64],
+    label_h: [f64],
+    vertical: bool,
+    spacing: f64,
+) {
+    reset_fill_f64(mut ws.layer_gap, num_layers, spacing)
+    let e: u64 = 0u64
+    while e < label_w.len() {
+        let w = sanitize_non_neg(label_w[e], 0.0)
+        let h = sanitize_non_neg(label_h[e], 0.0)
+        if w > 0.0 && h > 0.0 {
+            if label_gap(ws, n, edge_src[e].to_u64(), edge_tgt[e].to_u64()) is .Some(g) {
+                let need = (if vertical { h } else { w }) + 2.0 * LABEL_GAP_MARGIN
+                if need > ws.layer_gap[g] {
+                    ws.layer_gap[g] = need
+                }
+            }
+        }
+        e = e + 1u64
+    }
+}
+
+// Writes each edge's label gap in final flow-axis coordinates, after `assign_coordinates`.
+pub fn write_label_gaps(
+    ws: LayoutWorkspace,
+    n: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    total_prim: f64,
+    reverse: bool,
+    mut out_lo: [f64],
+    mut out_hi: [f64],
+) {
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        out_lo[e] = 0.0
+        out_hi[e] = 0.0
+        if label_gap(ws, n, edge_src[e].to_u64(), edge_tgt[e].to_u64()) is .Some(g) {
+            let a = ws.layer_prim_pos[g] + ws.layer_max_prim[g]
+            let b = ws.layer_prim_pos[g + 1u64]
+            out_lo[e] = if reverse { total_prim - b } else { a }
+            out_hi[e] = if reverse { total_prim - a } else { b }
+        }
+        e = e + 1u64
+    }
+}

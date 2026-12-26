@@ -1,6 +1,6 @@
 # Drop-In Migration Guide (`elkjs`, `dagre`, React Flow)
 
-`stratum-layout` ships two optional, zero-dependency compatibility entrypoints (`stratum-layout/elk` and `stratum-layout/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `51.2 KiB` gzipped Blood WebAssembly core.
+`stratum-layout` ships two optional, zero-dependency compatibility entrypoints (`stratum-layout/elk` and `stratum-layout/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `83.2 KiB` gzipped Blood WebAssembly core.
 
 ```bash
 npm install stratum-layout
@@ -44,11 +44,11 @@ const laidOut = await elk.layout({
   - `layered.nodePlacement.strategy` (`BRANDES_KOEPF`, `SIMPLE`)
   - `layered.thoroughness`
 - **Ports & sections**: Resolves port-ID `sources`/`targets`, sets relative `port.x`/`port.y`, and emits `edge.sections` (`startPoint`, `bendPoints`, `endPoint`).
-- **Compound containers**: Recursively lays out nested `children` with relative coordinates.
+- **Compound containers**: Recursively lays out nested `children` with relative coordinates, and routes edges across container borders around unrelated nodes and containers.
 
 ### Differences to know
 - Stratum implements the **layered (Sugiyama)** algorithm (`elk.algorithm = "layered"`). Non-layered ELK algorithms (`force`, `stress`, `radial`, `mrtree`) are not supported.
-- Cross-container compound edges currently size and position nested containers cleanly without emitting multi-border `INCLUDE_CHILDREN` bend points (planned for `v0.1.x`).
+- Containers are always laid out together with their children, as with ELK's `INCLUDE_CHILDREN`. Points in `edge.sections` are relative to the innermost container that holds both ends, and `edge.container` names it.
 
 ---
 

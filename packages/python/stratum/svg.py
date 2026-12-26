@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Mapping
 from html import escape
 from typing import Any
+
+from stratum.labels import label_lines, label_text
 
 _THEMES: dict[str, dict[str, str]] = {
     "blood": {
@@ -46,6 +49,34 @@ _THEMES: dict[str, dict[str, str]] = {
 }
 
 
+def _label_text_elements(
+    text: str, x: float, y: float, width: float, height: float, fill: str
+) -> str:
+    """Draw label text one line under the other, in a font small enough to stay in its box."""
+    lines = label_lines(text)
+    line_height = min(14.0, height / len(lines)) if len(lines) > 1 else 14.0
+    font_size = min(11.0, line_height * 11.0 / 14.0)
+    # Monospace advance widths: 0.6 em, and 1 em for East Asian wide characters and emoji.
+    ems = max(
+        sum(1.0 if unicodedata.east_asian_width(c) in "WF" else 0.6 for c in line) for line in lines
+    )
+    if ems * font_size > width:
+        font_size = max(width - 4.0, 0.0) / ems
+    cx = x + width * 0.5
+    attrs = (
+        f'text-anchor="middle" fill="{fill}" font-family="monospace" font-size="{font_size:.3g}"'
+    )
+    if len(lines) == 1:
+        baseline = y + height * 0.5 + 4.0
+        return f'  <text x="{cx:.1f}" y="{baseline:.1f}" {attrs}>{escape(text)}</text>'
+    first = y + height * 0.5 - line_height * (len(lines) - 1) * 0.5 + font_size * 4.0 / 11.0
+    spans = "".join(
+        f'<tspan x="{cx:.1f}" y="{first + i * line_height:.1f}">{escape(line)}</tspan>'
+        for i, line in enumerate(lines)
+    )
+    return f"  <text {attrs}>{spans}</text>"
+
+
 def to_svg(
     result: Mapping[str, Any],
     *,
@@ -65,6 +96,19 @@ def to_svg(
     height = max(height, 64.0)
 
     node_by_id: dict[str, Mapping[str, Any]] = {str(n["id"]): n for n in nodes}
+
+    # A layout with an offset or pinned nodes can put labels outside its width and height.
+    shift_x = shift_y = padding
+    boxes = [e["label_position"] for e in edges if e.get("label_position") is not None]
+    if boxes:
+        left = min(0.0, min(float(b["x"]) for b in boxes))
+        top = min(0.0, min(float(b["y"]) for b in boxes))
+        right = max(float(b["x"]) + float(b["width"]) for b in boxes)
+        bottom = max(float(b["y"]) + float(b["height"]) for b in boxes)
+        width = max(width, right + padding * 2.0) - left
+        height = max(height, bottom + padding * 2.0) - top
+        shift_x -= left
+        shift_y -= top
     lines: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.1f}" height="{height:.1f}" '
         f'viewBox="0 0 {width:.1f} {height:.1f}">',
@@ -75,7 +119,7 @@ def to_svg(
         "  </marker>",
         "</defs>",
         f'<rect width="{width:.1f}" height="{height:.1f}" fill="{palette["bg"]}"/>',
-        f'<g transform="translate({padding:.1f},{padding:.1f})">',
+        f'<g transform="translate({shift_x:.1f},{shift_y:.1f})">',
     ]
 
     # 1. Compound group containers behind regular nodes
@@ -152,15 +196,12 @@ def to_svg(
         ly = float(lp["y"])
         lw = float(lp["width"])
         lh = float(lp["height"])
-        text = escape(str(edge.get("label", "")))
+        text = label_text(edge.get("label")) or ""
         lines.append(
             f'  <rect x="{lx:.1f}" y="{ly:.1f}" width="{lw:.1f}" height="{lh:.1f}" rx="4" '
             f'fill="{palette["label_bg"]}" stroke="{palette["edge"]}" stroke-width="1"/>'
         )
-        lines.append(
-            f'  <text x="{lx + lw * 0.5:.1f}" y="{ly + lh * 0.5 + 4.0:.1f}" text-anchor="middle" '
-            f'fill="{palette["label_text"]}" font-family="monospace" font-size="11">{text}</text>'
-        )
+        lines.append(_label_text_elements(text, lx, ly, lw, lh, palette["label_text"]))
 
     lines.append("</g>")
     lines.append("</svg>")

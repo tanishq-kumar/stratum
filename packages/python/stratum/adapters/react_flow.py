@@ -124,7 +124,7 @@ def react_flow(
         if e.get("targetHandle") is not None:
             ge["targetHandle"] = str(e["targetHandle"])
         if e.get("label") is not None:
-            ge["label"] = str(e["label"])
+            ge["label"] = e["label"]
         if e.get("labelWidth") is not None:
             ge["labelWidth"] = float(e["labelWidth"])
         if e.get("labelHeight") is not None:

@@ -6,11 +6,15 @@ import {
   initStratum,
   layoutBuffers,
   layoutCompoundBuffers,
+  layoutCompoundRoutedBuffers,
   parseConstraint,
+  parseDirection,
+  parseRouting,
   stratumVersion,
 } from "./wasm.mjs";
+import { coverLabels, labelSize, placeEdgeLabel } from "./labels.mjs";
 
-export { initStratum, layoutBuffers, layoutCompoundBuffers, stratumVersion };
+export { initStratum, layoutBuffers, layoutCompoundBuffers, layoutCompoundRoutedBuffers, stratumVersion };
 
 const PORT_SIDE_ALIASES = {
   N: "NORTH",
@@ -132,6 +136,8 @@ export function layout(nodes, edges, options = {}) {
   const edgeSrc = new Uint32Array(m);
   const edgeTgt = new Uint32Array(m);
   const edgeIds = new Array(m);
+  const labelSizes = new Array(m).fill(null);
+  let hasLabels = false;
 
   for (let i = 0; i < m; i++) {
     const e = edges[i];
@@ -142,11 +148,15 @@ export function layout(nodes, edges, options = {}) {
     edgeSrc[i] = s;
     edgeTgt[i] = t;
     edgeIds[i] = String(e.id ?? `e${i}`);
+    labelSizes[i] = labelSize(e.label, e.label_width ?? e.labelWidth, e.label_height ?? e.labelHeight);
+    if (labelSizes[i]) hasLabels = true;
   }
 
   const res = layoutBuffers(widths, heights, edgeSrc, edgeTgt, {
     ...options,
     constraints: hasConstraints ? constraints : null,
+    labelWidths: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[0] ?? 0) : null,
+    labelHeights: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[1] ?? 0) : null,
   });
 
   const [ox, oy] = options.offset ?? [0, 0];
@@ -172,6 +182,11 @@ export function layout(nodes, edges, options = {}) {
     }
     outNodes[i] = entry;
   }
+
+  const direction = parseDirection(options.direction ?? "RIGHT");
+  const vertical = direction === 2 || direction === 3;
+  const obstacles = hasLabels ? outNodes.map((p) => [p.x, p.y, p.width, p.height]) : null;
+  const center = (i) => [outNodes[i].x + outNodes[i].width * 0.5, outNodes[i].y + outNodes[i].height * 0.5];
 
   const outEdges = new Array(m);
   for (let i = 0; i < m; i++) {
@@ -200,15 +215,32 @@ export function layout(nodes, edges, options = {}) {
         if (anchored.targetPoint) edgeOut.targetPoint = anchored.targetPoint;
       }
     }
+    if (labelSizes[i]) {
+      const [lw, lh] = labelSizes[i];
+      const polyline = [
+        edgeOut.sourcePoint ?? center(edgeSrc[i]),
+        ...edgeOut.bends,
+        edgeOut.targetPoint ?? center(edgeTgt[i]),
+      ];
+      const shift = vertical ? oy : ox;
+      const lo = res.labelLo[i];
+      const hi = res.labelHi[i];
+      const gap = hi > lo ? [lo + shift, hi + shift] : null;
+      const placed = placeEdgeLabel(polyline, lw, lh, obstacles, { vertical, gap });
+      obstacles.push([placed.x, placed.y, placed.width, placed.height]);
+      edgeOut.labelPosition = placed;
+    }
     outEdges[i] = edgeOut;
   }
 
-  return {
-    nodes: outNodes,
-    edges: outEdges,
-    width: res.width,
-    height: res.height,
-  };
+  let { width, height } = res;
+  if (hasLabels) {
+    const padding = Number(options.padding ?? 12.0);
+    const usable = Number.isFinite(padding) && padding >= 0 ? padding : 12.0;
+    [width, height] = coverLabels(outNodes, outEdges, [width, height], [ox, oy], usable);
+  }
+
+  return { nodes: outNodes, edges: outEdges, width, height };
 }
 
 function resolveReactFlowSize(node, defaultW, defaultH) {
@@ -224,6 +256,12 @@ function resolveReactFlowSize(node, defaultW, defaultH) {
   return [defaultW, defaultH];
 }
 
+/**
+ * Nested container layout. With orthogonal routing every edge gets a route that crosses container
+ * borders but never passes through an unrelated node or container: `sourcePoint` and `targetPoint`
+ * are on the borders of its two nodes and `bends` are the turns between them, in absolute canvas
+ * coordinates.
+ */
 export function layoutCompound(nodes, edges, options = {}) {
   if (!nodes || nodes.length === 0) {
     return { nodes: [], edges: [], width: 0, height: 0 };
@@ -247,7 +285,7 @@ export function layoutCompound(nodes, edges, options = {}) {
   }
   for (let i = 0; i < n; i++) {
     const pid = nodes[i][parentKey];
-    if (pid != null && idToIdx.has(String(pid))) {
+    if (pid != null && idToIdx.has(String(pid)) && idToIdx.get(String(pid)) !== i) {
       parentIdx[i] = idToIdx.get(String(pid));
     }
   }
@@ -263,7 +301,7 @@ export function layoutCompound(nodes, edges, options = {}) {
     edgeTgt[i] = t;
   }
 
-  const res = layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options);
+  const res = layoutCompoundRoutedBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options);
   const [ox, oy] = options.offset ?? [0, 0];
   const outNodes = new Array(n);
   for (let i = 0; i < n; i++) {
@@ -278,12 +316,26 @@ export function layoutCompound(nodes, edges, options = {}) {
       height: res.height[i],
     };
   }
-  const outEdges = edges.map((e, idx) => ({
-    id: String(e.id ?? `e${idx}`),
-    source: String(e.source),
-    target: String(e.target),
-    bends: [],
-  }));
+  const orthogonal = parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL") === 0;
+  const outEdges = edges.map((e, idx) => {
+    const points = [];
+    const start = res.bendStart[idx];
+    for (let k = start; k < start + res.bendLen[idx]; k++) {
+      points.push([res.bendX[k] + ox, res.bendY[k] + oy]);
+    }
+    const out = {
+      id: String(e.id ?? `e${idx}`),
+      source: String(e.source),
+      target: String(e.target),
+      bends: points,
+    };
+    if (orthogonal && points.length > 0) {
+      out.bends = points.slice(1, -1);
+      out.sourcePoint = points[0];
+      out.targetPoint = points[points.length - 1];
+    }
+    return out;
+  });
   return { nodes: outNodes, edges: outEdges, width: res.totalWidth, height: res.totalHeight };
 }
 
@@ -321,6 +373,10 @@ export function reactFlow(nodes, edges, options = {}) {
     if (e.targetHandle != null) out.targetHandle = String(e.targetHandle);
     if (e.sourcePort != null) out.sourcePort = String(e.sourcePort);
     if (e.targetPort != null) out.targetPort = String(e.targetPort);
+    // A React element label has no text to measure; give it `labelWidth` and `labelHeight`.
+    if (e.label != null) out.label = e.label;
+    if (e.labelWidth != null) out.labelWidth = Number(e.labelWidth);
+    if (e.labelHeight != null) out.labelHeight = Number(e.labelHeight);
     return out;
   });
 
@@ -355,6 +411,11 @@ export function reactFlow(nodes, edges, options = {}) {
         : { ...e };
     if (re?.sourcePoint) out.sourcePoint = { x: re.sourcePoint[0], y: re.sourcePoint[1] };
     if (re?.targetPoint) out.targetPoint = { x: re.targetPoint[0], y: re.targetPoint[1] };
+    if (re?.labelPosition) {
+      out.labelX = re.labelPosition.cx;
+      out.labelY = re.labelPosition.cy;
+      out.labelPosition = re.labelPosition;
+    }
     return out;
   });
 

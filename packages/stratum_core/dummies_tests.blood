@@ -26,13 +26,13 @@ test "dummies: 3-layer bypass edge routes around middle node without intersectin
     let res = layout_flat(w, h, src, tgt, default_options(), mut ox, mut oy, mut bs, mut bl, mut bx, mut by)
     assert res.status == 0i32
 
-    // Edge 3 (0 -> 3) spans layers 0 -> 3 so it must have exactly 2 dummy waypoints.
-    assert bl[3u64] == 2u32
+    // Edge 3 (0 -> 3) leaves the line of nodes and comes back to it, with two bends each time.
+    assert bl[3u64] == 4u32
     let start = bs[3u64].to_u64()
     let d0x = bx[start]
     let d0y = by[start]
-    let d1x = bx[start + 1u64]
-    let d1y = by[start + 1u64]
+    let d1x = bx[start + 2u64]
+    let d1y = by[start + 2u64]
 
     // Dummy waypoints must advance monotonically along X and stay strictly outside all real nodes!
     assert d0x < d1x
