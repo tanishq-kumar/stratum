@@ -1,0 +1,251 @@
+namespace stratum_core
+
+// Tests for routing long edges without dummy nodes around the nodes in between.
+
+struct DetourCase {
+    w: Vec<f64>
+    h: Vec<f64>
+    src: Vec<u32>
+    tgt: Vec<u32>
+}
+
+struct DetourRun {
+    ws: LayoutWorkspace
+    bounds: StratumBounds
+    cap: u64
+    x: Vec<f64>
+    y: Vec<f64>
+    bend_start: Vec<u32>
+    bend_len: Vec<u32>
+    bend_x: Vec<f64>
+    bend_y: Vec<f64>
+}
+
+// `layers` layers of `width` nodes in different sizes. Every node leads to the next layer, and
+// every `every`-th node also has an edge that skips a varying number of layers.
+priv fn detour_case(layers: u64, width: u64, every: u64) -> DetourCase {
+    let n = layers * width
+    let g = DetourCase { w: [], h: [], src: [], tgt: [] }
+    let i: u64 = 0u64
+    while i < n {
+        g.w.push((40u64 + i * 7u64 % 60u64).to_f64())
+        g.h.push((20u64 + i * 13u64 % 50u64).to_f64())
+        if i + width < n {
+            g.src.push(i.to_u32())
+            g.tgt.push((i + width).to_u32())
+        }
+        let far = i + (6u64 + i % 90u64) * width + i % width
+        if i % every == 0u64 && far < n {
+            g.src.push(i.to_u32())
+            g.tgt.push(far.to_u32())
+        }
+        i = i + 1u64
+    }
+    // Two parallel edges and one that closes a cycle.
+    let last = (n - 1u64).to_u32()
+    g.src.push(0u32)
+    g.tgt.push(last)
+    g.src.push(0u32)
+    g.tgt.push(last)
+    g.src.push(last)
+    g.tgt.push(1u32)
+    g
+}
+
+priv fn run_detours(g: DetourCase, constraints: [u8], opts: StratumOptions) -> DetourRun {
+    let n = g.w.len()
+    let m = g.src.len()
+    let cap = max_bend_count(n, g.src, g.tgt)
+    let ws = workspace_new()
+    let x = Vec.filled<f64>(n, 0.0)
+    let y = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(cap, 0.0)
+    let by = Vec.filled<f64>(cap, 0.0)
+    let bounds = layout_flat_constrained_with_workspace(
+        mut ws, g.w, g.h, g.src, g.tgt, constraints, opts, mut x, mut y, mut bs, mut bl, mut bx, mut by
+    )
+    DetourRun {
+        ws: ws,
+        bounds: bounds,
+        cap: cap,
+        x: x,
+        y: y,
+        bend_start: bs,
+        bend_len: bl,
+        bend_x: bx,
+        bend_y: by,
+    }
+}
+
+// True if the line enters the box. Touching its border does not count.
+priv fn line_enters_box(ax: f64, ay: f64, bx: f64, by: f64, x: f64, y: f64, w: f64, h: f64) -> bool {
+    let eps = 1e-6
+    let t0: f64 = 0.0
+    let t1: f64 = 1.0
+    let axis: u64 = 0u64
+    while axis < 2u64 {
+        let a = if axis == 0u64 { ax } else { ay }
+        let d = if axis == 0u64 { bx - ax } else { by - ay }
+        let lo = if axis == 0u64 { x + eps } else { y + eps }
+        let hi = if axis == 0u64 { x + w - eps } else { y + h - eps }
+        if d == 0.0 {
+            if a <= lo || a >= hi {
+                return false
+            }
+        } else {
+            let p = (lo - a) / d
+            let q = (hi - a) / d
+            t0 = max_f64(t0, min_f64(p, q))
+            t1 = min_f64(t1, max_f64(p, q))
+        }
+        axis = axis + 1u64
+    }
+    t0 < t1
+}
+
+// How many times the edges without dummies run through a node that is not one of their ends.
+priv fn count_node_hits(g: DetourCase, r: DetourRun) -> u64 {
+    let hits: u64 = 0u64
+    let e: u64 = 0u64
+    while e < g.src.len() {
+        if r.ws.edge_dummy_start[e] == NO_DUMMIES {
+            let u = g.src[e].to_u64()
+            let v = g.tgt[e].to_u64()
+            let ax = r.x[u] + g.w[u] * 0.5
+            let ay = r.y[u] + g.h[u] * 0.5
+            let start = r.bend_start[e].to_u64()
+            let len = r.bend_len[e].to_u64()
+            let k: u64 = 0u64
+            while k <= len {
+                let bx = if k < len { r.bend_x[start + k] } else { r.x[v] + g.w[v] * 0.5 }
+                let by = if k < len { r.bend_y[start + k] } else { r.y[v] + g.h[v] * 0.5 }
+                let i: u64 = 0u64
+                while i < g.w.len() {
+                    if i != u && i != v && line_enters_box(ax, ay, bx, by, r.x[i], r.y[i], g.w[i], g.h[i]) {
+                        hits = hits + 1u64
+                    }
+                    i = i + 1u64
+                }
+                ax = bx
+                ay = by
+                k = k + 1u64
+            }
+        }
+        e = e + 1u64
+    }
+    hits
+}
+
+priv fn check_detours(g: DetourCase, constraints: [u8], opts: StratumOptions) {
+    let r = run_detours(g, constraints, opts)
+    assert r.bounds.status == 0i32
+    assert r.ws.capped_edges > 10u64
+    assert r.bounds.total_bends <= r.cap
+    assert count_node_hits(g, r) == 0u64
+    let b: u64 = 0u64
+    while b < r.bounds.total_bends {
+        assert r.bend_x[b] >= 0.0 && r.bend_x[b] <= r.bounds.width
+        assert r.bend_y[b] >= 0.0 && r.bend_y[b] <= r.bounds.height
+        b = b + 1u64
+    }
+}
+
+test "detours: long edges avoid all nodes over 2,048 nodes in every direction and routing" {
+    let g = detour_case(150u64, 14u64, 40u64)
+    assert g.w.len() > 2048u64
+    let none: Vec<u8> = []
+    let i: u64 = 0u64
+    while i < 12u64 {
+        let opts = default_options()
+        opts.direction = (i % 4u64).to_u32()
+        opts.edge_routing = (i % 3u64).to_u32()
+        opts.layering = (i / 2u64 % 2u64).to_u32()
+        opts.node_placement = (i / 4u64 % 2u64).to_u32()
+        check_detours(g, none, opts)
+        i = i + 1u64
+    }
+}
+
+test "detours: wide layers, no spacing, no padding and layer constraints" {
+    let g = detour_case(30u64, 70u64, 25u64)
+    let none: Vec<u8> = []
+    let opts = default_options()
+    check_detours(g, none, opts)
+    opts.padding = 0.0
+    check_detours(g, none, opts)
+    opts.spacing_node_node = 0.0
+    opts.spacing_between_layers = 0.0
+    check_detours(g, none, opts)
+
+    // Put some nodes in the first and the last layer, whichever way their edges point.
+    let constraints = Vec.filled<u8>(g.w.len(), 0u8)
+    let i: u64 = 0u64
+    while i < constraints.len() {
+        if i % 97u64 == 0u64 {
+            constraints[i] = (1u64 + i % 2u64).to_u8()
+        }
+        i = i + 1u64
+    }
+    check_detours(g, constraints, default_options())
+}
+
+test "detours: bends fit the bound when nearly every edge is long" {
+    // A chain with an edge over 30 layers from every node.
+    let n: u64 = 2100u64
+    let g = DetourCase { w: Vec.filled<f64>(n, 50.0), h: Vec.filled<f64>(n, 30.0), src: [], tgt: [] }
+    let i: u64 = 0u64
+    while i + 1u64 < n {
+        g.src.push(i.to_u32())
+        g.tgt.push((i + 1u64).to_u32())
+        let k: u64 = 30u64
+        while k < 34u64 && i + k < n {
+            g.src.push(i.to_u32())
+            g.tgt.push((i + k).to_u32())
+            k = k + 1u64
+        }
+        i = i + 1u64
+    }
+    let none: Vec<u8> = []
+    let r = run_detours(g, none, default_options())
+    assert r.bounds.status == 0i32
+    assert r.ws.capped_edges > 3u64 * n
+    assert r.bounds.total_bends <= r.cap
+}
+
+test "detours: graphs of 2,048 nodes keep the plain route for edges over the dummy limit" {
+    let n: u64 = 2048u64
+    let g = DetourCase { w: Vec.filled<f64>(n, 50.0), h: Vec.filled<f64>(n, 30.0), src: [], tgt: [] }
+    let i: u64 = 0u64
+    while i + 1u64 < n {
+        g.src.push(i.to_u32())
+        g.tgt.push((i + 1u64).to_u32())
+        i = i + 1u64
+    }
+    g.src.push(0u32)
+    g.tgt.push(100u32)
+    let none: Vec<u8> = []
+    let r = run_detours(g, none, default_options())
+    assert r.ws.capped_edges == 1u64
+    assert r.bend_len[n - 1u64] == 2u32
+    assert r.cap == n * 2u64 + 16384u64
+}
+
+@budget(max_heap_allocs: 0)
+priv fn rerun_detours(mut r: DetourRun, g: DetourCase, none: [u8]) -> StratumBounds {
+    layout_flat_constrained_with_workspace(
+        mut r.ws, g.w, g.h, g.src, g.tgt, none, default_options(),
+        mut r.x, mut r.y, mut r.bend_start, mut r.bend_len, mut r.bend_x, mut r.bend_y
+    )
+}
+
+test "detours: a warmed workspace makes no heap allocations" {
+    let g = detour_case(150u64, 14u64, 40u64)
+    let none: Vec<u8> = []
+    let r = run_detours(g, none, default_options())
+    let again = rerun_detours(mut r, g, none)
+    assert r.ws.capped_edges > 10u64
+    assert again.status == 0i32
+    assert again.total_bends == r.bounds.total_bends
+}

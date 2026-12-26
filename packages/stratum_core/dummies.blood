@@ -9,6 +9,7 @@ namespace stratum_core
 
 // Bound dummy expansion so mega-graphs with global skip connections stay O(n) time & RAM
 // while all normal/interactive graphs (n <= 2048) get full obstacle-free dummy splitting.
+// Over 2,048 nodes, `detours.blood` routes the edges that get no dummies around the nodes.
 pub fn max_dummies_per_edge(n: u64) -> u64 {
     if n <= 2048u64 { 64u64 } else { 4u64 }
 }
@@ -16,6 +17,9 @@ pub fn max_dummies_per_edge(n: u64) -> u64 {
 pub fn max_dummies_total(n: u64) -> u64 {
     if n <= 2048u64 { 16384u64 } else { 4096u64 }
 }
+
+// `edge_dummy_start` of an edge that skips layers but got no dummy nodes.
+const NO_DUMMIES: u32 = 4294967295
 
 pub fn split_long_edges(
     mut ws: LayoutWorkspace,
@@ -29,6 +33,8 @@ pub fn split_long_edges(
 
     let max_edge_dummies = max_dummies_per_edge(n)
     let max_total_dummies = max_dummies_total(n)
+    let plain: u64 = 0u64
+    let capped: u64 = 0u64
 
     // Pass 1: count total dummy nodes needed.
     let total_dummies: u64 = 0u64
@@ -37,6 +43,7 @@ pub fn split_long_edges(
         let u = edge_src[e].to_u64()
         let v = edge_tgt[e].to_u64()
         if u < n && v < n && u != v {
+            plain = plain + 1u64
             let a = if ws.reversed[e] == 1u8 { v } else { u }
             let b = if ws.reversed[e] == 1u8 { u } else { v }
             if ws.layer[b] > ws.layer[a] + 1u32 {
@@ -45,11 +52,21 @@ pub fn split_long_edges(
                     ws.edge_dummy_start[e] = (n + total_dummies).to_u32()
                     ws.edge_dummy_count[e] = cnt.to_u32()
                     total_dummies = total_dummies + cnt
+                } else {
+                    ws.edge_dummy_start[e] = NO_DUMMIES
+                    capped = capped + 1u64
                 }
+            } else if ws.layer[a] > ws.layer[b] + 1u32 {
+                // Only layer constraints can turn an edge around like this.
+                ws.edge_dummy_start[e] = NO_DUMMIES
+                capped = capped + 1u64
             }
         }
         e = e + 1u64
     }
+
+    ws.plain_edges = plain
+    ws.capped_edges = capped
 
     if total_dummies == 0u64 {
         return n

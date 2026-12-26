@@ -7,6 +7,7 @@ namespace stratum_core
 //   fanned into distinct perpendicular lanes so edges never overlap.
 // - Long edges (dummy_count > 0): emit multi-segment obstacle-free dummy waypoints
 //   in flow order from original edge_src[e] to edge_tgt[e].
+// - Long edges without dummies on graphs over 2,048 nodes: lanes around the nodes (detours.blood).
 // - Short edges (dummy_count == 0):
 //   - edge_routing == 0: Channel-separated orthogonal routing (2 bend points)
 //   - edge_routing == 1: Polyline (0 bend points, or 1 offset midpoint for multi-edges)
@@ -63,10 +64,12 @@ priv fn find_multi_edge_slot(ws: LayoutWorkspace, u: u64, v: u64, eid: u64) -> P
 }
 
 pub fn bend_bound(n: u64, loops: u64, plain: u64) -> u64 {
+    // A long edge without dummies needs 4 bends to go around the nodes in between.
+    let per_plain = if detours_enabled(n) { 4u64 } else { 2u64 }
     let per_edge = plain * max_dummies_per_edge(n)
     let total = max_dummies_total(n)
     let dummies = if per_edge < total { per_edge } else { total }
-    loops * 4u64 + plain * 2u64 + dummies
+    loops * 4u64 + plain * per_plain + dummies
 }
 
 // Most bends `route_edges` can emit for this graph, known before any layout runs. Callers size
@@ -97,6 +100,7 @@ pub fn route_edges(
     edge_routing: u32,
     vertical: bool,
     spacing_between_layers: f64,
+    detour_style: DetourStyle,
     mut out_bend_start: [u32],
     mut out_bend_len: [u32],
     mut out_bend_x: [f64],
@@ -109,6 +113,12 @@ pub fn route_edges(
     let multi_spacing = 16.0
 
     reset_fill_u32(mut ws.self_loop_count, n, 0u32)
+
+    let detours = ws.border_min.len() > 0u64
+    let budget = DetourBudget { bends: 0u64, layers: 0u64 }
+    if detours {
+        budget = detour_budget(ws, n)
+    }
 
     let e: u64 = 0u64
     while e < m {
@@ -188,6 +198,16 @@ pub fn route_edges(
                 }
                 out_bend_len[e] = dcnt.to_u32()
                 bend_cursor = bend_cursor + dcnt
+            } else if detours && ws.edge_dummy_start[e] == NO_DUMMIES {
+                let edge = DetourEdge {
+                    from: u,
+                    to: v,
+                    lane: if slot.total > 1u64 { slot.rank } else { e },
+                    offset: multi_off,
+                }
+                let cnt = route_detour(ws, edge, detour_style, mut budget, bend_cursor, mut out_bend_x, mut out_bend_y)
+                out_bend_len[e] = cnt.to_u32()
+                bend_cursor = bend_cursor + cnt
             } else if edge_routing != 1u32 {
                 let sx = out_x[u] + node_w[u] * 0.5
                 let sy = out_y[u] + node_h[u] * 0.5

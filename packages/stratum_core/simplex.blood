@@ -1,0 +1,720 @@
+namespace stratum_core
+
+// Network simplex layering: the exact minimum of sum(layer[v] - layer[u]) over all edges,
+// subject to layer[v] >= layer[u] + 1 (Gansner et al., "A Technique for Drawing Directed Graphs").
+//
+// 1. Reduce: a node with one edge, or with one edge in and one out, has a known best layer relative
+//    to its neighbours, so it is removed and its edges are joined. Parallel edges are merged.
+//    What is left (the core) is often a small part of the graph.
+// 2. Build a spanning tree of tight edges on the core, like Prim's algorithm with a moving tree.
+// 3. Pivot. `flow` holds the cut value of each node's edge to its parent. A negative one leaves the
+//    tree and the tightest edge in the other direction enters, until none is negative.
+// 4. Put the removed nodes back in reverse order.
+
+priv const NONE: u32 = 4294967295u32
+// Parallel edges are looked for among this many edges. A missed one costs time, not correctness.
+priv const MERGE_SCAN: u32 = 8u32
+
+pub struct SimplexScratch {
+    // Edges and the lists of edges out of and into each node.
+    pub from: Vec<u32>
+    pub to: Vec<u32>
+    pub len: Vec<u32>
+    pub weight: Vec<u32>
+    pub next_out: Vec<u32>
+    pub prev_out: Vec<u32>
+    pub next_in: Vec<u32>
+    pub prev_in: Vec<u32>
+    pub first_out: Vec<u32>
+    pub first_in: Vec<u32>
+    pub n_out: Vec<u32>
+    pub n_in: Vec<u32>
+    pub todo: Vec<u32>
+    // Removed nodes: the node, the neighbour it is placed from, and its distance to it.
+    pub cut_node: Vec<u32>
+    pub cut_from: Vec<u32>
+    pub cut_dist: Vec<i64>
+    // Core: nodes, their layers, and flat lists of edges per node.
+    pub core: Vec<u32>
+    pub y: Vec<i64>
+    pub comp: Vec<u32>
+    pub adj_off: Vec<u32>
+    pub adj: Vec<u32>
+    // Spanning tree in preorder: the subtree of v is order[pre[v] .. pre[v] + size[v]].
+    pub parent: Vec<u32>
+    pub up: Vec<u32>
+    pub flow: Vec<i64>
+    pub pre: Vec<u32>
+    pub size: Vec<u32>
+    pub order: Vec<u32>
+    pub joined: Vec<u32>
+    pub shift: Vec<i64>
+    pub moved: Vec<u32>
+    pub path: Vec<u32>
+    // Binary heaps of (key, edge) for edges out of and into the tree.
+    pub heap_out: Vec<u64>
+    pub heap_in: Vec<u64>
+}
+
+pub fn simplex_scratch_new() -> SimplexScratch {
+    SimplexScratch {
+        from: Vec.new<u32>(),
+        to: Vec.new<u32>(),
+        len: Vec.new<u32>(),
+        weight: Vec.new<u32>(),
+        next_out: Vec.new<u32>(),
+        prev_out: Vec.new<u32>(),
+        next_in: Vec.new<u32>(),
+        prev_in: Vec.new<u32>(),
+        first_out: Vec.new<u32>(),
+        first_in: Vec.new<u32>(),
+        n_out: Vec.new<u32>(),
+        n_in: Vec.new<u32>(),
+        todo: Vec.new<u32>(),
+        cut_node: Vec.new<u32>(),
+        cut_from: Vec.new<u32>(),
+        cut_dist: Vec.new<i64>(),
+        core: Vec.new<u32>(),
+        y: Vec.new<i64>(),
+        comp: Vec.new<u32>(),
+        adj_off: Vec.new<u32>(),
+        adj: Vec.new<u32>(),
+        parent: Vec.new<u32>(),
+        up: Vec.new<u32>(),
+        flow: Vec.new<i64>(),
+        pre: Vec.new<u32>(),
+        size: Vec.new<u32>(),
+        order: Vec.new<u32>(),
+        joined: Vec.new<u32>(),
+        shift: Vec.new<i64>(),
+        moved: Vec.new<u32>(),
+        path: Vec.new<u32>(),
+        heap_out: Vec.new<u64>(),
+        heap_in: Vec.new<u64>(),
+    }
+}
+
+priv fn fill_i64(mut v: Vec<i64>, len: u64) {
+    v.clear()
+    v.reserve(len)
+    let i: u64 = 0u64
+    while i < len {
+        v.push(0i64)
+        i = i + 1u64
+    }
+}
+
+priv fn link_edge(mut s: SimplexScratch, e: u32) {
+    let k = e.to_u64()
+    let u = s.from[k].to_u64()
+    let v = s.to[k].to_u64()
+    let a = s.first_out[u]
+    let b = s.first_in[v]
+    s.next_out[k] = a
+    s.prev_out[k] = NONE
+    s.next_in[k] = b
+    s.prev_in[k] = NONE
+    if a != NONE { s.prev_out[a.to_u64()] = e }
+    if b != NONE { s.prev_in[b.to_u64()] = e }
+    s.first_out[u] = e
+    s.first_in[v] = e
+    s.n_out[u] = s.n_out[u] + 1u32
+    s.n_in[v] = s.n_in[v] + 1u32
+}
+
+priv fn unlink_edge(mut s: SimplexScratch, e: u32) {
+    let k = e.to_u64()
+    let u = s.from[k].to_u64()
+    let v = s.to[k].to_u64()
+    let po = s.prev_out[k]
+    let no = s.next_out[k]
+    if po == NONE { s.first_out[u] = no } else { s.next_out[po.to_u64()] = no }
+    if no != NONE { s.prev_out[no.to_u64()] = po }
+    let pi = s.prev_in[k]
+    let ni = s.next_in[k]
+    if pi == NONE { s.first_in[v] = ni } else { s.next_in[pi.to_u64()] = ni }
+    if ni != NONE { s.prev_in[ni.to_u64()] = pi }
+    s.n_out[u] = s.n_out[u] - 1u32
+    s.n_in[v] = s.n_in[v] - 1u32
+}
+
+// Another edge with the same ends as `e`, or NONE.
+priv fn find_parallel(s: SimplexScratch, e: u32) -> u32 {
+    let u = s.from[e.to_u64()]
+    let v = s.to[e.to_u64()]
+    let by_out = s.n_out[u.to_u64()] <= s.n_in[v.to_u64()]
+    let f = if by_out { s.first_out[u.to_u64()] } else { s.first_in[v.to_u64()] }
+    let tries: u32 = 0u32
+    while f != NONE && tries < MERGE_SCAN {
+        let k = f.to_u64()
+        if f != e && s.from[k] == u && s.to[k] == v {
+            return f
+        }
+        f = if by_out { s.next_out[k] } else { s.next_in[k] }
+        tries = tries + 1u32
+    }
+    NONE
+}
+
+priv fn remove_node(mut s: SimplexScratch, x: u32, anchor: u32, dist: i64) {
+    s.cut_node.push(x)
+    s.cut_from.push(anchor)
+    s.cut_dist.push(dist)
+    // Marks the node as gone.
+    s.comp[x.to_u64()] = anchor
+}
+
+priv fn reduce_graph(mut s: SimplexScratch, n: u64) {
+    s.todo.clear()
+    s.todo.reserve(n + 2u64 * s.from.len())
+    let i = n
+    while i > 0u64 {
+        i = i - 1u64
+        s.todo.push(i.to_u32())
+    }
+    while s.todo.len() > 0u64 {
+        let x = s.todo[s.todo.len() - 1u64]
+        s.todo.truncate(s.todo.len() - 1u64)
+        let xi = x.to_u64()
+        let ins = s.n_in[xi]
+        let outs = s.n_out[xi]
+        if s.comp[xi] == NONE && ins <= 1u32 && outs <= 1u32 && ins + outs > 0u32 {
+            if outs == 0u32 {
+                let e = s.first_in[xi]
+                let u = s.from[e.to_u64()]
+                unlink_edge(mut s, e)
+                remove_node(mut s, x, u, s.len[e.to_u64()].to_i64())
+                s.todo.push(u)
+            } else if ins == 0u32 {
+                let e = s.first_out[xi]
+                let v = s.to[e.to_u64()]
+                unlink_edge(mut s, e)
+                remove_node(mut s, x, v, 0i64 - s.len[e.to_u64()].to_i64())
+                s.todo.push(v)
+            } else {
+                let e = s.first_in[xi]
+                let f = s.first_out[xi]
+                let ek = e.to_u64()
+                let fk = f.to_u64()
+                let u = s.from[ek]
+                let v = s.to[fk]
+                unlink_edge(mut s, e)
+                unlink_edge(mut s, f)
+                // The heavier edge is kept short.
+                if s.weight[ek] >= s.weight[fk] {
+                    remove_node(mut s, x, u, s.len[ek].to_i64())
+                } else {
+                    remove_node(mut s, x, v, 0i64 - s.len[fk].to_i64())
+                }
+                if s.weight[fk] < s.weight[ek] { s.weight[ek] = s.weight[fk] }
+                s.len[ek] = s.len[ek] + s.len[fk]
+                s.to[ek] = v
+                link_edge(mut s, e)
+                let p = find_parallel(s, e)
+                if p != NONE {
+                    let pk = p.to_u64()
+                    unlink_edge(mut s, p)
+                    s.weight[ek] = s.weight[ek] + s.weight[pk]
+                    if s.len[pk] > s.len[ek] { s.len[ek] = s.len[pk] }
+                    s.todo.push(u)
+                    s.todo.push(v)
+                }
+            }
+        }
+    }
+}
+
+priv fn heap_push(mut h: Vec<u64>, item: u64) {
+    h.push(item)
+    let i = h.len() - 1u64
+    while i > 0u64 {
+        let p = (i - 1u64) / 2u64
+        if h[p] <= item { break }
+        h[i] = h[p]
+        i = p
+    }
+    h[i] = item
+}
+
+priv fn heap_pop(mut h: Vec<u64>) {
+    let last = h[h.len() - 1u64]
+    h.truncate(h.len() - 1u64)
+    let n = h.len()
+    if n == 0u64 { return }
+    let i: u64 = 0u64
+    while 2u64 * i + 1u64 < n {
+        let c = 2u64 * i + 1u64
+        if c + 1u64 < n && h[c + 1u64] < h[c] { c = c + 1u64 }
+        if h[c] >= last { break }
+        h[i] = h[c]
+        i = c
+    }
+    h[i] = last
+}
+
+priv const KEY_BIAS: i64 = 2147483648i64
+
+priv fn heap_item(key: i64, e: u32) -> u64 {
+    ((key + KEY_BIAS).to_u64() << 32u64) | e.to_u64()
+}
+
+priv fn heap_key(item: u64) -> i64 {
+    (item >> 32u64).to_i64() - KEY_BIAS
+}
+
+// Drops edges whose two ends are both in the tree from the top of the heap.
+priv fn heap_clean(mut h: Vec<u64>, ends: Vec<u32>, comp: Vec<u32>) {
+    while h.len() > 0u64 && comp[ends[(h[0u64] & 4294967295u64)].to_u64()] != NONE {
+        heap_pop(mut h)
+    }
+}
+
+// Adds v to the tree and puts its edges to nodes outside the tree on the heaps.
+priv fn join_tree(mut s: SimplexScratch, v: u32, root: u32, parent: u32, up: u32, moved: i64) {
+    let vi = v.to_u64()
+    s.comp[vi] = root
+    s.parent[vi] = parent
+    s.up[vi] = up
+    s.shift[vi] = moved
+    s.joined.push(v)
+    let i = s.adj_off[vi].to_u64()
+    let end = s.adj_off[vi + 1u64].to_u64()
+    while i < end {
+        let e = s.adj[i]
+        let k = e.to_u64()
+        let a = s.from[k].to_u64()
+        let b = s.to[k].to_u64()
+        let slack = s.y[b] - s.y[a] - s.len[k].to_i64()
+        if a == vi {
+            if s.comp[b] == NONE { heap_push(mut s.heap_out, heap_item(slack + moved, e)) }
+        } else if s.comp[a] == NONE {
+            heap_push(mut s.heap_in, heap_item(slack - moved, e))
+        }
+        i = i + 1u64
+    }
+}
+
+// Spanning tree of tight edges for the component of `root`. Moving the whole tree by `moved`
+// changes every edge out of it by -moved and every edge into it by +moved, so one number is enough.
+priv fn build_tree(mut s: SimplexScratch, root: u32) {
+    let first = s.joined.len()
+    s.heap_out.clear()
+    s.heap_in.clear()
+    let moved: i64 = 0i64
+    join_tree(mut s, root, root, NONE, NONE, 0i64)
+    while true {
+        heap_clean(mut s.heap_out, s.to, s.comp)
+        heap_clean(mut s.heap_in, s.from, s.comp)
+        let has_out = s.heap_out.len() > 0u64
+        let has_in = s.heap_in.len() > 0u64
+        if !has_out && !has_in { break }
+        let use_out = has_out
+        if has_out && has_in {
+            use_out = heap_key(s.heap_out[0u64]) - moved <= heap_key(s.heap_in[0u64]) + moved
+        }
+        if use_out {
+            let item = s.heap_out[0u64]
+            heap_pop(mut s.heap_out)
+            moved = heap_key(item)
+            let e = (item & 4294967295u64).to_u32()
+            join_tree(mut s, s.to[e.to_u64()], root, s.from[e.to_u64()], e, moved)
+        } else {
+            let item = s.heap_in[0u64]
+            heap_pop(mut s.heap_in)
+            moved = 0i64 - heap_key(item)
+            let e = (item & 4294967295u64).to_u32()
+            join_tree(mut s, s.from[e.to_u64()], root, s.to[e.to_u64()], e, moved)
+        }
+    }
+    let i = first
+    while i < s.joined.len() {
+        let v = s.joined[i].to_u64()
+        s.y[v] = s.y[v] + moved - s.shift[v]
+        i = i + 1u64
+    }
+}
+
+// Preorder, subtree sizes and flows of the tree over joined[first..].
+priv fn number_tree(mut s: SimplexScratch, first: u64) {
+    let end = s.joined.len()
+    let i = first
+    while i < end {
+        let v = s.joined[i].to_u64()
+        s.size[v] = 1u32
+        // Edge weight in minus out.
+        let b: i64 = 0i64
+        let a = s.adj_off[v].to_u64()
+        let a_end = s.adj_off[v + 1u64].to_u64()
+        while a < a_end {
+            let k = s.adj[a].to_u64()
+            b = if s.to[k].to_u64() == v { b + s.weight[k].to_i64() } else { b - s.weight[k].to_i64() }
+            a = a + 1u64
+        }
+        s.flow[v] = b
+        i = i + 1u64
+    }
+    i = end
+    while i > first + 1u64 {
+        i = i - 1u64
+        let v = s.joined[i].to_u64()
+        let p = s.parent[v].to_u64()
+        s.size[p] = s.size[p] + s.size[v]
+        s.flow[p] = s.flow[p] + s.flow[v]
+        if s.from[s.up[v].to_u64()].to_u64() == v { s.flow[v] = 0i64 - s.flow[v] }
+    }
+    // `moved` holds the next free position under each parent.
+    i = first
+    while i < end {
+        let v = s.joined[i]
+        let vi = v.to_u64()
+        let at = first.to_u32()
+        if i > first {
+            let p = s.parent[vi].to_u64()
+            at = s.moved[p]
+            s.moved[p] = at + s.size[vi]
+        }
+        s.pre[vi] = at
+        s.moved[vi] = at + 1u32
+        s.order[at.to_u64()] = v
+        i = i + 1u64
+    }
+}
+
+priv fn in_subtree(s: SimplexScratch, top: u64, v: u64) -> bool {
+    s.pre[v] >= s.pre[top] && s.pre[v] < s.pre[top] + s.size[top]
+}
+
+// Moves the subtree of `top` under `new_parent`, turned so that `q` is its root.
+priv fn move_subtree(mut s: SimplexScratch, top: u64, q: u64, new_parent: u64, e: u32, flow: i64) {
+    let count = s.size[top].to_u64()
+    let old_at = s.pre[top].to_u64()
+
+    // New preorder of the subtree: q's own subtree, then what is left of each ancestor's.
+    s.path.clear()
+    s.path.reserve(count)
+    let c = q
+    let done_at: u64 = 0u64
+    let done_end: u64 = 0u64
+    while true {
+        let a = s.pre[c].to_u64()
+        let b = a + s.size[c].to_u64()
+        let i = a
+        while i < b {
+            if i == done_at && done_end > done_at {
+                i = done_end
+            } else {
+                s.path.push(s.order[i])
+                i = i + 1u64
+            }
+        }
+        done_at = a
+        done_end = b
+        if c == top { break }
+        c = s.parent[c].to_u64()
+    }
+
+    // Turn the parent links between q and top around.
+    let v = q
+    let p = new_parent
+    let up = e
+    let fl = flow
+    let below: u32 = 0u32
+    while true {
+        let next = s.parent[v]
+        let next_up = s.up[v]
+        let next_fl = s.flow[v]
+        let old_size = s.size[v]
+        s.parent[v] = p.to_u32()
+        s.up[v] = up
+        s.flow[v] = fl
+        s.size[v] = count.to_u32() - below
+        below = old_size
+        if v == top { break }
+        p = v
+        up = next_up
+        fl = next_fl
+        v = next.to_u64()
+    }
+
+    // Close the gap, and open one right behind the new parent.
+    let np = s.pre[new_parent].to_u64()
+    let at: u64 = 0u64
+    if np < old_at {
+        at = np + 1u64
+        let i = old_at
+        while i > at {
+            i = i - 1u64
+            let w = s.order[i]
+            s.order[i + count] = w
+            s.pre[w.to_u64()] = (i + count).to_u32()
+        }
+    } else {
+        let i = old_at + count
+        while i <= np {
+            let w = s.order[i]
+            s.order[i - count] = w
+            s.pre[w.to_u64()] = (i - count).to_u32()
+            i = i + 1u64
+        }
+        at = np + 1u64 - count
+    }
+    let i: u64 = 0u64
+    while i < count {
+        let w = s.path[i]
+        s.order[at + i] = w
+        s.pre[w.to_u64()] = (at + i).to_u32()
+        i = i + 1u64
+    }
+}
+
+// Adds `theta` along the tree path from `v` up to `stop`; `with` is true if the cycle runs upwards.
+priv fn push_flow(mut s: SimplexScratch, v: u64, stop: u64, theta: i64, with: bool) {
+    let c = v
+    while c != stop {
+        let points_up = s.from[s.up[c].to_u64()].to_u64() == c
+        s.flow[c] = if points_up == with { s.flow[c] + theta } else { s.flow[c] - theta }
+        c = s.parent[c].to_u64()
+    }
+}
+
+// One exchange: the edge above `x` leaves the tree. Returns the work done, or 0 if nothing can enter.
+priv fn pivot(mut s: SimplexScratch, x: u64) -> u64 {
+    let leaving = s.up[x].to_u64()
+    let head_inside = s.to[leaving].to_u64() == x
+    // The leaving edge grows, so the entering edge runs from the side of its head to that of its tail.
+    let best: u32 = NONE
+    let best_slack: i64 = 9223372036854775807i64
+    let i = s.pre[x].to_u64()
+    let end = i + s.size[x].to_u64()
+    let work = s.size[x].to_u64()
+    while i < end {
+        let v = s.order[i].to_u64()
+        let a = s.adj_off[v].to_u64()
+        let a_end = s.adj_off[v + 1u64].to_u64()
+        while a < a_end {
+            let e = s.adj[a]
+            let k = e.to_u64()
+            let near = if head_inside { s.from[k].to_u64() } else { s.to[k].to_u64() }
+            if near == v {
+                let far = if head_inside { s.to[k].to_u64() } else { s.from[k].to_u64() }
+                if !in_subtree(s, x, far) {
+                    let slack = s.y[s.to[k].to_u64()] - s.y[s.from[k].to_u64()] - s.len[k].to_i64()
+                    if slack < best_slack || (slack == best_slack && e < best) {
+                        best = e
+                        best_slack = slack
+                    }
+                }
+            }
+            a = a + 1u64
+        }
+        i = i + 1u64
+    }
+    if best == NONE { return 0u64 }
+
+    let bk = best.to_u64()
+    if best_slack != 0i64 {
+        let by = if head_inside { best_slack } else { 0i64 - best_slack }
+        i = s.pre[x].to_u64()
+        while i < end {
+            let v = s.order[i].to_u64()
+            s.y[v] = s.y[v] + by
+            i = i + 1u64
+        }
+    }
+
+    let tail = s.from[bk].to_u64()
+    let head = s.to[bk].to_u64()
+    let q = if head_inside { tail } else { head }
+    let outer = if head_inside { head } else { tail }
+    let theta = 0i64 - s.flow[x]
+    // Lowest common ancestor of the two ends.
+    let meet = outer
+    while !in_subtree(s, meet, q) {
+        meet = s.parent[meet].to_u64()
+    }
+    // The cycle goes through the entering edge from tail to head, and back through the tree.
+    push_flow(mut s, head, meet, theta, true)
+    push_flow(mut s, tail, meet, theta, false)
+    let old_at = s.pre[x].to_u64()
+    let np = s.pre[outer].to_u64()
+    // Ancestors on both sides change size.
+    let c = s.parent[x].to_u64()
+    while c != meet {
+        s.size[c] = s.size[c] - s.size[x]
+        c = s.parent[c].to_u64()
+    }
+    c = outer
+    while c != meet {
+        s.size[c] = s.size[c] + s.size[x]
+        c = s.parent[c].to_u64()
+    }
+    move_subtree(mut s, x, q, outer, best, theta)
+    work + if np > old_at { np - old_at } else { old_at - np }
+}
+
+// Layers with the least total edge span for the DAG in `ws`, starting from the valid layers in
+// `ws.layer`. Returns false if the work limit was reached first; the layers are valid either way.
+pub fn network_simplex(mut ws: LayoutWorkspace, n: u64, max_work: u64) -> bool {
+    solve(mut ws.simplex, n, ws.dag_out_off, ws.dag_out_to, mut ws.layer, max_work)
+}
+
+priv fn solve(
+    mut s: SimplexScratch,
+    n: u64,
+    out_off: Vec<u32>,
+    out_to: Vec<u32>,
+    mut layer: Vec<u32>,
+    max_work: u64,
+) -> bool {
+    let m = out_to.len()
+    s.from.clear()
+    s.from.reserve(m)
+    s.to.clear()
+    s.to.reserve(m)
+    reset_fill_u32(mut s.len, m, 1u32)
+    reset_fill_u32(mut s.weight, m, 1u32)
+    reset_fill_u32(mut s.next_out, m, NONE)
+    reset_fill_u32(mut s.prev_out, m, NONE)
+    reset_fill_u32(mut s.next_in, m, NONE)
+    reset_fill_u32(mut s.prev_in, m, NONE)
+    reset_fill_u32(mut s.first_out, n, NONE)
+    reset_fill_u32(mut s.first_in, n, NONE)
+    reset_fill_u32(mut s.n_out, n, 0u32)
+    reset_fill_u32(mut s.n_in, n, 0u32)
+    reset_fill_u32(mut s.comp, n, NONE)
+    s.cut_node.clear()
+    s.cut_node.reserve(n)
+    s.cut_from.clear()
+    s.cut_from.reserve(n)
+    s.cut_dist.clear()
+    s.cut_dist.reserve(n)
+
+    let u: u64 = 0u64
+    while u < n {
+        let i = out_off[u].to_u64()
+        let end = out_off[u + 1u64].to_u64()
+        while i < end {
+            s.from.push(u.to_u32())
+            s.to.push(out_to[i])
+            link_edge(mut s, (s.from.len() - 1u64).to_u32())
+            i = i + 1u64
+        }
+        u = u + 1u64
+    }
+    reduce_graph(mut s, n)
+
+    // Flat edge lists for the core. Removed nodes get empty ones.
+    fill_i64(mut s.y, n)
+    s.core.clear()
+    s.core.reserve(n)
+    s.adj_off.clear()
+    s.adj_off.reserve(n + 1u64)
+    s.adj.clear()
+    s.adj.reserve(2u64 * m)
+    u = 0u64
+    while u < n {
+        s.adj_off.push(s.adj.len().to_u32())
+        s.y[u] = layer[u].to_i64()
+        if s.comp[u] == NONE {
+            s.core.push(u.to_u32())
+            let e = s.first_out[u]
+            while e != NONE {
+                s.adj.push(e)
+                e = s.next_out[e.to_u64()]
+            }
+            e = s.first_in[u]
+            while e != NONE {
+                s.adj.push(e)
+                e = s.next_in[e.to_u64()]
+            }
+        }
+        u = u + 1u64
+    }
+    s.adj_off.push(s.adj.len().to_u32())
+
+    let core_n = s.core.len()
+    reset_fill_u32(mut s.parent, n, NONE)
+    reset_fill_u32(mut s.up, n, NONE)
+    reset_fill_u32(mut s.pre, n, 0u32)
+    reset_fill_u32(mut s.size, n, 0u32)
+    reset_fill_u32(mut s.moved, n, 0u32)
+    reset_fill_u32(mut s.order, core_n, 0u32)
+    fill_i64(mut s.flow, n)
+    fill_i64(mut s.shift, n)
+    s.joined.clear()
+    s.joined.reserve(core_n)
+    s.path.clear()
+    s.path.reserve(core_n)
+    s.heap_out.clear()
+    s.heap_out.reserve(m)
+    s.heap_in.clear()
+    s.heap_in.reserve(m)
+
+    let i: u64 = 0u64
+    while i < core_n {
+        let r = s.core[i]
+        if s.comp[r.to_u64()] == NONE {
+            let first = s.joined.len()
+            build_tree(mut s, r)
+            number_tree(mut s, first)
+        }
+        i = i + 1u64
+    }
+
+    // Look at a block of nodes at a time and take the most negative edge in it.
+    let block = core_n / 32u64 + 16u64
+    let at: u64 = 0u64
+    let clean: u64 = 0u64
+    let work: u64 = 0u64
+    while clean < core_n && work < max_work {
+        let pick: u32 = NONE
+        let low: i64 = 0i64
+        let k: u64 = 0u64
+        while k < block && clean < core_n {
+            let v = s.core[at]
+            if s.up[v.to_u64()] != NONE && s.flow[v.to_u64()] < low {
+                low = s.flow[v.to_u64()]
+                pick = v
+            }
+            at = if at + 1u64 == core_n { 0u64 } else { at + 1u64 }
+            k = k + 1u64
+            clean = clean + 1u64
+        }
+        work = work + k
+        if pick != NONE {
+            let w = pivot(mut s, pick.to_u64())
+            if w > 0u64 { clean = 0u64 }
+            work = work + w
+        }
+    }
+    let finished = clean >= core_n
+
+    // Removed nodes, last one first. `comp` becomes the root of the component they belong to.
+    i = s.cut_node.len()
+    while i > 0u64 {
+        i = i - 1u64
+        let x = s.cut_node[i].to_u64()
+        let a = s.cut_from[i].to_u64()
+        s.y[x] = s.y[a] + s.cut_dist[i]
+        s.comp[x] = s.comp[a]
+    }
+
+    // Every component starts at layer 0.
+    u = 0u64
+    while u < n {
+        s.shift[u] = 9223372036854775807i64
+        u = u + 1u64
+    }
+    u = 0u64
+    while u < n {
+        let c = s.comp[u].to_u64()
+        if s.y[u] < s.shift[c] { s.shift[c] = s.y[u] }
+        u = u + 1u64
+    }
+    u = 0u64
+    while u < n {
+        layer[u] = (s.y[u] - s.shift[s.comp[u].to_u64()]).to_u32()
+        u = u + 1u64
+    }
+    finished
+}
