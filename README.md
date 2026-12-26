@@ -10,7 +10,7 @@
   <a href="#current-limitations">Limitations</a>
 </p>
 
-**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.5 MB native CLI, zero-copy Python C-ABI bindings, and an 83.2 KiB zero-import WebAssembly JS/TS library.**
+**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.5 MB native CLI, zero-copy Python C-ABI bindings, and an 83.5 KiB zero-import WebAssembly JS/TS library.**
 
 A tangle goes in. Layers come out.
 
@@ -35,7 +35,7 @@ The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C lib
 
 ## Benchmarks
 
-<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.01 ms, layerd 47.69 ms, elkjs 1.7 s, dagre 2.9 s. large-dataflow: Stratum 6.90 ms, layerd 1.8 s, elkjs 36.3 s, dagre over 60 s. transformer-x64: Stratum 11.68 ms, layerd 19.7 s, elkjs stack overflow, dagre stack overflow."></picture></p>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.29 ms, layerd 42.57 ms, elkjs 1.6 s, dagre 2.6 s. large-dataflow: Stratum 8.16 ms, layerd 1.7 s, elkjs 33.5 s, dagre over 60 s. transformer-x64: Stratum 25.56 ms, layerd 18.4 s, elkjs stack overflow, dagre stack overflow."></picture></p>
 
 <p align="center"><sub>Same graphs, same methods, each engine called from its own language. The × is Stratum against <code>layerd</code>.</sub></p>
 
@@ -43,21 +43,21 @@ The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C lib
 
 | Graph | Nodes | Stratum native | `layerd` (Rust) | vs `layerd` | Stratum WASM | `elkjs` | `dagre` | WASM vs `elkjs`, `dagre` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `chain-1k` | 1,000 | **0.20 ms** | 2.83 ms | **14×** | **0.46 ms** | 192 ms | 310 ms | **413×**, **668×** |
-| `grid-32x32` | 1,024 | **0.31 ms** | 7.96 ms | **25×** | **0.61 ms** | 396 ms | 6.5 s | **647×**, **10,696×** |
-| `bipartite-32x32` | 64 | **0.74 ms** | 0.60 ms | 0.8× (slower) | **0.99 ms** | 18.6 s | 129 ms | **18,720×**, **129×** |
-| `gpt2-10` | 2,047 | **1.01 ms** | 47.69 ms | **47×** | **1.89 ms** | 1.7 s | 2.9 s | **918×**, **1,514×** |
-| `layered-10k` | 10,000 | **3.24 ms** | 333 ms | **102×** | **5.26 ms** | stack overflow | stack overflow | — |
-| `large-dataflow` | 11,695 | **6.90 ms** | 1.8 s | **263×** | **8.61 ms** | 36.3 s | over 60 s | **4,212×**, — |
-| `transformer-x64` | 31,590 | **11.68 ms** | 19.7 s | **1,686×** | **16.59 ms** | stack overflow | stack overflow | — |
+| `chain-1k` | 1,000 | **0.17 ms** | 2.89 ms | **16×** | **0.82 ms** | 189 ms | 293 ms | **232×**, **359×** |
+| `grid-32x32` | 1,024 | **0.25 ms** | 7.50 ms | **29×** | **0.67 ms** | 368 ms | 6.1 s | **551×**, **9,136×** |
+| `bipartite-32x32` | 64 | **0.07 ms** | 0.60 ms | **8.6×** | **0.25 ms** | 16.7 s | 119 ms | **66,590×**, **472×** |
+| `gpt2-10` | 2,047 | **1.29 ms** | 42.57 ms | **33×** | **2.51 ms** | 1.6 s | 2.6 s | **627×**, **1,035×** |
+| `layered-10k` | 10,000 | **3.47 ms** | 305 ms | **87×** | **6.30 ms** | stack overflow | stack overflow | — |
+| `large-dataflow` | 11,695 | **8.16 ms** | 1.7 s | **212×** | **13.90 ms** | 33.5 s | over 60 s | **2,407×**, — |
+| `transformer-x64` | 31,590 | **25.56 ms** | 18.4 s | **719×** | **36.95 ms** | stack overflow | stack overflow | — |
 
 Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
 
 - **Memory**: laying out `transformer-x64` from Python peaks at `40.0 MiB` with Stratum and `2,187 MiB` with `layerd`.
-- **Download size**: `stratum.wasm` is `83.2 KiB` gzipped, **5.7× smaller** than `elkjs` (`470 KiB`).
+- **Download size**: `stratum.wasm` is `83.5 KiB` gzipped, **5.6× smaller** than `elkjs` (`470 KiB`).
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
 - **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **65–195×** faster than `elkjs`, `stratum-layout/dagre` **385×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `27 ms`, Kimi K3.1 Pro `614k` ops in `236 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
-- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and 19% more on the random one, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
+- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and slightly fewer on the random one, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
 - **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
@@ -92,7 +92,7 @@ npm install stratum-layout
 ```ts
 import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "stratum-layout";
 
-await initStratum({ variant: "fast" }); // or default "size" (83.2 KiB gzipped)
+await initStratum({ variant: "fast" }); // or default "size" (83.5 KiB gzipped)
 
 // Drop-in React Flow (auto-handles parentId compound containers & ports!)
 const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
@@ -223,7 +223,7 @@ just setup        # Sync Python dev environment
 just ci           # Format, lint, mypy --strict, build cdylib, Blood tests (29) + Python tests (44)
 just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone native Blood CLI -> build/bin/stratum
-just build-wasm   # Build stratum.wasm (83.2 KiB gz) + stratum.fast.wasm (104.9 KiB gz)
+just build-wasm   # Build stratum.wasm (83.5 KiB gz) + stratum.fast.wasm (105.4 KiB gz)
 just test-js      # Run JS/TS WASM test suite (18 tests in Node)
 ```
 

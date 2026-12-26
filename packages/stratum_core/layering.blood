@@ -160,7 +160,7 @@ priv fn total_span(ws: LayoutWorkspace, n: u64) -> u64 {
 priv fn shortest_span_layers(mut ws: LayoutWorkspace, n: u64, init_max: u32) -> u32 {
     let max_layer = refine_network_simplex(mut ws, n, init_max)
     let span = total_span(ws, n)
-    if span == ws.dag_out_to.len() {
+    if span == ws.dag_out_to.len() || span_is_shortest(mut ws, n) {
         return max_layer
     }
     ws.local_layer.clear()

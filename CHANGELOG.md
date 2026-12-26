@@ -15,10 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `network_simplex` layering now runs a full network simplex, which gives shorter edges.
+- `network_simplex` layering now runs a full network simplex, which gives shorter edges. It is skipped when the layers are already the best possible. Large graphs can take longer than in 0.1.2: `transformer-x64` goes from 11.7 to 25.6 ms.
 - The crossing search tries more starting orders.
 - Node positions and routes can differ from 0.1.2 for the same graph.
-- `stratum.wasm` grows from 51.2 to 83.2 KiB gzipped, for the new routing and layering.
+- `stratum.wasm` grows from 51.2 to 83.5 KiB gzipped, for the new routing and layering.
 
 ### Fixed
 
