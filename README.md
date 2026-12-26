@@ -27,9 +27,9 @@ One Blood core (`packages/core/`) powers four integration surfaces with bit-for-
 | **JS / TypeScript** | `npm install strtm` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "strtm"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
 | **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
 | **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (`564 KB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
-| **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h` | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so` or `libstratum.dylib` |
+| **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h`, in the same archive as the CLI | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so`, `libstratum.dylib` or `stratum.dll` |
 
-The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C library are built for Linux `x86_64` (glibc 2.34 or newer) and macOS 15 or newer on Apple silicon. To work on Stratum itself, see [Build & Test from Source](#build--test-from-source).
+The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C library are ready-made for Linux (glibc 2.28 or newer) and Windows, both on `x86_64` and `arm64`, and for macOS 15 or newer on Apple silicon. Python 3.11 or newer is needed, and nothing is compiled on your machine. To work on Stratum itself, see [Build & Test from Source](#build--test-from-source).
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 

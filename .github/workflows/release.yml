@@ -58,6 +58,9 @@ jobs:
     needs: verify
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -65,27 +68,61 @@ jobs:
           - os: linux-x86_64
             runner: ubuntu-latest
             lib: libstratum.so
-            platform_tag: manylinux_2_34_x86_64
+            # Building in this image keeps the library working on systems as old as glibc 2.28.
+            image: quay.io/pypa/manylinux_2_28_x86_64
+            platform_tag: manylinux_2_28_x86_64
+          - os: linux-arm64
+            runner: ubuntu-24.04-arm
+            lib: libstratum.so
+            image: quay.io/pypa/manylinux_2_28_aarch64
+            platform_tag: manylinux_2_28_aarch64
           - os: macos-arm64
             runner: macos-latest
             lib: libstratum.dylib
             # Blood 0.0.23 always builds for macOS 15.
             platform_tag: macosx_15_0_arm64
+          - os: windows-x86_64
+            runner: windows-latest
+            lib: stratum.dll
+            platform_tag: win_amd64
+          - os: windows-arm64
+            runner: windows-latest
+            lib: stratum.dll
+            target: windows-arm64
+            platform_tag: win_arm64
+    env:
+      STRATUM_LIB: packages/python/stratum/_lib/${{ matrix.lib }}
+      STRATUM_TARGET: ${{ matrix.target }}
     steps:
+      - name: Keep line endings as they are
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install Blood toolchain
+        if: runner.os != 'Windows'
         run: |
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh --version "$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)"
           rm install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
 
+      - name: Install Blood toolchain
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content -Raw workspace.blood), 'toolchain: "(.*?)"').Groups[1].Value
+          Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
+          ./install.ps1 -Version $version
+          Remove-Item install.ps1
+          "$env:LOCALAPPDATA\Programs\Blood\bin" >> $env:GITHUB_PATH
+
       # Blood's WebAssembly output needs LLD 23, which is newer than Ubuntu's own.
       - name: Install LLD 23
-        if: runner.os == 'Linux'
+        if: matrix.os == 'linux-x86_64'
         run: |
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/llvm.asc > /dev/null
           . /etc/os-release
@@ -95,57 +132,95 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Build library and CLI
+      # Blood finds these folders by itself only when it builds for another system.
+      - name: Find the Windows libraries
+        if: matrix.os == 'windows-x86_64'
+        shell: pwsh
         run: |
-          uv tool install rust-just
-          uv sync --dev
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" |
+            Where-Object { $_ -match '^(LIB|INCLUDE|LIBPATH)=' } >> $env:GITHUB_ENV
+
+      - name: Install just
+        run: uv tool install rust-just
+
+      - name: Build library and CLI
+        if: runner.os != 'Linux'
+        run: |
           just build-release build-cli
 
-      - name: Test
+      - name: Build library and CLI
+        if: runner.os == 'Linux'
         run: |
-          blood test
-          uv run pytest
+          docker run --rm -e HOME="$HOME" -v "$HOME/.blood:$HOME/.blood" -v "$PWD:$PWD" -w "$PWD" ${{ matrix.image }} bash -ec '
+            dnf install -y -q clang lld
+            /opt/python/cp312-cp312/bin/pip install -q --root-user-action=ignore rust-just
+            export PATH="/opt/python/cp312-cp312/bin:$PATH"
+            just build-release build-cli
+            chown -R "$(stat -c %u:%g .)" build packages'
 
-      - name: Check the wheel's platform tag is true
-        env:
-          LIB: packages/python/stratum/_lib/${{ matrix.lib }}
+      - name: Test the Blood code
+        if: matrix.target == ''
+        run: blood test
+
+      - name: Check the library runs on older systems and processors
         run: |
           set -euo pipefail
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            needs=$(objdump -T "$LIB" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
-            needs=${needs#GLIBC_} allowed=2.34
-          else
-            needs=$(vtool -show-build "$LIB" | awk '$1 == "minos" { print $2 }') allowed=15.0
-          fi
+          case "$RUNNER_OS" in
+            Linux)
+              needs=$(objdump -T "$STRATUM_LIB" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)
+              needs=${needs#GLIBC_} allowed=2.28 ;;
+            macOS)
+              needs=$(vtool -show-build "$STRATUM_LIB" | awk '$1 == "minos" { print $2 }') allowed=15.0 ;;
+            Windows)
+              needs=0 allowed=0
+              PATH="$PATH:/c/Program Files/LLVM/bin"
+              objdump() { llvm-objdump "$@"; } ;;
+          esac
           echo "library needs $needs, wheel promises $allowed"
           [[ -n "$needs" && "$(printf '%s\n' "$needs" "$allowed" | sort -V | tail -1)" == "$allowed" ]]
+          objdump -d "$STRATUM_LIB" > code.txt
+          [[ $(wc -l < code.txt) -gt 1000 ]]
+          if [[ "${{ matrix.os }}" == *x86_64 ]] && grep -q '%\?ymm' code.txt; then
+            echo "::error::the library uses AVX, which not every x86-64 processor has"
+            exit 1
+          fi
+          rm code.txt
 
-      - name: Build the wheel and import it from a clean environment
-        run: just test-wheel ${{ matrix.platform_tag }}
+      - name: Build the wheel
+        run: |
+          uv build --wheel --out-dir dist
+          uvx --from wheel wheel tags --remove --platform-tag ${{ matrix.platform_tag }} dist/*.whl
 
       - name: Build and test WebAssembly
-        if: runner.os == 'Linux'
+        if: matrix.os == 'linux-x86_64'
         run: |
           just test-js
           mkdir npm
           (cd packages/js && npm pack --pack-destination ../../npm)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: runner.os == 'Linux'
+        if: matrix.os == 'linux-x86_64'
         with:
           name: npm
           path: npm/*.tgz
           if-no-files-found: error
 
-      # Uploads keep folder structure, so gather the release files in one flat folder.
+      # One archive per system: the CLI, the C library and its header.
       - name: Gather release files
         run: |
-          mkdir release
-          cp build/bin/stratum "release/stratum-${{ matrix.os }}"
-          cp "packages/python/stratum/_lib/${{ matrix.lib }}" release/
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            cp packages/python/stratum/_lib/stratum.h packages/js/wasm/*.wasm release/
+          name="stratum-${{ matrix.os }}"
+          mkdir -p release "$name"
+          cp LICENSE packages/python/stratum/_lib/* "$name/"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cp build/bin/stratum.exe "$name/"
+            7z a "release/$name.zip" "$name"
+          else
+            cp build/bin/stratum "$name/"
+            tar czf "release/$name.tar.gz" "$name"
           fi
+          ls -l "$name"
+          if [[ "${{ matrix.os }}" == linux-x86_64 ]]; then cp packages/js/wasm/*.wasm release/; fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -159,9 +234,55 @@ jobs:
           path: release/*
           if-no-files-found: error
 
+  test:
+    name: Test (${{ matrix.os }})
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux-x86_64, runner: ubuntu-latest }
+          - { os: linux-arm64, runner: ubuntu-24.04-arm }
+          - { os: macos-arm64, runner: macos-latest }
+          - { os: windows-x86_64, runner: windows-latest }
+          - { os: windows-arm64, runner: windows-11-arm, arch: -windows-aarch64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{wheel,release}-${{ matrix.os }}"
+          path: built
+          merge-multiple: true
+
+      - name: Test the wheel on every Python version
+        run: |
+          uv tool install rust-just
+          just test-wheel-pythons built/*.whl ${{ matrix.arch }}
+
+      - name: Try the CLI
+        run: |
+          cd built
+          if [[ "$RUNNER_OS" == Windows ]]; then 7z x -y ./*.zip > /dev/null; else tar xzf ./*.tar.gz; fi
+          cd "stratum-${{ matrix.os }}"
+          ./stratum version
+          echo '{"nodes":[{"id":"a"},{"id":"b"}],"edges":[{"source":"a","target":"b"}]}' > graph.json
+          ./stratum layout graph.json -o out.json
+          grep -q '"b"' out.json
+
   release:
     name: Create GitHub Release
-    needs: build
+    needs: [build, test]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
