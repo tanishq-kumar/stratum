@@ -1,0 +1,313 @@
+namespace stratum_core
+
+// Routes long edges that got no dummy nodes around the nodes in between.
+// Only graphs over 2,048 nodes use this; below that the dummy nodes do the work.
+//
+// Node positions are final here, so a route costs time and bends but never moves a node:
+// 1. Walk: go straight, and step into the gap beside a node whenever one is in the way.
+// 2. Bypass: go past the outermost node of all the layers in between. It takes 4 bends and
+//    O(log layers) time for any length, so it is always there when a walk would cost too much.
+// Lines change lanes only in the channels between layers, where there are no nodes.
+
+// Longest walk, in layers. Longer edges take the bypass.
+const MAX_WALK_LAYERS: u64 = 64
+// All walks of a layout together may visit this many layers for each node and edge.
+const WALK_LAYERS_PER_ITEM: u64 = 4
+
+pub fn detours_enabled(n: u64) -> bool {
+    n > 2048u64
+}
+
+@derive(Copy)
+pub struct DetourStyle {
+    pub node_gap: f64
+    pub layer_gap: f64
+    pub prim_limit: f64
+    pub sec_limit: f64
+    pub vertical: bool
+    // LEFT and UP: layers go from the end of the primary axis to its start.
+    pub reverse: bool
+    // Orthogonal lines turn at one point of a channel; the other styles cross it diagonally.
+    pub orthogonal: bool
+}
+
+pub fn detour_style(opts: StratumOptions, canvas: CanvasSize) -> DetourStyle {
+    let vertical = opts.direction == 2u32 || opts.direction == 3u32
+    DetourStyle {
+        node_gap: opts.spacing_node_node,
+        layer_gap: opts.spacing_between_layers,
+        prim_limit: if vertical { canvas.height } else { canvas.width },
+        sec_limit: if vertical { canvas.width } else { canvas.height },
+        vertical: vertical,
+        reverse: opts.direction == 1u32 || opts.direction == 3u32,
+        orthogonal: opts.edge_routing == 0u32,
+    }
+}
+
+// What all walks of one layout may still use.
+@derive(Copy)
+pub struct DetourBudget {
+    pub bends: u64
+    pub layers: u64
+}
+
+@derive(Copy)
+pub struct DetourEdge {
+    pub from: u64
+    pub to: u64
+    // Lane number and sideways offset, so edges between the same two nodes do not overlap.
+    pub lane: u64
+    pub offset: f64
+}
+
+// Fills a min/max tree over the outer node borders of each layer.
+pub fn prepare_detours(mut ws: LayoutWorkspace, n: u64, num_layers: u64) {
+    ws.border_min.clear()
+    ws.border_max.clear()
+    if !detours_enabled(n) || ws.capped_edges == 0u64 {
+        return
+    }
+    ws.border_min.reserve(num_layers * 2u64)
+    ws.border_max.reserve(num_layers * 2u64)
+
+    // The tree is stored from its last slot to its first (see `tree_slot`), so it can be filled
+    // with pushes alone: the leaves from the last layer to the first, then the inner slots.
+    let l = num_layers
+    while l > 0u64 {
+        l = l - 1u64
+        // Dummy nodes have ids from n on. Only real nodes are in the way.
+        let first = ws.layer_off[l].to_u64()
+        let last = ws.layer_off[l + 1u64].to_u64()
+        while first < last && ws.layer_nodes[first].to_u64() >= n {
+            first = first + 1u64
+        }
+        while last > first && ws.layer_nodes[last - 1u64].to_u64() >= n {
+            last = last - 1u64
+        }
+        if first < last {
+            let a = ws.layer_nodes[first].to_u64()
+            let b = ws.layer_nodes[last - 1u64].to_u64()
+            ws.border_min.push(ws.sec_coord[a])
+            ws.border_max.push(ws.sec_coord[b] + ws.sec_size[b])
+        } else {
+            ws.border_min.push(1e300)
+            ws.border_max.push(-1e300)
+        }
+    }
+    let i = num_layers
+    while i > 1u64 {
+        i = i - 1u64
+        let a = tree_slot(num_layers, i * 2u64)
+        ws.border_min.push(min_f64(ws.border_min[a], ws.border_min[a - 1u64]))
+        ws.border_max.push(max_f64(ws.border_max[a], ws.border_max[a - 1u64]))
+    }
+}
+
+// `bend_bound` allows 4 bends for each edge. A bypass needs 4 and a short edge at most 2, so walks
+// can share what the edges that are not capped leave over.
+pub fn detour_budget(ws: LayoutWorkspace, n: u64) -> DetourBudget {
+    DetourBudget {
+        bends: (ws.plain_edges - ws.capped_edges) * 2u64,
+        layers: (n + ws.plain_edges) * WALK_LAYERS_PER_ITEM,
+    }
+}
+
+// Writes the bends of one edge from `start` on and returns how many it needs.
+pub fn route_detour(
+    ws: LayoutWorkspace,
+    edge: DetourEdge,
+    style: DetourStyle,
+    mut budget: DetourBudget,
+    start: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let lu = ws.layer[edge.from].to_u64()
+    let lv = ws.layer[edge.to].to_u64()
+    let forward = lu < lv
+    let between = if forward { lv - lu - 1u64 } else { lu - lv - 1u64 }
+    let from_sec = ws.sec_coord[edge.from] + ws.sec_size[edge.from] * 0.5
+    let to_sec = ws.sec_coord[edge.to] + ws.sec_size[edge.to] * 0.5
+
+    let lane = (edge.lane % 5u64).to_f64() - 2.0
+    // The same lanes as short orthogonal edges: at most a fifth of the channel off its middle.
+    let shift = lane * 0.1 * style.layer_gap
+    // 0.3 to 0.7 of the gap, so the line stays clear of the nodes on both sides.
+    let gap = (lane * 0.1 + 0.5) * style.node_gap
+
+    if between <= MAX_WALK_LAYERS && between <= budget.layers {
+        budget.layers = budget.layers - between
+        let max_bends = budget.bends + 4u64
+        let clear = style.node_gap * 0.25
+        let used: u64 = 0u64
+        let sec = from_sec
+        let k: u64 = 0u64
+        while k < between && used + 4u64 <= max_bends {
+            let l = if forward { lu + 1u64 + k } else { lu - 1u64 - k }
+            let wish = if k == 0u64 { max_f64(0.0, min_f64(sec + edge.offset, style.sec_limit)) } else { sec }
+            let next = free_sec(ws, l, wish, to_sec, clear, gap, style.sec_limit)
+            if next != sec {
+                let c = if forward { l - 1u64 } else { l }
+                push_lane_change(ws, c, forward, shift, sec, next, style, start + used, mut out_bend_x, mut out_bend_y)
+                used = used + 2u64
+                sec = next
+            }
+            k = k + 1u64
+        }
+        if k == between {
+            if sec != to_sec || used == 0u64 {
+                let c = if forward { lv - 1u64 } else { lv }
+                push_lane_change(ws, c, forward, shift, sec, to_sec, style, start + used, mut out_bend_x, mut out_bend_y)
+                used = used + 2u64
+            }
+            if used > 4u64 {
+                budget.bends = budget.bends - (used - 4u64)
+            }
+            return used
+        }
+    }
+
+    let low = if forward { lu + 1u64 } else { lv + 1u64 }
+    let sec = bypass_sec(ws, low, low + between, from_sec, to_sec, gap, style.sec_limit)
+    let first_channel = if forward { lu } else { lu - 1u64 }
+    let last_channel = if forward { lv - 1u64 } else { lv }
+    push_lane_change(ws, first_channel, forward, shift, from_sec, sec, style, start, mut out_bend_x, mut out_bend_y)
+    push_lane_change(ws, last_channel, forward, shift, sec, to_sec, style, start + 2u64, mut out_bend_x, mut out_bend_y)
+    4u64
+}
+
+// Slot 1 is the root, slots 2i and 2i+1 are below slot i, and layer l is slot num_layers + l.
+priv fn tree_slot(num_layers: u64, i: u64) -> u64 {
+    num_layers * 2u64 - 1u64 - i
+}
+
+priv fn min_f64(a: f64, b: f64) -> f64 {
+    if a < b { a } else { b }
+}
+
+priv fn max_f64(a: f64, b: f64) -> f64 {
+    if a > b { a } else { b }
+}
+
+priv fn abs_f64(a: f64) -> f64 {
+    if a < 0.0 { 0.0 - a } else { a }
+}
+
+// `sec` if no node of layer `l` is there, else the free place beside the node that adds the
+// least length on the way to `goal`.
+priv fn free_sec(
+    ws: LayoutWorkspace,
+    l: u64,
+    sec: f64,
+    goal: f64,
+    clear: f64,
+    gap: f64,
+    sec_limit: f64,
+) -> f64 {
+    // The last node that starts before `sec` is the only one that can be in the way.
+    let start = ws.layer_off[l].to_u64()
+    let lo = start
+    let hi = ws.layer_off[l + 1u64].to_u64()
+    while lo < hi {
+        let mid = (lo + hi) / 2u64
+        if ws.sec_coord[ws.layer_nodes[mid].to_u64()] - clear < sec {
+            lo = mid + 1u64
+        } else {
+            hi = mid
+        }
+    }
+    if lo == start {
+        return sec
+    }
+    let u = ws.layer_nodes[lo - 1u64].to_u64()
+    let end_u = ws.sec_coord[u] + ws.sec_size[u]
+    // A dummy node has no size and is not in the way.
+    if ws.sec_size[u] == 0.0 || sec >= end_u + clear {
+        return sec
+    }
+    let before = max_f64(ws.sec_coord[u] - gap, 0.0)
+    let after = min_f64(end_u + gap, sec_limit)
+    let cost_before = abs_f64(sec - before) + abs_f64(goal - before)
+    let cost_after = abs_f64(sec - after) + abs_f64(goal - after)
+    if cost_before < cost_after { before } else { after }
+}
+
+// A place outside every node of the layers from `low` up to but not including `high`.
+priv fn bypass_sec(
+    ws: LayoutWorkspace,
+    low: u64,
+    high: u64,
+    from_sec: f64,
+    to_sec: f64,
+    gap: f64,
+    sec_limit: f64,
+) -> f64 {
+    let num_layers = ws.border_min.len() / 2u64 + 1u64
+    let min_b: f64 = 1e300
+    let max_b: f64 = -1e300
+    let a = low + num_layers
+    let b = high + num_layers
+    while a < b {
+        if a % 2u64 == 1u64 {
+            min_b = min_f64(min_b, ws.border_min[tree_slot(num_layers, a)])
+            max_b = max_f64(max_b, ws.border_max[tree_slot(num_layers, a)])
+            a = a + 1u64
+        }
+        if b % 2u64 == 1u64 {
+            b = b - 1u64
+            min_b = min_f64(min_b, ws.border_min[tree_slot(num_layers, b)])
+            max_b = max_f64(max_b, ws.border_max[tree_slot(num_layers, b)])
+        }
+        a = a / 2u64
+        b = b / 2u64
+    }
+    if min_b > max_b {
+        return from_sec
+    }
+    let before = max_f64(min_b - gap, 0.0)
+    let after = min_f64(max_b + gap, sec_limit)
+    let cost_before = abs_f64(from_sec - before) + abs_f64(to_sec - before)
+    let cost_after = abs_f64(from_sec - after) + abs_f64(to_sec - after)
+    if cost_before < cost_after { before } else { after }
+}
+
+// Two bends in channel `c`, which lies after layer `c`: arrive at `from_sec`, leave at `to_sec`.
+priv fn push_lane_change(
+    ws: LayoutWorkspace,
+    c: u64,
+    forward: bool,
+    shift: f64,
+    from_sec: f64,
+    to_sec: f64,
+    style: DetourStyle,
+    at: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) {
+    if at + 2u64 > out_bend_x.len() || at + 2u64 > out_bend_y.len() {
+        return
+    }
+    let mid = ws.layer_prim_pos[c] + ws.layer_max_prim[c] + style.layer_gap * 0.5
+    if style.reverse {
+        mid = style.prim_limit - mid
+    }
+    let p0 = mid + shift
+    let p1 = p0
+    if !style.orthogonal {
+        let half = style.layer_gap * 0.3
+        let step = if forward == style.reverse { 0.0 - half } else { half }
+        p0 = mid - step
+        p1 = mid + step
+    }
+    if style.vertical {
+        out_bend_x[at] = from_sec
+        out_bend_y[at] = p0
+        out_bend_x[at + 1u64] = to_sec
+        out_bend_y[at + 1u64] = p1
+    } else {
+        out_bend_x[at] = p0
+        out_bend_y[at] = from_sec
+        out_bend_x[at + 1u64] = p1
+        out_bend_y[at + 1u64] = to_sec
+    }
+}

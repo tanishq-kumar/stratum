@@ -178,6 +178,7 @@ pub fn layout_flat_constrained_with_workspace(
 
     // Phase 4: Coordinate assignment & direction transform (writes real nodes to out_x/y and all ext_n to ws.ext_out_x/y)
     let canvas = assign_coordinates(mut ws, ext_n, num_layers, safe_opts, mut out_x, mut out_y)
+    prepare_detours(mut ws, n, num_layers)
 
     // Phase 5: Edge routing (self-loops, multi-edge channels, dummy waypoints, orthogonal/spline/polyline)
     let total_bends = route_edges(
@@ -193,6 +194,7 @@ pub fn layout_flat_constrained_with_workspace(
         safe_opts.edge_routing,
         vertical,
         safe_opts.spacing_between_layers,
+        detour_style(safe_opts, canvas),
         mut out_bend_start,
         mut out_bend_len,
         mut out_bend_x,
