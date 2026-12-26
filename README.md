@@ -199,12 +199,10 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 ### 4. Blood Package (`stratum_core`)
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.1.1 --path packages/core --name stratum_core \
-  --caps Scheduler --allow-ffi \
-  $(printf -- '--allow-callback stratum_%s ' version max_bends layout_flat layout_constrained layout_parallel layout_wasm layout_compound_wasm bench_layout)
+blood pkg add github:tanishq-kumar/stratum@v0.1.2 --path packages/stratum_core --caps Scheduler
 ```
 
-The approvals are for the C functions Stratum exports to its other bindings, and for running separate parts of a graph in parallel.
+`Scheduler` is for running separate parts of a graph in parallel.
 
 ```blood
 let ws = stratum_core.workspace_new()
@@ -232,7 +230,7 @@ just test-js      # Run JS/TS WASM test suite (18 tests in Node)
 
 ## Current Limitations
 
-Stratum v0.1.1 is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
+Stratum v0.1.2 is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
 
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
 - **Compound cross-container edge routing**: `layoutCompound` sizes and positions nested containers natively, but does not yet emit orthogonal bend points for edges crossing multiple nested container borders (ELK `INCLUDE_CHILDREN` style; planned for `v0.1.x`) ([#1](https://github.com/tanishq-kumar/stratum/issues/1)).

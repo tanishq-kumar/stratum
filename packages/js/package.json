@@ -1,6 +1,6 @@
 {
   "name": "stratum-layout",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Low-memory, high-performance layered (Sugiyama) graph layout engine compiled from Blood to WebAssembly — drop-in replacement for dagre and elkjs.",
   "type": "module",
   "main": "./src/index.mjs",

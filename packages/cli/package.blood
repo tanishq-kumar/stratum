@@ -1,6 +1,6 @@
 Package {
     name: "stratum_cli"
-    version: "0.1.1"
+    version: "0.1.2"
     deps: [
         Dep { name: "stratum_core", source: .Path { path: "../stratum_core" }, caps: [.Scheduler] },
     ]
