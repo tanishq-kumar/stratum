@@ -5,81 +5,81 @@
 <text x="8.0" y="43.0" fill="#dc1f3a" font-size="12" >peak memory of the whole Python process. shorter is better. × is against py-layerd.</text>
 <text x="8.0" y="73.0" fill="#34040e" font-size="14" >chain-64<tspan dx="9" fill="#dc1f3a" font-weight="500">64 nodes</tspan></text>
 <path d="M158.0 78V144" stroke="#dc1f3a"/>
-<path d="M283.5 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M409.0 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M534.6 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M290.5 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M422.9 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M555.4 78V144" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
 <text x="148.0" y="94.0" fill="#34040e" font-size="12" text-anchor="end">python zero-copy</text>
-<g transform="translate(159 82)"><rect x="0.75" y="0.75" width="131.2" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="299.7" y="94.0" fill="#34040e" font-size="12" >21.15 MiB</text>
+<g transform="translate(159 82)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="94.0" fill="#34040e" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="115.0" fill="#dc1f3a" font-size="12" text-anchor="end">python</text>
-<g transform="translate(159 103)"><rect x="0.75" y="0.75" width="131.2" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="299.7" y="115.0" fill="#dc1f3a" font-size="12" >21.15 MiB</text>
+<g transform="translate(159 103)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="115.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="136.0" fill="#dc1f3a" font-size="12" text-anchor="end">py-layerd</text>
-<g transform="translate(159 124)"><rect x="0.75" y="0.75" width="139.3" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="307.8" y="136.0" fill="#dc1f3a" font-size="12" >22.44 MiB</text>
-<text x="792.0" y="120.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.1×</text>
+<g transform="translate(159 124)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="136.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
+<text x="792.0" y="120.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.0×</text>
 <text x="8.0" y="177.0" fill="#34040e" font-size="14" >chain-1k<tspan dx="9" fill="#dc1f3a" font-weight="500">1,000 nodes</tspan></text>
 <path d="M158.0 182V248" stroke="#dc1f3a"/>
-<path d="M283.5 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M409.0 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M534.6 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M290.5 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M422.9 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M555.4 182V248" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
 <text x="148.0" y="198.0" fill="#34040e" font-size="12" text-anchor="end">python zero-copy</text>
-<g transform="translate(159 186)"><rect x="0.75" y="0.75" width="132.7" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="301.2" y="198.0" fill="#34040e" font-size="12" >21.38 MiB</text>
+<g transform="translate(159 186)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="198.0" fill="#34040e" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="219.0" fill="#dc1f3a" font-size="12" text-anchor="end">python</text>
-<g transform="translate(159 207)"><rect x="0.75" y="0.75" width="133.1" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="301.6" y="219.0" fill="#dc1f3a" font-size="12" >21.45 MiB</text>
+<g transform="translate(159 207)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="219.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="240.0" fill="#dc1f3a" font-size="12" text-anchor="end">py-layerd</text>
-<g transform="translate(159 228)"><rect x="0.75" y="0.75" width="147.0" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="315.5" y="240.0" fill="#dc1f3a" font-size="12" >23.67 MiB</text>
-<text x="792.0" y="224.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.1×</text>
+<g transform="translate(159 228)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="240.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
+<text x="792.0" y="224.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.0×</text>
 <text x="8.0" y="281.0" fill="#34040e" font-size="14" >tree-1023<tspan dx="9" fill="#dc1f3a" font-weight="500">1,023 nodes</tspan></text>
 <path d="M158.0 286V352" stroke="#dc1f3a"/>
-<path d="M283.5 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M409.0 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M534.6 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M290.5 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M422.9 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M555.4 286V352" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
 <text x="148.0" y="302.0" fill="#34040e" font-size="12" text-anchor="end">python zero-copy</text>
-<g transform="translate(159 290)"><rect x="0.75" y="0.75" width="132.3" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="300.8" y="302.0" fill="#34040e" font-size="12" >21.32 MiB</text>
+<g transform="translate(159 290)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="302.0" fill="#34040e" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="323.0" fill="#dc1f3a" font-size="12" text-anchor="end">python</text>
-<g transform="translate(159 311)"><rect x="0.75" y="0.75" width="133.0" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="301.5" y="323.0" fill="#dc1f3a" font-size="12" >21.43 MiB</text>
+<g transform="translate(159 311)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="323.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="344.0" fill="#dc1f3a" font-size="12" text-anchor="end">py-layerd</text>
-<g transform="translate(159 332)"><rect x="0.75" y="0.75" width="148.9" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="317.4" y="344.0" fill="#dc1f3a" font-size="12" >23.97 MiB</text>
-<text x="792.0" y="328.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.1×</text>
+<g transform="translate(159 332)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="344.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
+<text x="792.0" y="328.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.0×</text>
 <text x="8.0" y="385.0" fill="#34040e" font-size="14" >grid-32x32<tspan dx="9" fill="#dc1f3a" font-weight="500">1,024 nodes</tspan></text>
 <path d="M158.0 390V456" stroke="#dc1f3a"/>
-<path d="M283.5 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M409.0 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M534.6 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M290.5 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M422.9 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M555.4 390V456" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
 <text x="148.0" y="406.0" fill="#34040e" font-size="12" text-anchor="end">python zero-copy</text>
-<g transform="translate(159 394)"><rect x="0.75" y="0.75" width="132.9" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="301.4" y="406.0" fill="#34040e" font-size="12" >21.41 MiB</text>
+<g transform="translate(159 394)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="406.0" fill="#34040e" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="427.0" fill="#dc1f3a" font-size="12" text-anchor="end">python</text>
-<g transform="translate(159 415)"><rect x="0.75" y="0.75" width="135.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="304.0" y="427.0" fill="#dc1f3a" font-size="12" >21.83 MiB</text>
+<g transform="translate(159 415)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="427.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="448.0" fill="#dc1f3a" font-size="12" text-anchor="end">py-layerd</text>
-<g transform="translate(159 436)"><rect x="0.75" y="0.75" width="150.1" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="318.6" y="448.0" fill="#dc1f3a" font-size="12" >24.15 MiB</text>
-<text x="792.0" y="432.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.1×</text>
+<g transform="translate(159 436)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="448.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
+<text x="792.0" y="432.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">1.0×</text>
 <text x="8.0" y="489.0" fill="#34040e" font-size="14" >layered-10k<tspan dx="9" fill="#dc1f3a" font-weight="500">10,000 nodes</tspan></text>
 <path d="M158.0 494V560" stroke="#dc1f3a"/>
-<path d="M283.5 494V560" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M409.0 494V560" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
-<path d="M534.6 494V560" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M290.5 494V560" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M422.9 494V560" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
+<path d="M555.4 494V560" stroke="#dc1f3a" stroke-dasharray="3 18" opacity="0.6"/>
 <text x="148.0" y="510.0" fill="#34040e" font-size="12" text-anchor="end">python zero-copy</text>
-<g transform="translate(159 498)"><rect x="0.75" y="0.75" width="167.7" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="336.2" y="510.0" fill="#34040e" font-size="12" >26.96 MiB</text>
+<g transform="translate(159 498)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py_buffers)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="510.0" fill="#34040e" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="531.0" fill="#dc1f3a" font-size="12" text-anchor="end">python</text>
-<g transform="translate(159 519)"><rect x="0.75" y="0.75" width="190.9" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="359.4" y="531.0" fill="#dc1f3a" font-size="12" >30.65 MiB</text>
+<g transform="translate(159 519)"><rect x="0.75" y="0.75" width="215.5" height="14.5" rx="7.25" fill="url(#stratum_py)" stroke="#dc1f3a" stroke-width="1.5"/></g>
+<text x="384.0" y="531.0" fill="#dc1f3a" font-size="12" >32.76 MiB</text>
 <text x="148.0" y="552.0" fill="#dc1f3a" font-size="12" text-anchor="end">py-layerd</text>
 <g transform="translate(159 540)"><rect x="0.75" y="0.75" width="438.5" height="14.5" rx="7.25" fill="none" stroke="#dc1f3a" stroke-width="1.5"/></g>
-<text x="607.0" y="552.0" fill="#dc1f3a" font-size="12" >70.11 MiB</text>
-<text x="792.0" y="536.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">2.6×</text>
+<text x="607.0" y="552.0" fill="#dc1f3a" font-size="12" >66.43 MiB</text>
+<text x="792.0" y="536.0" fill="#dc1f3a" font-size="24" text-anchor="end" font-weight="900">2.0×</text>
 <text x="158.0" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">0 MiB</text>
-<text x="283.5" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">20 MiB</text>
-<text x="409.0" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">40 MiB</text>
-<text x="534.6" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">60 MiB</text>
+<text x="290.5" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">20 MiB</text>
+<text x="422.9" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">40 MiB</text>
+<text x="555.4" y="586.0" fill="#dc1f3a" font-size="11" text-anchor="middle">60 MiB</text>
 </svg>

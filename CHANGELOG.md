@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **C-ABI & WebAssembly Exports**: Direct C11 shared library (`libstratum.so` / `.dylib` / `.dll` + `stratum.h`) and zero-import `wasm32` (`stratum.wasm` / `stratum.fast.wasm`).
 
 #### JS / TypeScript WebAssembly SDK (`strtm`)
-- Zero-import WebAssembly builds: `stratum.wasm` (`51.2 KiB` gzipped `--opt z`) and `stratum.fast.wasm` (`70.1 KiB` gzipped `--opt 3`) with persistent linear-memory scratch arena and OOM guards.
+- Zero-import WebAssembly builds: `stratum.wasm` (`51.2 KiB` gzipped `--opt z`) and `stratum.fast.wasm` (`70.4 KiB` gzipped `--opt 3`) with persistent linear-memory scratch arena and OOM guards.
 - Idempotent `initStratum()`, zero-copy-style TypedArray `layoutBuffers()`, `layout()`, `layoutCompound()`, `reactFlow()` / `fromXyflow()` (with `parentId` compound containers and explicit `ports` / `sourceHandle` / `targetHandle`), and `jsonCanvas()`.
 - Optional zero-dependency drop-in compatibility entrypoints: `strtm/elk` (`ELK` / `elkLayout`) and `strtm/dagre` (`graphlib.Graph` / `dagre.layout`).
 - Full TypeScript definitions (`index.d.ts`, `elk.d.ts`, `dagre.d.ts`).
@@ -34,9 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ecosystem adapters: `react_flow` / `from_xyflow`, `json_canvas`, `elk_json`, `from_dot` / `to_dot` / `dot_layout`, `from_networkx`, `from_onnx`, `from_pytorch_fx`, and `to_mermaid` (with newline injection sanitization).
 
 #### Native Blood CLI (`stratum`)
-- Standalone `564 KB` native binary with `version`, `bench`, and `layout` commands (`-o`, `--svg`, `--direction`, `--layering`, `--placement`, `--routing`).
+- Standalone native binary (about `0.5 MB`) with `version`, `bench`, and `layout` commands (`-o`, `--svg`, `--direction`, `--layering`, `--placement`, `--routing`).
 - XML-escaped SVG output, 64 MiB stdin and 500k bench node safety caps, strict edge node validation, and non-zero exit codes on invalid usage.
 
 #### Benchmarks & Verification
 - Native Blood & Python vs `py-layerd` (`benchmarks/README.md`), JS/WASM drop-in & LLM-scale up to 1M ops (`benchmarks/BENCHMARK_JS_WASM.md`), and Pareto layout quality vs `elkjs` / `dagre` (`benchmarks/BENCHMARK_QUALITY.md`).
-- 27 Blood tests (including 6 `std.Tape` property-based suites), 41 Python tests, and 17 JS/WASM tests.
+- 29 Blood tests (including 6 `std.Tape` property-based suites), 44 Python tests, and 18 JS/WASM tests.
+- Ready-made Python wheels, CLI and C library for Linux (glibc 2.28 or newer) and Windows on `x86_64` and `arm64`, and for macOS 15 or newer on Apple silicon.
