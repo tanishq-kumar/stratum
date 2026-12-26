@@ -16,7 +16,13 @@ from stratum.options import (
     LayoutOptions,
     NodePlacement,
 )
-from stratum.ports import PositionedPort, attach_port_anchors, resolve_node_ports
+from stratum.ports import (
+    PositionedPort,
+    attach_port_anchors,
+    edge_port_ids,
+    edge_port_specs,
+    resolve_node_ports,
+)
 
 
 def layout(
@@ -132,6 +138,12 @@ def layout(
             else None
         ),
         label_gaps=label_gaps,
+        ports=edge_port_specs(
+            nodes,
+            edges,
+            list(zip(edge_src, edge_tgt, strict=True)),
+            list(zip(widths, heights, strict=True)),
+        ),
     )
 
     pinned: dict[str, tuple[float, float]] = (
@@ -227,8 +239,7 @@ def layout(
         src_pt: tuple[float, float] | None = None
         tgt_pt: tuple[float, float] | None = None
         if has_ports:
-            sp_id = raw_edge.get("source_port") or raw_edge.get("sourceHandle")
-            tp_id = raw_edge.get("target_port") or raw_edge.get("targetHandle")
+            sp_id, tp_id = edge_port_ids(raw_edge)
             src_port = ports_by_node.get(src_id, {}).get(str(sp_id)) if sp_id is not None else None
             tgt_port = ports_by_node.get(tgt_id, {}).get(str(tp_id)) if tp_id is not None else None
             if src_port is not None or tgt_port is not None:

@@ -1,0 +1,191 @@
+namespace stratum_core
+
+// Tests for port positions in crossing minimization (#2).
+
+@budget(max_heap_allocs: 0)
+priv fn run_warmed_port_layout(
+    mut ws: LayoutWorkspace,
+    w: [f64],
+    h: [f64],
+    src: [u32],
+    tgt: [u32],
+    constraints: [u8],
+    no_label: [f64],
+    port_side: [u8],
+    port_offset: [f64],
+    opts: StratumOptions,
+    mut ox: [f64],
+    mut oy: [f64],
+    mut bs: [u32],
+    mut bl: [u32],
+    mut bx: [f64],
+    mut by: [f64],
+    mut lo: [f64],
+    mut hi: [f64],
+) -> StratumBounds {
+    layout_flat_ex_with_workspace(
+        mut ws, w, h, src, tgt, constraints, no_label, no_label, port_side, port_offset, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+}
+
+// Lays out 60 x 60 nodes and gives their positions across the flow.
+priv fn across(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    src: [u32],
+    tgt: [u32],
+    side: [u8],
+    offset: [f64],
+    direction: u32,
+) -> Vec<f64> {
+    let m = src.len()
+    let w = Vec.filled<f64>(n, 60.0)
+    let none: Vec<u8> = []
+    let no_label: Vec<f64> = []
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(m * 16u64 + 16u64, 0.0)
+    let by = Vec.filled<f64>(m * 16u64 + 16u64, 0.0)
+    let lo = Vec.filled<f64>(m, 0.0)
+    let hi = Vec.filled<f64>(m, 0.0)
+    let opts = default_options()
+    opts.direction = direction
+    let b = layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, none, no_label, no_label, side, offset, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    assert b.status == 0i32
+    if direction >= 2u32 { ox } else { oy }
+}
+
+test "ports: the order of the ports decides the order of the next layer" {
+    // Node 0 has three ports. Its first edge leaves from the last port and goes to node 1.
+    let src: Vec<u32> = [0u32, 0u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32]
+    let offset: Vec<f64> = [50.0, 0.0, 30.0, 0.0, 10.0, 0.0]
+    let no_side: Vec<u8> = []
+    let no_offset: Vec<f64> = []
+    let ws = workspace_new()
+    let direction: u32 = 0u32
+    while direction < 4u32 {
+        let out = if direction >= 2u32 { PORT_SOUTH } else { PORT_EAST }
+        let side: Vec<u8> = [out, PORT_NONE, out, PORT_NONE, out, PORT_NONE]
+        let at = across(mut ws, 4u64, src, tgt, side, offset, direction)
+        assert at[3u64] < at[2u64] && at[2u64] < at[1u64]
+        // Without ports the nodes keep their given order, so all three edges would cross.
+        let plain = across(mut ws, 4u64, src, tgt, no_side, no_offset, direction)
+        assert plain[1u64] < plain[2u64] && plain[2u64] < plain[3u64]
+        direction = direction + 1u32
+    }
+}
+
+test "ports: sides along the flow, ports at the target, back edges and long edges" {
+    let ws = workspace_new()
+    // From the south and the north side of node 0, in a layout to the right.
+    let src: Vec<u32> = [0u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32]
+    let side: Vec<u8> = [PORT_SOUTH, PORT_NONE, PORT_NORTH, PORT_NONE]
+    let offset: Vec<f64> = [30.0, 0.0, 30.0, 0.0]
+    let at = across(mut ws, 3u64, src, tgt, side, offset, 0u32)
+    assert at[2u64] < at[1u64]
+
+    // Nodes 0 and 1 end at the lower and the upper port of node 2.
+    let src2: Vec<u32> = [0u32, 1u32]
+    let tgt2: Vec<u32> = [2u32, 2u32]
+    let side2: Vec<u8> = [PORT_NONE, PORT_WEST, PORT_NONE, PORT_WEST]
+    let offset2: Vec<f64> = [0.0, 50.0, 0.0, 10.0]
+    at = across(mut ws, 3u64, src2, tgt2, side2, offset2, 0u32)
+    assert at[1u64] < at[0u64]
+
+    // 0 -> 1 -> 2 and 0 -> 2. The long edge leaves above node 1, or below it.
+    let src3: Vec<u32> = [0u32, 1u32, 0u32]
+    let tgt3: Vec<u32> = [1u32, 2u32, 2u32]
+    let side3: Vec<u8> = [PORT_EAST, PORT_NONE, PORT_NONE, PORT_NONE, PORT_EAST, PORT_NONE]
+    let low: Vec<f64> = [50.0, 0.0, 0.0, 0.0, 10.0, 0.0]
+    let _ = across(mut ws, 3u64, src3, tgt3, side3, low, 0u32)
+    assert ws.pos_in_layer[1u64] == 1u32
+    let high: Vec<f64> = [10.0, 0.0, 0.0, 0.0, 50.0, 0.0]
+    let _ = across(mut ws, 3u64, src3, tgt3, side3, high, 0u32)
+    assert ws.pos_in_layer[1u64] == 0u32
+}
+
+test "ports: the counter agrees with comparing every pair of edges" (seed: u64, mut random: std.Tape) {
+    let n: u64 = 16u64
+    let m: u64 = 30u64
+    let src = Vec.new<u32>()
+    let tgt = Vec.new<u32>()
+    let side = Vec.new<u8>()
+    let offset = Vec.new<f64>()
+    let i: u64 = 0u64
+    while i < m {
+        src.push(random.pick(8u64).to_u32())
+        tgt.push((random.pick(8u64) + 8u64).to_u32())
+        side.push(if random.pick(4u64) == 0u64 { PORT_NONE } else { PORT_EAST })
+        side.push(if random.pick(4u64) == 0u64 { PORT_NONE } else { PORT_WEST })
+        offset.push(random.pick(7u64).to_f64() * 10.0)
+        offset.push(random.pick(7u64).to_f64() * 10.0)
+        i = i + 1u64
+    }
+    let ws = workspace_new()
+    let _ = across(mut ws, n, src, tgt, side, offset, 0u32)
+    let place = Vec.filled<f64>(2u64 * m, 0.0)
+    i = 0u64
+    while i < 2u64 * m {
+        let v = if i % 2u64 == 0u64 { src[i / 2u64] } else { tgt[i / 2u64] }
+        let port = if side[i] == PORT_NONE { 0.5 } else { offset[i] / 60.0 }
+        // Below 1, so that nodes stay in order.
+        place[i] = ws.pos_in_layer[v.to_u64()].to_f64() + port * 0.9
+        i = i + 1u64
+    }
+    let pairs: u64 = 0u64
+    let a: u64 = 0u64
+    while a < m {
+        let b: u64 = 0u64
+        while b < m {
+            if place[2u64 * a] < place[2u64 * b] && place[2u64 * a + 1u64] > place[2u64 * b + 1u64] {
+                pairs = pairs + 1u64
+            }
+            b = b + 1u64
+        }
+        a = a + 1u64
+    }
+    assert count_crossings_up_to(mut ws, 2u64, 18446744073709551615u64) == pairs
+}
+
+test "ports: wrong lengths are refused, and a warmed workspace makes no heap allocations" {
+    let w: Vec<f64> = [60.0, 60.0, 60.0, 60.0]
+    let src: Vec<u32> = [0u32, 0u32, 1u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32, 3u32]
+    let none: Vec<u8> = []
+    let no_label: Vec<f64> = []
+    let side = Vec.filled<u8>(8u64, PORT_EAST)
+    let offset: Vec<f64> = [50.0, 0.0, 10.0, 0.0, 0.0, 0.0, 30.0, 5.0]
+    let short: Vec<f64> = [50.0]
+    let ox = Vec.filled<f64>(4u64, 0.0)
+    let oy = Vec.filled<f64>(4u64, 0.0)
+    let bs = Vec.filled<u32>(4u64, 0u32)
+    let bl = Vec.filled<u32>(4u64, 0u32)
+    let bx = Vec.filled<f64>(64u64, 0.0)
+    let by = Vec.filled<f64>(64u64, 0.0)
+    let lo = Vec.filled<f64>(4u64, 0.0)
+    let hi = Vec.filled<f64>(4u64, 0.0)
+    let opts = default_options()
+    let ws = workspace_new()
+    let bad = layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, none, no_label, no_label, side, short, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    assert bad.status == -4i32
+    let _ = layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, none, no_label, no_label, side, offset, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    let b = run_warmed_port_layout(
+        mut ws, w, w, src, tgt, none, no_label, side, offset, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    assert b.status == 0i32
+}

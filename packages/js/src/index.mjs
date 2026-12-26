@@ -85,6 +85,31 @@ function resolveNodePorts(nodeX, nodeY, nodeW, nodeH, rawPorts) {
   return parsed.map((spec) => resolved.get(spec.id));
 }
 
+// Codes of the sides in the core. 0 means no port.
+const PORT_SIDE_CODES = { NORTH: 1, SOUTH: 2, EAST: 3, WEST: 4 };
+
+const edgePortIds = (e) => [e.sourcePort ?? e.sourceHandle, e.targetPort ?? e.targetHandle];
+
+// Side codes and offsets of the ports at both ends of every edge, or null if there are none.
+function edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights) {
+  if (!nodes.some((n) => n.ports?.length > 0)) return null;
+  const byNode = nodes.map((n, i) => {
+    const ports = resolveNodePorts(0, 0, widths[i], heights[i], n.ports);
+    return new Map(ports.map((p) => [p.id, p]));
+  });
+  const sides = new Uint8Array(2 * edges.length);
+  const offsets = new Float64Array(2 * edges.length);
+  edges.forEach((edge, i) => {
+    edgePortIds(edge).forEach((id, end) => {
+      const port = id != null ? byNode[end === 0 ? edgeSrc[i] : edgeTgt[i]].get(String(id)) : null;
+      if (!port) return;
+      sides[2 * i + end] = PORT_SIDE_CODES[port.side];
+      offsets[2 * i + end] = port.side === "NORTH" || port.side === "SOUTH" ? port.x : port.y;
+    });
+  });
+  return sides.some((s) => s > 0) ? { sides, offsets } : null;
+}
+
 function attachPortAnchors(bends, srcPort, tgtPort, stubLength = 12) {
   const out = [];
   let sourcePoint = null;
@@ -152,8 +177,11 @@ export function layout(nodes, edges, options = {}) {
     if (labelSizes[i]) hasLabels = true;
   }
 
+  const ports = edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights);
   const res = layoutBuffers(widths, heights, edgeSrc, edgeTgt, {
     ...options,
+    portSides: ports?.sides ?? null,
+    portOffsets: ports?.offsets ?? null,
     constraints: hasConstraints ? constraints : null,
     labelWidths: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[0] ?? 0) : null,
     labelHeights: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[1] ?? 0) : null,
@@ -203,9 +231,7 @@ export function layout(nodes, edges, options = {}) {
       bends,
     };
     if (hasAnyPorts) {
-      const rawE = edges[i];
-      const srcPortId = rawE.sourcePort ?? rawE.sourceHandle;
-      const tgtPortId = rawE.targetPort ?? rawE.targetHandle;
+      const [srcPortId, tgtPortId] = edgePortIds(edges[i]);
       const srcPort = srcPortId != null ? nodePortMaps[edgeSrc[i]]?.get(String(srcPortId)) ?? null : null;
       const tgtPort = tgtPortId != null ? nodePortMaps[edgeTgt[i]]?.get(String(tgtPortId)) ?? null : null;
       if (srcPort || tgtPort) {

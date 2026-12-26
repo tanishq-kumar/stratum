@@ -239,4 +239,27 @@ describe("stratum-layout (Blood WASM)", () => {
     assert.equal(out.edges[0].targetPoint.x, dstNode.position.x);
     assert.equal(out.edges[0].targetPoint.y, dstNode.position.y + 30);
   });
+
+  it("orders nodes by the ports their edges use", () => {
+    const targets = ["a", "b", "c"];
+    for (const [direction, side, axis] of [["RIGHT", "EAST", "y"], ["LEFT", "WEST", "y"], ["DOWN", "SOUTH", "x"], ["UP", "NORTH", "x"]]) {
+      const nodes = [
+        { id: "s", width: 60, height: 60, ports: [{ id: "p3", side, offset: 50 }, { id: "p2", side, offset: 30 }, { id: "p1", side, offset: 10 }] },
+        ...targets.map((id) => ({ id, width: 60, height: 60 })),
+      ];
+      const edges = targets.map((id, i) => ({ source: "s", target: id, sourcePort: `p${3 - i}` }));
+      const byAxis = (out) => out.nodes.slice(1).sort((p, q) => p[axis] - q[axis]).map((n) => n.id);
+      assert.deepEqual(byAxis(layout(nodes, edges, { direction })), ["c", "b", "a"], direction);
+      // The same graph, with edges that do not name a port.
+      const plain = targets.map((id) => ({ source: "s", target: id }));
+      assert.deepEqual(byAxis(layout(nodes, plain, { direction })), targets, direction);
+    }
+  });
+
+  it("refuses port arrays of the wrong length", () => {
+    const f = Float64Array.of(10, 10);
+    const [s, t] = [Uint32Array.of(0), Uint32Array.of(1)];
+    assert.throws(() => layoutBuffers(f, f, s, t, { portSides: Uint8Array.of(3, 4) }), /two entries per edge/);
+    assert.throws(() => layoutBuffers(f, f, s, t, { portSides: Uint8Array.of(3), portOffsets: f }), /two entries per edge/);
+  });
 });

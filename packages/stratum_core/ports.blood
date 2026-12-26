@@ -1,0 +1,284 @@
+namespace stratum_core
+
+// Port positions for crossing minimization.
+//
+// Every edge can have a port at both ends. `port_side` and `port_offset` hold two entries per edge:
+// 2e for its source and 2e + 1 for its target. A side is PORT_NONE or one of the four below, and an
+// offset is in pixels from the left or top corner of the node.
+//
+// An arc is an edge between two layers: a whole edge, or one piece of an edge split by dummy nodes.
+// Arc k has its upper end at index 2k and its lower end at 2k + 1.
+//   arc_port: where the end sits across the flow, from 0 to 1. Ends without a port are in the middle.
+//   arc_slot: the rank of that position among the arcs on the same side of the same node.
+
+pub const PORT_NONE: u8 = 0u8
+pub const PORT_NORTH: u8 = 1u8
+pub const PORT_SOUTH: u8 = 2u8
+pub const PORT_EAST: u8 = 3u8
+pub const PORT_WEST: u8 = 4u8
+
+pub struct PortScratch {
+    pub arc_port: Vec<f64>
+    pub arc_slot: Vec<u32>
+    // The arc of each entry in `dag_out_to` and `dag_in_from`. Empty if the graph has no ports.
+    pub out_arc: Vec<u32>
+    pub in_arc: Vec<u32>
+    // How many slots a node has on its upper side, and the first one of each in its layer.
+    pub slots: Vec<u32>
+    pub slot_at: Vec<u32>
+}
+
+pub fn port_scratch_new() -> PortScratch {
+    PortScratch {
+        arc_port: Vec.new<f64>(),
+        arc_slot: Vec.new<u32>(),
+        out_arc: Vec.new<u32>(),
+        in_arc: Vec.new<u32>(),
+        slots: Vec.new<u32>(),
+        slot_at: Vec.new<u32>(),
+    }
+}
+
+pub fn clear_ports(mut ws: LayoutWorkspace) {
+    ws.ports.out_arc.clear()
+    ws.ports.in_arc.clear()
+}
+
+pub fn has_ports(ws: LayoutWorkspace) -> bool {
+    ws.ports.out_arc.len() > 0u64
+}
+
+// Position across the flow from 0 to 1. A port on a side that faces along the layer sits at its end.
+priv fn port_position(side: u8, offset: f64, width: f64, height: f64, vertical: bool) -> f64 {
+    let low = if vertical { PORT_WEST } else { PORT_NORTH }
+    let high = if vertical { PORT_EAST } else { PORT_SOUTH }
+    let size = if vertical { width } else { height }
+    if side == low { return 0.0 }
+    if side == high { return 1.0 }
+    if side == PORT_NONE || side > PORT_WEST || !(size > 0.0) { return 0.5 }
+    let p = offset / size
+    if p >= 1.0 { 1.0 } else if p > 0.0 { p } else { 0.0 }
+}
+
+// Sorts the arcs of one node by port. `end` is 0 for the arcs that leave it and 1 for those that enter.
+priv fn sort_arcs(mut arcs: Vec<u32>, mut to: Vec<u32>, port: Vec<f64>, from: u64, until: u64, end: u64) {
+    let k = from + 1u64
+    while k < until {
+        let arc = arcs[k]
+        let node = to[k]
+        let key = port[2u64 * arc.to_u64() + end]
+        let j = k
+        while j > from && port[2u64 * arcs[j - 1u64].to_u64() + end] > key {
+            arcs[j] = arcs[j - 1u64]
+            to[j] = to[j - 1u64]
+            j = j - 1u64
+        }
+        arcs[j] = arc
+        to[j] = node
+        k = k + 1u64
+    }
+}
+
+// Ranks sorted arcs by port, and returns the number of different ports.
+priv fn rank_arcs(mut slot: Vec<u32>, arcs: Vec<u32>, port: Vec<f64>, from: u64, until: u64, end: u64) -> u32 {
+    let rank: u32 = 0u32
+    let k = from
+    while k < until {
+        let a = 2u64 * arcs[k].to_u64() + end
+        if k > from && port[a] > port[2u64 * arcs[k - 1u64].to_u64() + end] { rank = rank + 1u32 }
+        slot[a] = rank
+        k = k + 1u64
+    }
+    rank + 1u32
+}
+
+priv fn add_arc(mut ws: LayoutWorkspace, a: u64, b: u64, upper: f64, lower: f64) {
+    let arc = (ws.ports.arc_port.len() / 2u64).to_u32()
+    ws.ports.arc_port.push(upper)
+    ws.ports.arc_port.push(lower)
+    let o = ws.out_cur[a].to_u64()
+    ws.dag_out_to[o] = b.to_u32()
+    ws.ports.out_arc[o] = arc
+    ws.out_cur[a] = ws.out_cur[a] + 1u32
+    let i = ws.in_cur[b].to_u64()
+    ws.dag_in_from[i] = a.to_u32()
+    ws.ports.in_arc[i] = arc
+    ws.in_cur[b] = ws.in_cur[b] + 1u32
+}
+
+// Fills `ws.ports` after long edges are split, and sorts the arcs of every node by port.
+pub fn place_ports(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    ext_n: u64,
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    port_side: [u8],
+    port_offset: [f64],
+    vertical: bool,
+) {
+    let arcs = ws.dag_out_to.len()
+    reset_fill_u32(mut ws.ports.out_arc, arcs, 0u32)
+    reset_fill_u32(mut ws.ports.in_arc, arcs, 0u32)
+    reset_fill_u32(mut ws.ports.arc_slot, 2u64 * arcs, 0u32)
+    reset_fill_u32(mut ws.ports.slots, ext_n, 1u32)
+    reset_fill_u32(mut ws.ports.slot_at, ext_n, 0u32)
+    ws.ports.arc_port.clear()
+    ws.ports.arc_port.reserve(2u64 * arcs)
+    let v: u64 = 0u64
+    while v < ext_n {
+        ws.out_cur[v] = ws.dag_out_off[v]
+        ws.in_cur[v] = ws.dag_in_off[v]
+        v = v + 1u64
+    }
+
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let s = edge_src[e].to_u64()
+        let t = edge_tgt[e].to_u64()
+        if s < n && t < n && s != t {
+            let at_s = port_position(port_side[2u64 * e], port_offset[2u64 * e], node_w[s], node_h[s], vertical)
+            let at_t = port_position(port_side[2u64 * e + 1u64], port_offset[2u64 * e + 1u64], node_w[t], node_h[t], vertical)
+            let back = ws.reversed[e] == 1u8
+            let a = if back { t } else { s }
+            let b = if back { s } else { t }
+            let upper = if back { at_t } else { at_s }
+            let lower = if back { at_s } else { at_t }
+            let d = ws.edge_dummy_start[e].to_u64()
+            let end = d + ws.edge_dummy_count[e].to_u64()
+            // `a` moves down through the dummy nodes of the edge, if it has any.
+            while d < end {
+                add_arc(mut ws, a, d, upper, 0.5)
+                upper = 0.5
+                a = d
+                d = d + 1u64
+            }
+            add_arc(mut ws, a, b, upper, lower)
+        }
+        e = e + 1u64
+    }
+
+    v = 0u64
+    while v < ext_n {
+        let o = ws.dag_out_off[v].to_u64()
+        let o_end = ws.dag_out_off[v + 1u64].to_u64()
+        sort_arcs(mut ws.ports.out_arc, mut ws.dag_out_to, ws.ports.arc_port, o, o_end, 0u64)
+        let _ = rank_arcs(mut ws.ports.arc_slot, ws.ports.out_arc, ws.ports.arc_port, o, o_end, 0u64)
+        let i = ws.dag_in_off[v].to_u64()
+        let i_end = ws.dag_in_off[v + 1u64].to_u64()
+        sort_arcs(mut ws.ports.in_arc, mut ws.dag_in_from, ws.ports.arc_port, i, i_end, 1u64)
+        ws.ports.slots[v] = rank_arcs(mut ws.ports.arc_slot, ws.ports.in_arc, ws.ports.arc_port, i, i_end, 1u64)
+        v = v + 1u64
+    }
+}
+
+// How much the far ends of these arcs lie past the middle of their nodes, in total.
+pub fn port_shift(ws: LayoutWorkspace, u: u64, inwards: bool) -> f64 {
+    let sum: f64 = 0.0
+    let k = if inwards { ws.dag_in_off[u].to_u64() } else { ws.dag_out_off[u].to_u64() }
+    let end = if inwards { ws.dag_in_off[u + 1u64].to_u64() } else { ws.dag_out_off[u + 1u64].to_u64() }
+    while k < end {
+        let p = if inwards {
+            ws.ports.arc_port[2u64 * ws.ports.in_arc[k].to_u64()]
+        } else {
+            ws.ports.arc_port[2u64 * ws.ports.out_arc[k].to_u64() + 1u64]
+        }
+        sum = sum + (p - 0.5)
+        k = k + 1u64
+    }
+    sum
+}
+
+// `count_crossings_up_to` for graphs with ports: two edges at the same node cross if their ports are
+// in the other order than their far ends.
+pub fn count_port_crossings_up_to(mut ws: LayoutWorkspace, num_layers: u64, limit: u64) -> u64 {
+    let total: u64 = 0u64
+    let l: u64 = 0u64
+    while l + 1u64 < num_layers && total < limit {
+        let end_l = ws.layer_off[l + 1u64].to_u64()
+        // Position of the first slot of every node in the lower layer. The tree starts at 1.
+        let width: u32 = 0u32
+        let k = end_l
+        while k < ws.layer_off[l + 2u64].to_u64() {
+            let v = ws.layer_nodes[k].to_u64()
+            ws.ports.slot_at[v] = width + 1u32
+            width = width + ws.ports.slots[v]
+            k = k + 1u64
+        }
+        reset_fill_u32(mut ws.cross_tree, width.to_u64() + 1u64, 0u32)
+        let seen: u64 = 0u64
+        k = ws.layer_off[l].to_u64()
+        while k < end_l {
+            let u = ws.layer_nodes[k].to_u64()
+            let i = ws.dag_out_off[u].to_u64()
+            let e = ws.dag_out_off[u + 1u64].to_u64()
+            while i < e {
+                // Arcs from the same port do not cross each other.
+                let slot = ws.ports.arc_slot[2u64 * ws.ports.out_arc[i].to_u64()]
+                let from = i
+                while i < e && ws.ports.arc_slot[2u64 * ws.ports.out_arc[i].to_u64()] == slot {
+                    let v = ws.dag_out_to[i].to_u64()
+                    if ws.layer[v].to_u64() == l + 1u64 {
+                        let below: u64 = 0u64
+                        let t = (ws.ports.slot_at[v] + ws.ports.arc_slot[2u64 * ws.ports.out_arc[i].to_u64() + 1u64]).to_u64()
+                        while t > 0u64 {
+                            below = below + ws.cross_tree[t].to_u64()
+                            t = t & (t - 1u64)
+                        }
+                        total = total + (seen - below)
+                    }
+                    i = i + 1u64
+                }
+                let j = from
+                while j < i {
+                    let v = ws.dag_out_to[j].to_u64()
+                    if ws.layer[v].to_u64() == l + 1u64 {
+                        let t = (ws.ports.slot_at[v] + ws.ports.arc_slot[2u64 * ws.ports.out_arc[j].to_u64() + 1u64]).to_u64()
+                        while t <= width.to_u64() {
+                            ws.cross_tree[t] = ws.cross_tree[t] + 1u32
+                            t = t + (t - (t & (t - 1u64)))
+                        }
+                        seen = seen + 1u64
+                    }
+                    j = j + 1u64
+                }
+            }
+            k = k + 1u64
+        }
+        l = l + 1u64
+    }
+    total
+}
+
+// Crossings between the arcs of two nodes next to each other, on one side of them.
+pub fn pair_port_crossings(ws: LayoutWorkspace, left: u64, right: u64, inwards: bool) -> u64 {
+    let cross: u64 = 0u64
+    let i = if inwards { ws.dag_in_off[left].to_u64() } else { ws.dag_out_off[left].to_u64() }
+    let i_end = if inwards { ws.dag_in_off[left + 1u64].to_u64() } else { ws.dag_out_off[left + 1u64].to_u64() }
+    let from = if inwards { ws.dag_in_off[right].to_u64() } else { ws.dag_out_off[right].to_u64() }
+    let j_end = if inwards { ws.dag_in_off[right + 1u64].to_u64() } else { ws.dag_out_off[right + 1u64].to_u64() }
+    if (i_end - i) + (j_end - from) > 32u64 { return 0u64 }
+    while i < i_end {
+        let a = far_place(ws, i, inwards)
+        let j = from
+        while j < j_end {
+            if a > far_place(ws, j, inwards) { cross = cross + 1u64 }
+            j = j + 1u64
+        }
+        i = i + 1u64
+    }
+    cross
+}
+
+// Order of the far end of an arc in its layer: first by node, then by port.
+priv fn far_place(ws: LayoutWorkspace, k: u64, inwards: bool) -> u64 {
+    if inwards {
+        let slot = ws.ports.arc_slot[2u64 * ws.ports.in_arc[k].to_u64()]
+        (ws.pos_in_layer[ws.dag_in_from[k].to_u64()].to_u64() << 32u64) | slot.to_u64()
+    } else {
+        let slot = ws.ports.arc_slot[2u64 * ws.ports.out_arc[k].to_u64() + 1u64]
+        (ws.pos_in_layer[ws.dag_out_to[k].to_u64()].to_u64() << 32u64) | slot.to_u64()
+    }
+}
