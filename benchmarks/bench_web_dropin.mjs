@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * Heavy Real-World Web Drop-In Benchmark:
- *   - `strtm/elk`   vs `elkjs@0.12.2`  (same ELK JSON input & output schema)
- *   - `strtm/dagre` vs `dagre@0.8.5`   (same graphlib.Graph API)
- *   - `strtm` `reactFlow()` & `layoutBuffers()`
+ *   - `stratum-layout/elk`   vs `elkjs@0.12.2`  (same ELK JSON input & output schema)
+ *   - `stratum-layout/dagre` vs `dagre@0.8.5`   (same graphlib.Graph API)
+ *   - `stratum-layout` `reactFlow()` & `layoutBuffers()`
  *
  * Usage:
  *   node benchmarks/bench_web_dropin.mjs

@@ -24,7 +24,7 @@ One Blood core (`packages/core/`) powers four integration surfaces with bit-for-
 
 | Surface | Install | Best For | Start With |
 |---|---|---|---|
-| **JS / TypeScript** | `npm install strtm` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "strtm"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
+| **JS / TypeScript** | `npm install stratum-layout` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "stratum-layout"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
 | **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
 | **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (about `0.5 MB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
 | **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h`, in the same archive as the CLI | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so`, `libstratum.dylib` or `stratum.dll` |
@@ -56,7 +56,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 - **Memory**: laying out `transformer-x64` from Python peaks at `40.0 MiB` with Stratum and `2,187 MiB` with `layerd`.
 - **Download size**: `stratum.wasm` is `51.2 KiB` gzipped, **9.2× smaller** than `elkjs` (`470 KiB`).
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
-- **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`strtm/elk` **65–195×** faster than `elkjs`, `strtm/dagre` **385×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `27 ms`, Kimi K3.1 Pro `614k` ops in `236 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
+- **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **65–195×** faster than `elkjs`, `stratum-layout/dagre` **385×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `27 ms`, Kimi K3.1 Pro `614k` ops in `236 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
 - **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and 19% more on the random one, and an area that is smaller on 2, equal on 2 and larger on 1): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
 - **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
 
@@ -85,11 +85,11 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 ### 1. JavaScript / TypeScript (React Flow, `elkjs` & `dagre` Drop-In, Obsidian Canvas)
 
 ```bash
-npm install strtm
+npm install stratum-layout
 ```
 
 ```ts
-import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "strtm";
+import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "stratum-layout";
 
 await initStratum({ variant: "fast" }); // or default "size" (51.2 KiB gzipped)
 
@@ -104,10 +104,10 @@ const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
 const res = layoutBuffers(widthsF64, heightsF64, srcU32, tgtU32);
 ```
 
-**Drop-in `elkjs` replacement (`strtm/elk`)** — auto-initializes WASM on first `layout()` call, supports `elk.*` options, ports, nested `children`, and emits `sections`:
+**Drop-in `elkjs` replacement (`stratum-layout/elk`)** — auto-initializes WASM on first `layout()` call, supports `elk.*` options, ports, nested `children`, and emits `sections`:
 
 ```ts
-import ELK from "strtm/elk";
+import ELK from "stratum-layout/elk";
 
 const elk = new ELK();
 const laidOut = await elk.layout({
@@ -121,10 +121,10 @@ const laidOut = await elk.layout({
 });
 ```
 
-**Drop-in `dagre` replacement (`strtm/dagre`)** — compatible `graphlib.Graph`, `rankdir`, `nodesep`/`ranksep`, compound `setParent()`, center-origin `x`/`y`, and `edge.points`:
+**Drop-in `dagre` replacement (`stratum-layout/dagre`)** — compatible `graphlib.Graph`, `rankdir`, `nodesep`/`ranksep`, compound `setParent()`, center-origin `x`/`y`, and `edge.points`:
 
 ```ts
-import dagre from "strtm/dagre";
+import dagre from "stratum-layout/dagre";
 
 await dagre.initStratum();
 const g = new dagre.graphlib.Graph();
@@ -199,7 +199,7 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 ### 4. Blood Package (`stratum_core`)
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.1.0 --path packages/core
+blood pkg add github:tanishq-kumar/stratum@v0.1.1 --path packages/core
 ```
 
 ```blood
@@ -228,7 +228,7 @@ just test-js      # Run JS/TS WASM test suite (17 tests in Node)
 
 ## Current Limitations
 
-Stratum v0.1.0 is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
+Stratum v0.1.1 is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
 
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
 - **Compound cross-container edge routing**: `layoutCompound` sizes and positions nested containers natively, but does not yet emit orthogonal bend points for edges crossing multiple nested container borders (ELK `INCLUDE_CHILDREN` style; planned for `v0.1.x`) ([#1](https://github.com/tanishq-kumar/stratum/issues/1)).

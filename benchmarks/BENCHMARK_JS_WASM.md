@@ -44,7 +44,7 @@ Stratum alone, on its fast default settings.
 | `transformer-x64` | 31,590 / 39,363 | **16.07 ms** | **16.49 ms** | 27.72 ms | — | — | — |
 | `chain-100k` | 100,000 / 99,999 | **29.23 ms** | **29.87 ms** | 65.67 ms | — | — | — |
 
-## Heavy Web Drop-In Benchmark (`strtm/elk` & `strtm/dagre` vs `elkjs` & `dagre`)
+## Heavy Web Drop-In Benchmark (`stratum-layout/elk` & `stratum-layout/dagre` vs `elkjs` & `dagre`)
 
 End-to-end drop-in API comparison (`node benchmarks/bench_web_dropin.mjs`, Node.js `v26.15.1`, `warmups=2`, `iters=5`, median wall-time, `15s` cap, median of 3 runs, same methods set on every engine):
 
