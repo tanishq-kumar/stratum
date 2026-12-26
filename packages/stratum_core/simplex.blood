@@ -552,6 +552,37 @@ priv fn pivot(mut s: SimplexScratch, x: u64) -> u64 {
     work + if np > old_at { np - old_at } else { old_at - np }
 }
 
+// True if the layers in `ws.layer` are proven to have the least total edge span. False means unknown.
+//
+// The proof is a flow that is never negative, uses only tight edges, and brings each node as much
+// more than it sends on as it has more edges in than out (the dual of the layering problem). Every
+// node takes all it needs over one tight edge, so one pass from the last node to the first is enough.
+// Needs a topological order of all nodes in `ws.queue`.
+pub fn span_is_shortest(mut ws: LayoutWorkspace, n: u64) -> bool {
+    if ws.queue.len() != n { return false }
+    fill_i64(mut ws.simplex.flow, n)
+    let i = n
+    while i > 0u64 {
+        i = i - 1u64
+        let v = ws.queue[i].to_u64()
+        let k = ws.dag_in_off[v].to_u64()
+        let end = ws.dag_in_off[v + 1u64].to_u64()
+        let outs = (ws.dag_out_off[v + 1u64] - ws.dag_out_off[v]).to_i64()
+        // `flow` holds what v sends on.
+        let need = ws.simplex.flow[v] + (end - k).to_i64() - outs
+        if need < 0i64 { return false }
+        if need > 0i64 {
+            while k < end && ws.layer[ws.dag_in_from[k].to_u64()] + 1u32 != ws.layer[v] {
+                k = k + 1u64
+            }
+            if k == end { return false }
+            let p = ws.dag_in_from[k].to_u64()
+            ws.simplex.flow[p] = ws.simplex.flow[p] + need
+        }
+    }
+    true
+}
+
 // Layers with the least total edge span for the DAG in `ws`, starting from the valid layers in
 // `ws.layer`. Returns false if the work limit was reached first; the layers are valid either way.
 pub fn network_simplex(mut ws: LayoutWorkspace, n: u64, max_work: u64) -> bool {
