@@ -1,10 +1,29 @@
-"""Collision-free edge label placement along routed polylines."""
+"""Collision-free edge label placement along routed polylines.
+
+``packages/js/src/labels.mjs`` mirrors this module operation for operation, so that both give
+the same positions. Change them together.
+"""
 
 from __future__ import annotations
 
+import itertools
 import math
+import numbers
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
+
+# Clear space kept between a label and a node or another label.
+_MARGIN = 2.0
+
+# Estimated size of label text in a box: per character, per line, and around them.
+_CHAR_WIDTH = 7.2
+_LINE_HEIGHT = 14.0
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")
+
+_Point = tuple[float, float]
+_Segment = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,63 +38,143 @@ class EdgeLabelBox:
     cy: float
 
 
-def _boxes_overlap(
-    ax: float,
-    ay: float,
-    aw: float,
-    ah: float,
-    bx: float,
-    by: float,
-    bw: float,
-    bh: float,
-    margin: float = 2.0,
-) -> bool:
+def _dimension(value: object, fallback: float) -> float:
+    if value is None:
+        return fallback
+    size = float(value)  # type: ignore[arg-type]
+    return size if math.isfinite(size) and size >= 0.0 else 0.0
+
+
+def _number_text(value: numbers.Real) -> str:
+    """Write a number the way JavaScript's ``String()`` does."""
+    if isinstance(value, numbers.Integral) and abs(int(value)) < 2**53:
+        return str(int(value))
+    number = float(value)
+    if math.isnan(number):
+        return "NaN"
+    if math.isinf(number):
+        return "Infinity" if number > 0 else "-Infinity"
+    if number == 0.0:
+        return "0"
+    shortest = repr(number)
+    if 1e-6 <= abs(number) < 1e21:
+        text = format(Decimal(shortest), "f")
+        return text.rstrip("0").rstrip(".") if "." in text else text
+    mantissa, exponent = shortest.split("e")
+    return f"{mantissa.removesuffix('.0')}e{int(exponent):+d}"
+
+
+def label_text(label: object) -> str | None:
+    """Return the text of a label. Only strings and numbers are labels; booleans are not."""
+    if isinstance(label, str):
+        return label
+    if isinstance(label, numbers.Real) and not isinstance(label, bool):
+        return _number_text(label)
+    return None
+
+
+def label_lines(text: str) -> list[str]:
+    """Split label text at its line breaks."""
+    return _LINE_BREAK.split(text)
+
+
+def label_size(label: object, width: object, height: object) -> tuple[float, float] | None:
+    """Return the label box size of an edge, or ``None`` if it has no label.
+
+    A missing width is estimated from the longest line of the text and a missing height from
+    the number of lines. Non-finite and negative sizes count as zero.
+    """
+    text = label_text(label)
+    if text is None and width is None:
+        return None
+    lines = label_lines(text or "")
+    longest = max(len(line) for line in lines)
     return (
-        ax < bx + bw + margin
-        and ax + aw + margin > bx
-        and ay < by + bh + margin
-        and ay + ah + margin > by
+        _dimension(width, max(24.0, longest * _CHAR_WIDTH + 12.0)),
+        _dimension(height, 6.0 + _LINE_HEIGHT * len(lines)),
     )
 
 
-def _polyline_midpoint(
-    points: Sequence[tuple[float, float]],
-) -> tuple[float, float, float, float]:
-    """Return (mx, my, nx, ny) at the arc-length midpoint of a polyline, with unit normal."""
-    if len(points) < 2:
-        px, py = points[0] if points else (0.0, 0.0)
-        return px, py, 0.0, -1.0
-
-    seg_lens: list[float] = []
+def _midpoint(segments: Sequence[_Segment]) -> _Point | None:
+    """Return the point halfway along the segments, or ``None`` if they have no length."""
+    lengths: list[float] = []
     total = 0.0
-    for i in range(len(points) - 1):
-        dx = points[i + 1][0] - points[i][0]
-        dy = points[i + 1][1] - points[i][1]
-        length = math.hypot(dx, dy)
-        seg_lens.append(length)
+    for x0, y0, x1, y1 in segments:
+        dx = x1 - x0
+        dy = y1 - y0
+        length = math.sqrt(dx * dx + dy * dy)
+        lengths.append(length)
         total += length
-
-    if total <= 1e-9:
-        px, py = points[0]
-        return px, py, 0.0, -1.0
-
+    if not total > 1e-9:
+        return None
     half = total * 0.5
     acc = 0.0
-    for i, seg_len in enumerate(seg_lens):
-        if acc + seg_len >= half and seg_len > 1e-9:
-            t = (half - acc) / seg_len
-            x0, y0 = points[i]
-            x1, y1 = points[i + 1]
-            mx = x0 + (x1 - x0) * t
-            my = y0 + (y1 - y0) * t
-            nx = -(y1 - y0) / seg_len
-            ny = (x1 - x0) / seg_len
-            return mx, my, nx, ny
-        acc += seg_len
+    for (x0, y0, x1, y1), length in zip(segments, lengths, strict=True):
+        if acc + length >= half and length > 1e-9:
+            t = (half - acc) / length
+            return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        acc += length
+    return segments[-1][2], segments[-1][3]
 
-    x0, y0 = points[-2]
-    x1, y1 = points[-1]
-    return (x0 + x1) * 0.5, (y0 + y1) * 0.5, 0.0, -1.0
+
+def _clip(segments: Sequence[_Segment], lo: float, hi: float, axis: int) -> list[_Segment]:
+    """Keep the parts of the segments whose ``axis`` coordinate is between ``lo`` and ``hi``."""
+    out: list[_Segment] = []
+    for segment in segments:
+        x0, y0, x1, y1 = segment
+        a = segment[axis]
+        b = segment[axis + 2]
+        if a == b:
+            if lo <= a <= hi:
+                out.append(segment)
+            continue
+        t0 = (lo - a) / (b - a)
+        t1 = (hi - a) / (b - a)
+        if t0 > t1:
+            t0, t1 = t1, t0
+        t0 = max(t0, 0.0)
+        t1 = min(t1, 1.0)
+        if t1 > t0:
+            dx = x1 - x0
+            dy = y1 - y0
+            out.append((x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1))
+    return out
+
+
+def _nearest_free(start: float, blocked: list[tuple[float, float]]) -> float:
+    """Return the value closest to ``start`` outside every open interval in ``blocked``."""
+    blocked.sort()
+    merged: list[tuple[float, float]] = []
+    for lo, hi in blocked:
+        if merged and lo < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    for lo, hi in merged:
+        if lo < start < hi:
+            return hi if hi - start <= start - lo else lo
+    return start
+
+
+def _slide(
+    origin: Sequence[float],
+    size: Sequence[float],
+    axis: int,
+    obstacles: Sequence[tuple[float, float, float, float]],
+) -> float:
+    """Return the closest free ``axis`` position for a box of ``size`` at ``origin``."""
+    other = 1 - axis
+    blocked: list[tuple[float, float]] = []
+    for box in obstacles:
+        if (
+            origin[other] < box[other] + box[other + 2] + _MARGIN
+            and origin[other] + size[other] + _MARGIN > box[other]
+        ):
+            lo = box[axis] - size[axis] - _MARGIN
+            hi = box[axis] + box[axis + 2] + _MARGIN
+            if lo < hi:
+                blocked.append((lo, hi))
+    return _nearest_free(origin[axis], blocked)
 
 
 def place_edge_label(
@@ -83,27 +182,49 @@ def place_edge_label(
     width: float,
     height: float,
     obstacles: Sequence[tuple[float, float, float, float]],
+    *,
+    vertical: bool = False,
+    gap: tuple[float, float] | None = None,
 ) -> EdgeLabelBox:
-    """Place an edge label at the polyline midpoint, nudging along the normal if colliding."""
-    mx, my, nx, ny = _polyline_midpoint(polyline)
-    step = max(height * 0.65, 10.0)
+    """Place an edge label beside its polyline, clear of the obstacles.
 
-    # Try center first, then alternating perpendicular offsets (+step, -step, +2*step, ...)
-    offsets: list[float] = [0.0]
-    for k in range(1, 9):
-        offsets.append(k * step)
-        offsets.append(-k * step)
+    ``vertical`` is true for DOWN and UP layouts. ``gap`` bounds, on the flow axis, the space
+    between the two layers that holds the label: the label is centered in it, level with the
+    part of the line that crosses it. A label that collides moves across the flow to the
+    nearest free place, so it stays in its gap. Without a gap it goes to the middle of the line
+    and may move along either axis, whichever is shorter. A self-loop (a line that ends where
+    it starts) moves across the flow only, which is away from its node.
+    """
+    flow = 1 if vertical else 0
+    cross = 1 - flow
+    points = list(polyline) or [(0.0, 0.0)]
+    segments = [(*a, *b) for a, b in itertools.pairwise(points)]
 
-    for off in offsets:
-        cx = mx + nx * off
-        cy = my + ny * off
-        lx = cx - width * 0.5
-        ly = cy - height * 0.5
-        if not any(
-            _boxes_overlap(lx, ly, width, height, ox, oy, ow, oh) for ox, oy, ow, oh in obstacles
-        ):
-            return EdgeLabelBox(x=lx, y=ly, width=width, height=height, cx=cx, cy=cy)
+    middle: _Point | None = None
+    if gap is not None:
+        middle = _midpoint(_clip(segments, gap[0], gap[1], flow))
+    if middle is None:
+        middle = _midpoint(segments) or points[0]
 
-    lx = mx - width * 0.5
-    ly = my - height * 0.5
-    return EdgeLabelBox(x=lx, y=ly, width=width, height=height, cx=mx, cy=my)
+    size = (width, height)
+    center = [middle[0], middle[1]]
+    if gap is not None:
+        center[flow] = (gap[0] + gap[1]) * 0.5
+    flow_start = center[flow] - size[flow] * 0.5
+    cross_start = center[cross] - size[cross] * 0.5
+
+    origin = [0.0, 0.0]
+    origin[flow] = flow_start
+    origin[cross] = cross_start
+    axis = cross
+    free = _slide(origin, size, cross, obstacles)
+    if gap is None and points[0] != points[-1]:
+        along = _slide(origin, size, flow, obstacles)
+        if abs(along - flow_start) < abs(free - cross_start):
+            axis, free = flow, along
+    if free != origin[axis]:
+        origin[axis] = free
+        center[axis] = free + size[axis] * 0.5
+    return EdgeLabelBox(
+        x=origin[0], y=origin[1], width=width, height=height, cx=center[0], cy=center[1]
+    )

@@ -57,10 +57,10 @@ pub fn assign_coordinates(
     l_idx = 0u64
     while l_idx < num_layers {
         ws.layer_prim_pos[l_idx] = cur_prim
-        cur_prim = cur_prim + ws.layer_max_prim[l_idx] + opts.spacing_between_layers
+        cur_prim = cur_prim + ws.layer_max_prim[l_idx] + ws.layer_gap[l_idx]
         l_idx = l_idx + 1u64
     }
-    let total_prim = cur_prim - opts.spacing_between_layers + opts.padding
+    let total_prim = cur_prim - ws.layer_gap[num_layers - 1u64] + opts.padding
 
     reset_fill_f64(mut ws.prim_coord, n, 0.0)
     reset_fill_f64(mut ws.sec_coord, n, 0.0)

@@ -1,0 +1,227 @@
+namespace stratum_core
+
+// Tests for edge-label gap reservation and the zero-alloc guarantee (#4).
+
+@budget(max_heap_allocs: 0)
+priv fn run_warmed_label_layout(
+    mut ws: LayoutWorkspace,
+    w: [f64],
+    h: [f64],
+    src: [u32],
+    tgt: [u32],
+    constraints: [u8],
+    label_w: [f64],
+    label_h: [f64],
+    opts: StratumOptions,
+    mut ox: [f64],
+    mut oy: [f64],
+    mut bs: [u32],
+    mut bl: [u32],
+    mut bx: [f64],
+    mut by: [f64],
+    mut lo: [f64],
+    mut hi: [f64],
+) -> StratumBounds {
+    layout_flat_ex_with_workspace(
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+}
+
+// Lays out `n` nodes of 100 x 40 in `ws`.
+priv fn run_labels(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    src: [u32],
+    tgt: [u32],
+    label_w: [f64],
+    label_h: [f64],
+    direction: u32,
+    mut ox: Vec<f64>,
+    mut oy: Vec<f64>,
+    mut lo: Vec<f64>,
+    mut hi: Vec<f64>,
+) -> StratumBounds {
+    let m = src.len()
+    let w = Vec.filled<f64>(n, 100.0)
+    let h = Vec.filled<f64>(n, 40.0)
+    let constraints: Vec<u8> = []
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(64u64, 0.0)
+    let by = Vec.filled<f64>(64u64, 0.0)
+    ox = Vec.filled<f64>(n, 0.0)
+    oy = Vec.filled<f64>(n, 0.0)
+    lo = Vec.filled<f64>(m, -1.0)
+    hi = Vec.filled<f64>(m, -1.0)
+    let opts = default_options()
+    opts.direction = direction
+    layout_flat_ex_with_workspace(
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+}
+
+test "labels: a wide label grows the gap in all four directions" {
+    let src: Vec<u32> = [0u32]
+    let tgt: Vec<u32> = [1u32]
+    let label_w: Vec<f64> = [200.0]
+    let label_h: Vec<f64> = [90.0]
+    let ws = workspace_new()
+    let ox: Vec<f64> = []
+    let oy: Vec<f64> = []
+    let lo: Vec<f64> = []
+    let hi: Vec<f64> = []
+
+    // RIGHT: the label width plus 4 on each side separates the two nodes.
+    let right = run_labels(mut ws, 2u64, src, tgt, label_w, label_h, 0u32, mut ox, mut oy, mut lo, mut hi)
+    assert right.status == 0i32
+    assert lo[0u64] == ox[0u64] + 100.0
+    assert hi[0u64] == ox[1u64]
+    assert hi[0u64] - lo[0u64] == 208.0
+    assert right.width == 2.0 * 12.0 + 200.0 + 208.0
+
+    let _ = run_labels(mut ws, 2u64, src, tgt, label_w, label_h, 1u32, mut ox, mut oy, mut lo, mut hi)
+    assert lo[0u64] == ox[1u64] + 100.0
+    assert hi[0u64] == ox[0u64]
+    assert hi[0u64] - lo[0u64] == 208.0
+
+    // DOWN and UP use the label height.
+    let _ = run_labels(mut ws, 2u64, src, tgt, label_w, label_h, 2u32, mut ox, mut oy, mut lo, mut hi)
+    assert lo[0u64] == oy[0u64] + 40.0
+    assert hi[0u64] == oy[1u64]
+    assert hi[0u64] - lo[0u64] == 98.0
+
+    let _ = run_labels(mut ws, 2u64, src, tgt, label_w, label_h, 3u32, mut ox, mut oy, mut lo, mut hi)
+    assert lo[0u64] == oy[1u64] + 40.0
+    assert hi[0u64] == oy[0u64]
+    assert hi[0u64] - lo[0u64] == 98.0
+
+    // The reused workspace forgets the widened gap.
+    let none: Vec<f64> = []
+    let _ = run_labels(mut ws, 2u64, src, tgt, none, none, 0u32, mut ox, mut oy, mut lo, mut hi)
+    assert ox[1u64] - ox[0u64] == 120.0
+}
+
+test "labels: a long edge widens only its middle gap" {
+    // Chain 0 -> 1 -> 2 -> 3 plus the labeled edge 0 -> 3, which crosses gaps 0, 1 and 2.
+    let src: Vec<u32> = [0u32, 1u32, 2u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 3u32, 3u32]
+    let label_w: Vec<f64> = [0.0, 0.0, 0.0, 120.0]
+    let label_h: Vec<f64> = [0.0, 0.0, 0.0, 20.0]
+    let ws = workspace_new()
+    let ox: Vec<f64> = []
+    let oy: Vec<f64> = []
+    let lo: Vec<f64> = []
+    let hi: Vec<f64> = []
+    let _ = run_labels(mut ws, 4u64, src, tgt, label_w, label_h, 0u32, mut ox, mut oy, mut lo, mut hi)
+
+    assert ox[1u64] - ox[0u64] == 120.0
+    assert ox[2u64] - ox[1u64] == 228.0
+    assert ox[3u64] - ox[2u64] == 120.0
+    assert lo[3u64] == ox[1u64] + 100.0
+    assert hi[3u64] == ox[2u64]
+    assert lo[0u64] == ox[0u64] + 100.0
+}
+
+test "labels: two middle gaps pick the one nearer the first layer, also for a reversed edge" {
+    // Chain 0 -> 1 -> 2 with 2 -> 0 closing the cycle.
+    let src: Vec<u32> = [0u32, 1u32, 2u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 0u32]
+    let label_w: Vec<f64> = [0.0, 0.0, 80.0]
+    let label_h: Vec<f64> = [0.0, 0.0, 20.0]
+    let ws = workspace_new()
+    let ox: Vec<f64> = []
+    let oy: Vec<f64> = []
+    let lo: Vec<f64> = []
+    let hi: Vec<f64> = []
+    let _ = run_labels(mut ws, 3u64, src, tgt, label_w, label_h, 0u32, mut ox, mut oy, mut lo, mut hi)
+
+    assert ox[1u64] - ox[0u64] == 188.0
+    assert ox[2u64] - ox[1u64] == 120.0
+    assert lo[2u64] == ox[0u64] + 100.0
+    assert hi[2u64] == ox[1u64]
+}
+
+test "labels: small, empty, non-finite and self-loop labels leave the layout unchanged" {
+    let src: Vec<u32> = [0u32, 1u32, 1u32, 0u32, 1u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 1u32, 2u32, 2u32]
+    let none: Vec<f64> = []
+    let nan = 0.0 / 0.0
+    // Fits, negative, self-loop, NaN, zero height.
+    let label_w: Vec<f64> = [8.0, -500.0, 500.0, nan, 500.0]
+    let label_h: Vec<f64> = [8.0, 20.0, 500.0, 20.0, 0.0]
+    let ws = workspace_new()
+    let ox: Vec<f64> = []
+    let oy: Vec<f64> = []
+    let lo: Vec<f64> = []
+    let hi: Vec<f64> = []
+    let px: Vec<f64> = []
+    let py: Vec<f64> = []
+    let plain = run_labels(mut ws, 3u64, src, tgt, none, none, 0u32, mut px, mut py, mut lo, mut hi)
+    // Unused outputs stay untouched without labels.
+    assert lo[0u64] == -1.0
+    let labeled = run_labels(mut ws, 3u64, src, tgt, label_w, label_h, 0u32, mut ox, mut oy, mut lo, mut hi)
+
+    assert labeled.width == plain.width
+    assert labeled.height == plain.height
+    let i: u64 = 0u64
+    while i < 3u64 {
+        assert ox[i] == px[i]
+        assert oy[i] == py[i]
+        i = i + 1u64
+    }
+    assert lo[2u64] == 0.0
+    assert hi[2u64] == 0.0
+    assert hi[0u64] > lo[0u64]
+}
+
+test "labels: wrong label slice lengths fail with status -3" {
+    let src: Vec<u32> = [0u32]
+    let tgt: Vec<u32> = [1u32]
+    let one: Vec<f64> = [10.0]
+    let two: Vec<f64> = [10.0, 10.0]
+    let none: Vec<f64> = []
+    let ws = workspace_new()
+    let ox: Vec<f64> = []
+    let oy: Vec<f64> = []
+    let lo: Vec<f64> = []
+    let hi: Vec<f64> = []
+    let a = run_labels(mut ws, 2u64, src, tgt, one, two, 0u32, mut ox, mut oy, mut lo, mut hi)
+    assert a.status == -3i32
+    let b = run_labels(mut ws, 2u64, src, tgt, none, one, 0u32, mut ox, mut oy, mut lo, mut hi)
+    assert b.status == -3i32
+    let c = run_labels(mut ws, 2u64, src, tgt, two, two, 0u32, mut ox, mut oy, mut lo, mut hi)
+    assert c.status == -3i32
+}
+
+test "labels: label layout keeps 0 heap allocations on warmed workspace" {
+    let ws = workspace_new()
+    let w: Vec<f64> = [80.0, 80.0, 80.0]
+    let h: Vec<f64> = [40.0, 40.0, 40.0]
+    let src: Vec<u32> = [0u32, 1u32, 0u32]
+    let tgt: Vec<u32> = [1u32, 2u32, 2u32]
+    let constraints: Vec<u8> = []
+    let label_w: Vec<f64> = [200.0, 0.0, 90.0]
+    let label_h: Vec<f64> = [20.0, 0.0, 60.0]
+    let ox = Vec.filled<f64>(3u64, 0.0)
+    let oy = Vec.filled<f64>(3u64, 0.0)
+    let bs = Vec.filled<u32>(3u64, 0u32)
+    let bl = Vec.filled<u32>(3u64, 0u32)
+    let bx = Vec.filled<f64>(16u64, 0.0)
+    let by = Vec.filled<f64>(16u64, 0.0)
+    let lo = Vec.filled<f64>(3u64, 0.0)
+    let hi = Vec.filled<f64>(3u64, 0.0)
+    let opts = default_options()
+
+    let _ = layout_flat_ex_with_workspace(
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    let b = run_warmed_label_layout(
+        mut ws, w, h, src, tgt, constraints, label_w, label_h, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+    assert b.status == 0i32
+    assert hi[0u64] - lo[0u64] == 208.0
+}

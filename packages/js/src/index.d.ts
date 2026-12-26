@@ -52,6 +52,23 @@ export interface EdgeInput {
   targetHandle?: string;
   sourcePort?: string;
   targetPort?: string;
+  /**
+   * Label text. Only strings and numbers are labels; any other value counts as no text.
+   * Without `labelWidth` the width is estimated from the longest line, and without
+   * `labelHeight` the height from the number of lines.
+   */
+  label?: string | number;
+  labelWidth?: number;
+  labelHeight?: number;
+}
+
+export interface LabelPosition {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  cx: number;
+  cy: number;
 }
 
 export interface PositionedNode {
@@ -70,6 +87,7 @@ export interface PositionedEdge {
   bends: [number, number][];
   sourcePoint?: [number, number];
   targetPoint?: [number, number];
+  labelPosition?: LabelPosition;
 }
 
 export interface LayoutResult {
@@ -89,6 +107,9 @@ export interface BufferLayoutResult {
   width: number;
   height: number;
   totalBends: number;
+  /** Flow-axis bounds of the layer gap holding each edge label; set when label sizes are given. */
+  labelLo?: Float64Array;
+  labelHi?: Float64Array;
 }
 
 export function initStratum(
@@ -102,7 +123,12 @@ export function layoutBuffers(
   heights: Float64Array,
   edgeSrc: Uint32Array,
   edgeTgt: Uint32Array,
-  options?: LayoutOptions & { constraints?: Uint8Array | null }
+  options?: LayoutOptions & {
+    constraints?: Uint8Array | null;
+    /** One label size per edge; layer gaps grow to fit them. */
+    labelWidths?: Float64Array | null;
+    labelHeights?: Float64Array | null;
+  }
 ): BufferLayoutResult;
 
 export function layout(

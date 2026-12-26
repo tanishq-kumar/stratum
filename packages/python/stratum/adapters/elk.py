@@ -92,7 +92,7 @@ def _flatten_elk_tree(
         if labels and isinstance(labels, list) and isinstance(labels[0], Mapping):
             lbl = labels[0]
             if "text" in lbl:
-                ge["label"] = str(lbl["text"])
+                ge["label"] = lbl["text"]
             if "width" in lbl:
                 ge["label_width"] = float(lbl["width"])
             if "height" in lbl:

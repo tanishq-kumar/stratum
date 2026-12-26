@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import subprocess
 from pathlib import Path
@@ -79,3 +80,70 @@ def test_native_c_abi_and_wasm_produce_identical_coordinates() -> None:
         for pb, wb in zip(pe["bends"], we["bends"], strict=True):
             assert pb[0] == pytest.approx(wb[0], abs=1e-9)
             assert pb[1] == pytest.approx(wb[1], abs=1e-9)
+
+
+@pytest.mark.skipif(
+    shutil.which("node") is None or not WASM_PATH.exists(),
+    reason="node or compiled packages/js/wasm/stratum.wasm not available",
+)
+def test_native_and_wasm_place_edge_labels_identically() -> None:
+    rng = random.Random(4)
+    cases = []
+    for case in range(48):
+        n = rng.randint(2, 12)
+        nodes = [
+            {"id": f"n{i}", "width": rng.uniform(20.0, 120.0), "height": rng.uniform(20.0, 60.0)}
+            for i in range(n)
+        ]
+        edges = []
+        for j in range(rng.randint(1, 2 * n)):
+            edge: dict[str, object] = {
+                "id": f"e{j}",
+                "source": f"n{rng.randrange(n)}",
+                "target": f"n{rng.randrange(n)}",
+            }
+            if rng.random() < 0.5:
+                edge["label"] = rng.choice(
+                    [
+                        "x" * rng.randint(0, 30),
+                        "two\nlines " + "y" * rng.randint(0, 20),
+                        rng.uniform(-1e9, 1e9),
+                        10.0 ** rng.randint(-9, 24),
+                        rng.randint(-1000, 1000),
+                        True,
+                    ]
+                )
+            elif rng.random() < 0.7:
+                edge["labelWidth"] = rng.uniform(5.0, 160.0)
+                edge["labelHeight"] = rng.uniform(5.0, 60.0)
+            edges.append(edge)
+        direction = ["RIGHT", "LEFT", "DOWN", "UP"][case % 4]
+        routing = ["orthogonal", "polyline", "splines"][case % 3]
+        cases.append((nodes, edges, direction, routing))
+
+    js_script = f"""
+    import {{ initStratum, layout }} from {json.dumps(str(JS_ENTRY))};
+    await initStratum();
+    const cases = {json.dumps(cases)};
+    console.log(JSON.stringify(cases.map(
+      ([nodes, edges, direction, edgeRouting]) => layout(nodes, edges, {{ direction, edgeRouting }})
+    )));
+    """
+    proc = subprocess.run(
+        ["node", "--input-type=module"],
+        input=js_script,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    for (nodes, edges, direction, routing), wasm_res in zip(
+        cases, json.loads(proc.stdout), strict=True
+    ):
+        py_res = stratum.layout(nodes, edges, direction=direction, edge_routing=routing)
+        assert (py_res["width"], py_res["height"]) == pytest.approx(
+            (wasm_res["width"], wasm_res["height"]), abs=1e-9
+        )
+        for pn, wn in zip(py_res["nodes"], wasm_res["nodes"], strict=True):
+            assert (pn["x"], pn["y"]) == pytest.approx((wn["x"], wn["y"]), abs=1e-9)
+        for pe, we in zip(py_res["edges"], wasm_res["edges"], strict=True):
+            assert pe.get("label_position") == pytest.approx(we.get("labelPosition"), abs=1e-9)

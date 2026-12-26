@@ -35,6 +35,8 @@ pub struct LayoutWorkspace {
     pub layer_max_prim: Vec<f64>
     pub layer_total_sec: Vec<f64>
     pub layer_prim_pos: Vec<f64>
+    // Gap after each layer; wider than the layer spacing where an edge label needs it.
+    pub layer_gap: Vec<f64>
     pub prim_coord: Vec<f64>
     pub sec_coord: Vec<f64>
     // Brandes-Kopf scratch arrays (allocated lazily only when BK placement is used).
@@ -94,6 +96,7 @@ pub fn workspace_new() -> LayoutWorkspace {
         layer_max_prim: Vec.new<f64>(),
         layer_total_sec: Vec.new<f64>(),
         layer_prim_pos: Vec.new<f64>(),
+        layer_gap: Vec.new<f64>(),
         prim_coord: Vec.new<f64>(),
         sec_coord: Vec.new<f64>(),
         bk_root: Vec.new<u32>(),
