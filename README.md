@@ -234,7 +234,7 @@ just test-js      # Run JS/TS WASM test suite (18 tests in Node)
 Stratum is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
 
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
-- **Port-aware crossing minimization**: Explicit ports (`NORTH`/`SOUTH`/`EAST`/`WEST` + `offset`) and outward stub anchors are supported in Python and JS/TS, but in-core crossing minimization currently orders by node barycenter rather than per-port positions (planned for `v0.2.0`) ([#2](https://github.com/tanishq-kumar/stratum/issues/2)).
+- **Ports in nested graphs**: ports decide the order of nodes and where edges attach in flat graphs, but layouts with containers do not use them yet.
 - **Long edges on graphs over `2,048` nodes**: They go around the nodes in between, but the layout does not make room for them, so the longest ones can take a detour past the outside of the layers ([#3](https://github.com/tanishq-kumar/stratum/issues/3)).
 - **Incremental layout stability**: `initial_positions` and `fixed_ids` pinning are supported in Python, but live editing does not yet preserve previous sibling layer order across small graph mutations (planned for `v0.2.0`) ([#5](https://github.com/tanishq-kumar/stratum/issues/5)).
 
