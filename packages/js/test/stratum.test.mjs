@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, before } from "node:test";
+import { readFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 
 import {
@@ -7,6 +8,8 @@ import {
   jsonCanvas,
   layout,
   layoutBuffers,
+  layoutCompound,
+  layoutCompoundRoutedBuffers,
   reactFlow,
   stratumVersion,
 } from "../src/index.mjs";
@@ -74,6 +77,53 @@ describe("stratum-layout (Blood WASM)", () => {
     assert.ok(byId.get("grp").measured.width > 200);
     assert.ok(byId.get("b").position.x > byId.get("a").position.x);
     assert.ok(byId.get("out").position.x > byId.get("grp").position.x + byId.get("grp").measured.width);
+  });
+
+  it("routes edges across nested containers with the values shared with Python", async () => {
+    const file = new URL("../../python/tests/data/compound_routes.json", import.meta.url);
+    const { nodes, edges, expected } = JSON.parse(await readFile(file, "utf8"));
+    const close = (got, want, what) => {
+      assert.equal(got.length, want.length, what);
+      got.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 1e-6, `${what}: ${got} != ${want}`));
+    };
+    for (const [direction, want] of Object.entries(expected)) {
+      const res = layoutCompound(nodes, edges, { direction });
+      close([res.width, res.height], [want.width, want.height], direction);
+      for (const n of res.nodes) close([n.x, n.y, n.width, n.height], want.nodes[n.id], n.id);
+      for (const e of res.edges) {
+        const points = [e.sourcePoint, ...e.bends, e.targetPoint];
+        close(points.flat(), want.routes[e.id].flat(), `${direction} ${e.id}`);
+      }
+    }
+  });
+
+  it("passes container routes on to React Flow edges", () => {
+    const { edges } = reactFlow(
+      [
+        { id: "g", width: 10, height: 10 },
+        { id: "a", parentId: "g", width: 80, height: 40 },
+        { id: "b", width: 80, height: 40 },
+      ],
+      [{ id: "e", source: "a", target: "b" }],
+    );
+    assert.ok(edges[0].bendPoints.length >= 2);
+    assert.equal(edges[0].sourcePoint.y, edges[0].bendPoints[0].y);
+    assert.equal(edges[0].targetPoint.y, edges[0].bendPoints.at(-1).y);
+  });
+
+  it("returns routes from layoutCompoundRoutedBuffers and refuses mismatched lengths", () => {
+    const w = new Float64Array([10, 80, 80]);
+    const h = new Float64Array([10, 40, 40]);
+    const parents = new Int32Array([-1, 0, -1]);
+    const res = layoutCompoundRoutedBuffers(w, h, parents, new Uint32Array([1, 9]), new Uint32Array([2, 0]));
+    assert.equal(res.bendLen[0], res.totalBends);
+    assert.equal(res.bendLen[1], 0);
+    assert.equal(res.bendX[0], res.x[1] + 80);
+    assert.equal(res.bendX.at(-1), res.x[2]);
+    const none = new Uint32Array(0);
+    assert.throws(() => layoutCompoundRoutedBuffers(w, h, new Int32Array(2), none, none), /mismatch/);
+    assert.throws(() => layoutCompoundRoutedBuffers(w, h, parents, new Uint32Array(1), none), /mismatch/);
+    assert.equal(layoutCompoundRoutedBuffers(none, none, none, none, none).totalBends, 0);
   });
 
   it("adapts JSON Canvas 1.0 cleanly", () => {

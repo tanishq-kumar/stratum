@@ -71,6 +71,8 @@ pub struct LayoutWorkspace {
     pub cross_tree: Vec<u32>
     pub local_layer: Vec<u32>
     pub simplex: SimplexScratch
+    // Compound layout and edge routing (stays empty for flat graphs).
+    pub compound: CompoundScratch
 }
 
 pub fn workspace_new() -> LayoutWorkspace {
@@ -134,6 +136,7 @@ pub fn workspace_new() -> LayoutWorkspace {
         cross_tree: Vec.new<u32>(),
         local_layer: Vec.new<u32>(),
         simplex: simplex_scratch_new(),
+        compound: compound_scratch_new(),
     }
 }
 

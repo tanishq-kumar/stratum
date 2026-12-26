@@ -152,6 +152,34 @@ function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW,
 }
 
 /**
+ * ELK gives edge points relative to the innermost container that holds both ends. For an edge
+ * between a node and its own ancestor, that is the ancestor itself.
+ */
+function edgeContainers(flatNodes, posById) {
+  const parentOf = new Map(flatNodes.map((n) => [n.id, n.parentId ?? null]));
+  const pathOf = (id) => {
+    const path = [];
+    for (let cur = id; cur != null && !path.includes(cur); cur = parentOf.get(cur)) path.push(cur);
+    return path;
+  };
+  const origin = (id) => {
+    let x = 0;
+    let y = 0;
+    for (const step of pathOf(id)) {
+      x += posById.get(step).x;
+      y += posById.get(step).y;
+    }
+    return [x, y];
+  };
+  const find = (source, target) => {
+    if (source === target) return parentOf.get(source) ?? null;
+    const above = new Set(pathOf(source));
+    return pathOf(target).find((id) => above.has(id)) ?? null;
+  };
+  return { origin, find };
+}
+
+/**
  * Synchronous ELK JSON layout (requires `await initStratum()` beforehand).
  */
 export function elkLayout(graph, options = {}) {
@@ -184,6 +212,8 @@ export function elkLayout(graph, options = {}) {
 
   const posById = new Map(res.nodes.map((n) => [n.id, n]));
   const edgeById = new Map(res.edges.map((e) => [e.id, e]));
+
+  const containers = hasCompound ? edgeContainers(flatNodes, posById) : null;
 
   let edgeCursor = 0;
   function applyTree(container) {
@@ -220,15 +250,30 @@ export function elkLayout(graph, options = {}) {
       if (!re) continue;
       const sn = posById.get(re.source);
       const tn = posById.get(re.target);
-      const sp = re.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
-      const tp = re.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
+      let sp = re.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
+      let tp = re.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
+      let bends = re.bends ?? [];
+      if (containers) {
+        // Routes are absolute here, while node positions are relative to their parent.
+        const holder = containers.find(re.source, re.target);
+        const [cx, cy] = holder === null ? [0, 0] : containers.origin(holder);
+        const center = (node) => {
+          const [x, y] = containers.origin(node.id);
+          return [x + node.width * 0.5, y + node.height * 0.5];
+        };
+        const local = ([x, y]) => [x - cx, y - cy];
+        sp = local(re.sourcePoint ?? center(sn));
+        tp = local(re.targetPoint ?? center(tn));
+        bends = bends.map(local);
+        edge.container = holder ?? out.id;
+      }
       const section = {
         id: `${eid}_s0`,
         startPoint: { x: sp[0], y: sp[1] },
         endPoint: { x: tp[0], y: tp[1] },
       };
-      if (re.bends && re.bends.length > 0) {
-        section.bendPoints = re.bends.map(([x, y]) => ({ x, y }));
+      if (bends.length > 0) {
+        section.bendPoints = bends.map(([x, y]) => ({ x, y }));
       }
       edge.sections = [section];
       if (re.labelPosition) {

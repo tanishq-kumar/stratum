@@ -6,11 +6,12 @@ namespace stratum_core
 //   `group_padding` and `group_header_height`, lifts cross-container edges to their
 //   Lowest Common Ancestor (LCA), and writes final absolute coordinates plus resolved
 //   container sizes into `out_x`, `out_y`, `out_w`, `out_h`.
+// `layout_compound_routed` in compound_route.blood adds the edge routes to these positions.
 
 priv fn lift_to_container(u: u64, target_parent: i32, parent_idx: [i32], n: u64) -> i32 {
     let cur = u.to_i32()
     let steps: u64 = 0u64
-    while cur >= 0i32 && steps <= n {
+    while cur >= 0i32 && cur.to_u64() < n && steps <= n {
         let p = parent_idx[cur.to_u64()]
         if p == target_parent {
             return cur
@@ -19,6 +20,329 @@ priv fn lift_to_container(u: u64, target_parent: i32, parent_idx: [i32], n: u64)
         steps = steps + 1u64
     }
     -1i32
+}
+
+// Depth of every node below its root. The step limit stops at parent pointers that form a cycle.
+pub fn compound_depths(parent_idx: [i32], mut depth: Vec<u32>) -> u32 {
+    let n = parent_idx.len()
+    depth.clear()
+    depth.reserve(n)
+    let max_depth: u32 = 0u32
+    let i: u64 = 0u64
+    while i < n {
+        let d: u32 = 0u32
+        let cur = parent_idx[i]
+        while cur >= 0i32 && cur.to_u64() < n && d.to_u64() < n {
+            d = d + 1u32
+            cur = parent_idx[cur.to_u64()]
+        }
+        depth.push(d)
+        if d > max_depth {
+            max_depth = d
+        }
+        i = i + 1u64
+    }
+    max_depth
+}
+
+// Innermost container that holds both nodes, or -1 for the top level. A node that is an ancestor
+// of the other one is that container itself. Needs parent pointers without cycles.
+pub fn common_container(parent_idx: [i32], depth: [u32], u: u64, v: u64) -> i32 {
+    if u == v {
+        return parent_idx[u]
+    }
+    let a = u
+    let b = v
+    while depth[a] > depth[b] {
+        a = parent_idx[a].to_u64()
+    }
+    while depth[b] > depth[a] {
+        b = parent_idx[b].to_u64()
+    }
+    while a != b {
+        if parent_idx[a] < 0i32 || parent_idx[b] < 0i32 {
+            return -1i32
+        }
+        a = parent_idx[a].to_u64()
+        b = parent_idx[b].to_u64()
+    }
+    a.to_i32()
+}
+
+// Groups children by container and edges by the container whose layout they take part in, with the
+// top level at index n. Returns false, without edge groups, for malformed parent pointers.
+priv fn group_by_container(mut cs: CompoundScratch, n: u64, parent_idx: [i32], edge_src: [u32], edge_tgt: [u32], max_depth: u32) -> bool {
+    reset_fill_u32(mut cs.child_off, n + 2u64, 0u32)
+    let well_formed = max_depth.to_u64() < n
+    let i: u64 = 0u64
+    while i < n {
+        let p = parent_idx[i]
+        let slot = if p < 0i32 || p.to_u64() >= n { n } else { p.to_u64() }
+        if p < -1i32 || (p >= 0i32 && p.to_u64() >= n) {
+            well_formed = false
+        }
+        cs.child_off[slot + 1u64] = cs.child_off[slot + 1u64] + 1u32
+        i = i + 1u64
+    }
+    prefix_sum(mut cs.child_off)
+    copy_u32(cs.child_off, mut cs.cursor)
+    reset_fill_u32(mut cs.child_nodes, n, 0u32)
+    i = 0u64
+    while i < n {
+        let p = parent_idx[i]
+        let slot = if p < 0i32 || p.to_u64() >= n { n } else { p.to_u64() }
+        cs.child_nodes[cs.cursor[slot].to_u64()] = i.to_u32()
+        cs.cursor[slot] = cs.cursor[slot] + 1u32
+        i = i + 1u64
+    }
+    if !well_formed {
+        return false
+    }
+
+    let m = edge_src.len()
+    reset_fill_u32(mut cs.level_edge_off, n + 2u64, 0u32)
+    reset_fill_u32(mut cs.edge_level, m, NO_INDEX)
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let top = common_container(parent_idx, cs.depth, u, v)
+            let slot = if top < 0i32 { n } else { top.to_u64() }
+            // An edge between a node and its own ancestor orders nothing.
+            if slot != u && slot != v {
+                cs.edge_level[e] = slot.to_u32()
+                cs.level_edge_off[slot + 1u64] = cs.level_edge_off[slot + 1u64] + 1u32
+            }
+        }
+        e = e + 1u64
+    }
+    prefix_sum(mut cs.level_edge_off)
+    copy_u32(cs.level_edge_off, mut cs.cursor)
+    reset_fill_u32(mut cs.level_edges, cs.level_edge_off[n + 1u64].to_u64(), 0u32)
+    e = 0u64
+    while e < m {
+        if cs.edge_level[e] != NO_INDEX {
+            let slot = cs.edge_level[e].to_u64()
+            cs.level_edges[cs.cursor[slot].to_u64()] = e.to_u32()
+            cs.cursor[slot] = cs.cursor[slot] + 1u32
+        }
+        e = e + 1u64
+    }
+    true
+}
+
+// Lays out the children of one container, or the top level when `g == n`.
+priv fn place_level(
+    mut ws: LayoutWorkspace,
+    mut cs: CompoundScratch,
+    g: u64,
+    n: u64,
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    grouped: bool,
+    opts: StratumOptions,
+) -> StratumBounds {
+    let target = if g == n { -1i32 } else { g.to_i32() }
+    let first = cs.child_off[g].to_u64()
+    let cn = cs.child_off[g + 1u64].to_u64() - first
+    cs.ch_w.clear()
+    cs.ch_h.clear()
+    let c: u64 = 0u64
+    while c < cn {
+        let node = cs.child_nodes[first + c].to_u64()
+        cs.local_idx[node] = c.to_i32()
+        cs.ch_w.push(cs.eff_w[node])
+        cs.ch_h.push(cs.eff_h[node])
+        c = c + 1u64
+    }
+
+    cs.ch_src.clear()
+    cs.ch_tgt.clear()
+    let k = if grouped { cs.level_edge_off[g].to_u64() } else { 0u64 }
+    let k_end = if grouped { cs.level_edge_off[g + 1u64].to_u64() } else { edge_src.len() }
+    while k < k_end {
+        let e = if grouped { cs.level_edges[k].to_u64() } else { k }
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        if u < n && v < n && u != v {
+            let lu = lift_to_container(u, target, parent_idx, n)
+            let lv = lift_to_container(v, target, parent_idx, n)
+            if lu >= 0i32 && lv >= 0i32 && lu != lv {
+                let liu = cs.local_idx[lu.to_u64()]
+                let liv = cs.local_idx[lv.to_u64()]
+                if liu >= 0i32 && liv >= 0i32 {
+                    cs.ch_src.push(liu.to_u32())
+                    cs.ch_tgt.push(liv.to_u32())
+                }
+            }
+        }
+        k = k + 1u64
+    }
+
+    reset_fill_f64(mut cs.ch_x, cn, 0.0)
+    reset_fill_f64(mut cs.ch_y, cn, 0.0)
+    reset_fill_u32(mut cs.ch_bend_start, cs.ch_src.len(), 0u32)
+    reset_fill_u32(mut cs.ch_bend_len, cs.ch_src.len(), 0u32)
+    reset_fill_f64(mut cs.ch_bend_x, 1u64, 0.0)
+    reset_fill_f64(mut cs.ch_bend_y, 1u64, 0.0)
+    layout_flat_with_workspace(
+        mut ws, cs.ch_w, cs.ch_h, cs.ch_src, cs.ch_tgt, opts,
+        mut cs.ch_x, mut cs.ch_y, mut cs.ch_bend_start, mut cs.ch_bend_len, mut cs.ch_bend_x, mut cs.ch_bend_y,
+    )
+}
+
+// Sizes and positions every container and node. `keep_layers` also records the layers of each
+// container for the edge router. That needs well-formed parent pointers.
+pub fn place_compound(
+    mut ws: LayoutWorkspace,
+    mut cs: CompoundScratch,
+    node_w: [f64],
+    node_h: [f64],
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: StratumOptions,
+    group_padding: f64,
+    group_header_height: f64,
+    keep_layers: bool,
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+) -> StratumBounds {
+    let n = node_w.len()
+    let max_depth = compound_depths(parent_idx, mut cs.depth)
+
+    // Fast path: no compound containers -> run standard flat layout directly.
+    if max_depth == 0u32 && !keep_layers {
+        let m = edge_src.len()
+        reset_fill_u32(mut cs.ch_bend_start, m, 0u32)
+        reset_fill_u32(mut cs.ch_bend_len, m, 0u32)
+        reset_fill_f64(mut cs.ch_bend_x, 1u64, 0.0)
+        reset_fill_f64(mut cs.ch_bend_y, 1u64, 0.0)
+        let b = layout_flat_with_workspace(
+            mut ws, node_w, node_h, edge_src, edge_tgt, opts,
+            mut out_x, mut out_y, mut cs.ch_bend_start, mut cs.ch_bend_len, mut cs.ch_bend_x, mut cs.ch_bend_y,
+        )
+        let j: u64 = 0u64
+        while j < n {
+            out_w[j] = node_w[j]
+            out_h[j] = node_h[j]
+            j = j + 1u64
+        }
+        return b
+    }
+
+    cs.eff_w.clear()
+    cs.eff_w.reserve(n)
+    cs.eff_h.clear()
+    cs.eff_h.reserve(n)
+    reset_fill_f64(mut cs.rel_x, n, 0.0)
+    reset_fill_f64(mut cs.rel_y, n, 0.0)
+    reset_fill_u8(mut cs.is_container, n, 0u8)
+    cs.local_idx.clear()
+    cs.local_idx.reserve(n)
+    let i: u64 = 0u64
+    while i < n {
+        cs.eff_w.push(node_w[i])
+        cs.eff_h.push(node_h[i])
+        cs.local_idx.push(-1i32)
+        i = i + 1u64
+    }
+    i = 0u64
+    while i < n {
+        let p = parent_idx[i]
+        if p >= 0i32 && p.to_u64() < n && p.to_u64() != i {
+            cs.is_container[p.to_u64()] = 1u8
+        }
+        i = i + 1u64
+    }
+    let grouped = group_by_container(mut cs, n, parent_idx, edge_src, edge_tgt, max_depth)
+    if keep_layers {
+        reset_level_layers(mut cs, n)
+    }
+    let reverse = opts.direction == 1u32 || opts.direction == 3u32
+
+    let sub_opts = opts
+    sub_opts.padding = 0.0
+
+    // Bottom-up pass: lay out every container from deepest level up to depth 0.
+    let d_cur = max_depth
+    while true {
+        let g: u64 = 0u64
+        while g < n {
+            if cs.is_container[g] == 1u8 && cs.depth[g] == d_cur {
+                let cb = place_level(mut ws, mut cs, g, n, parent_idx, edge_src, edge_tgt, grouped, sub_opts)
+                if keep_layers {
+                    record_level_layers(ws, mut cs, g, reverse)
+                }
+                let k = cs.child_off[g].to_u64()
+                let first = k
+                let k_end = cs.child_off[g + 1u64].to_u64()
+                while k < k_end {
+                    let cid = cs.child_nodes[k].to_u64()
+                    cs.rel_x[cid] = cs.ch_x[k - first] + group_padding
+                    cs.rel_y[cid] = cs.ch_y[k - first] + group_padding + group_header_height
+                    cs.local_idx[cid] = -1i32
+                    k = k + 1u64
+                }
+
+                let req_w = cb.width + 2.0 * group_padding
+                let req_h = cb.height + 2.0 * group_padding + group_header_height
+                if req_w > cs.eff_w[g] { cs.eff_w[g] = req_w }
+                if req_h > cs.eff_h[g] { cs.eff_h[g] = req_h }
+            }
+            g = g + 1u64
+        }
+        if d_cur == 0u32 {
+            break
+        }
+        d_cur = d_cur - 1u32
+    }
+
+    let rb = place_level(mut ws, mut cs, n, n, parent_idx, edge_src, edge_tgt, grouped, opts)
+    if keep_layers {
+        record_level_layers(ws, mut cs, n, reverse)
+    }
+    let rk = cs.child_off[n].to_u64()
+    let root_first = rk
+    while rk < n {
+        let rid = cs.child_nodes[rk].to_u64()
+        out_x[rid] = cs.ch_x[rk - root_first]
+        out_y[rid] = cs.ch_y[rk - root_first]
+        rk = rk + 1u64
+    }
+
+    // Top-down propagation: convert relative offsets inside containers into absolute coordinates.
+    let prop_d: u32 = 1u32
+    while prop_d <= max_depth {
+        i = 0u64
+        while i < n {
+            if cs.depth[i] == prop_d {
+                let p = parent_idx[i].to_u64()
+                out_x[i] = out_x[p] + cs.rel_x[i]
+                out_y[i] = out_y[p] + cs.rel_y[i]
+            }
+            i = i + 1u64
+        }
+        prop_d = prop_d + 1u32
+    }
+
+    i = 0u64
+    while i < n {
+        out_w[i] = cs.eff_w[i]
+        out_h[i] = cs.eff_h[i]
+        i = i + 1u64
+    }
+
+    StratumBounds {
+        width: rb.width,
+        height: rb.height,
+        total_bends: 0u64,
+        status: rb.status,
+    }
 }
 
 pub fn layout_compound_flat(
@@ -36,226 +360,16 @@ pub fn layout_compound_flat(
     mut out_h: [f64],
 ) -> StratumBounds {
     let n = node_w.len()
-    let m = edge_src.len()
     if node_h.len() != n || parent_idx.len() != n || out_x.len() < n || out_y.len() < n || out_w.len() < n || out_h.len() < n {
         return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: -1i32 }
     }
     if n == 0u64 {
         return StratumBounds { width: 0.0, height: 0.0, total_bends: 0u64, status: 0i32 }
     }
-
-    let eff_w = Vec.with_capacity<f64>(n)
-    let eff_h = Vec.with_capacity<f64>(n)
-    let rel_x = Vec.filled<f64>(n, 0.0)
-    let rel_y = Vec.filled<f64>(n, 0.0)
-    let is_container = Vec.filled<u8>(n, 0u8)
-    let depth = Vec.filled<u32>(n, 0u32)
-
-    let i: u64 = 0u64
-    while i < n {
-        eff_w.push(node_w[i])
-        eff_h.push(node_h[i])
-        let p = parent_idx[i]
-        if p >= 0i32 && p.to_u64() < n && p.to_u64() != i {
-            is_container[p.to_u64()] = 1u8
-        }
-        i = i + 1u64
-    }
-
-    // Compute node nesting depth (guarded against cyclic parent pointers).
-    let max_depth: u32 = 0u32
-    i = 0u64
-    while i < n {
-        let d: u32 = 0u32
-        let cur = parent_idx[i]
-        while cur >= 0i32 && cur.to_u64() < n && d.to_u64() < n {
-            d = d + 1u32
-            cur = parent_idx[cur.to_u64()]
-        }
-        depth[i] = d
-        if d > max_depth {
-            max_depth = d
-        }
-        i = i + 1u64
-    }
-
-    // Fast path: no compound containers -> run standard flat layout directly.
-    if max_depth == 0u32 {
-        let bs = Vec.filled<u32>(m, 0u32)
-        let bl = Vec.filled<u32>(m, 0u32)
-        let bx = Vec.filled<f64>(1u64, 0.0)
-        let by = Vec.filled<f64>(1u64, 0.0)
-        let b = layout_flat(node_w, node_h, edge_src, edge_tgt, opts, mut out_x, mut out_y, mut bs, mut bl, mut bx, mut by)
-        i = 0u64
-        while i < n {
-            out_w[i] = node_w[i]
-            out_h[i] = node_h[i]
-            i = i + 1u64
-        }
-        return b
-    }
-
-    let local_idx = Vec.filled<i32>(n, -1i32)
-    let sub_opts = opts
-    sub_opts.padding = 0.0
-
-    // Bottom-up pass: lay out every container from deepest level up to depth 0.
-    let d_cur = max_depth
-    while true {
-        let g: u64 = 0u64
-        while g < n {
-            if is_container[g] == 1u8 && depth[g] == d_cur {
-                let g_i32 = g.to_i32()
-                let ch_nodes = Vec.new<u32>()
-                let ch_w = Vec.new<f64>()
-                let ch_h = Vec.new<f64>()
-
-                let c: u64 = 0u64
-                while c < n {
-                    if parent_idx[c] == g_i32 {
-                        local_idx[c] = ch_nodes.len().to_i32()
-                        ch_nodes.push(c.to_u32())
-                        ch_w.push(eff_w[c])
-                        ch_h.push(eff_h[c])
-                    }
-                    c = c + 1u64
-                }
-
-                let cn = ch_nodes.len()
-                if cn > 0u64 {
-                    let ch_src = Vec.new<u32>()
-                    let ch_tgt = Vec.new<u32>()
-                    let e: u64 = 0u64
-                    while e < m {
-                        let u = edge_src[e].to_u64()
-                        let v = edge_tgt[e].to_u64()
-                        if u < n && v < n && u != v {
-                            let lu = lift_to_container(u, g_i32, parent_idx, n)
-                            let lv = lift_to_container(v, g_i32, parent_idx, n)
-                            if lu >= 0i32 && lv >= 0i32 && lu != lv {
-                                let liu = local_idx[lu.to_u64()]
-                                let liv = local_idx[lv.to_u64()]
-                                if liu >= 0i32 && liv >= 0i32 {
-                                    ch_src.push(liu.to_u32())
-                                    ch_tgt.push(liv.to_u32())
-                                }
-                            }
-                        }
-                        e = e + 1u64
-                    }
-
-                    let cm = ch_src.len()
-                    let cx = Vec.filled<f64>(cn, 0.0)
-                    let cy = Vec.filled<f64>(cn, 0.0)
-                    let cbs = Vec.filled<u32>(cm, 0u32)
-                    let cbl = Vec.filled<u32>(cm, 0u32)
-                    let cbx = Vec.filled<f64>(1u64, 0.0)
-                    let cby = Vec.filled<f64>(1u64, 0.0)
-                    let cb = layout_flat(ch_w, ch_h, ch_src, ch_tgt, sub_opts, mut cx, mut cy, mut cbs, mut cbl, mut cbx, mut cby)
-
-                    let k: u64 = 0u64
-                    while k < cn {
-                        let cid = ch_nodes[k].to_u64()
-                        rel_x[cid] = cx[k] + group_padding
-                        rel_y[cid] = cy[k] + group_padding + group_header_height
-                        local_idx[cid] = -1i32
-                        k = k + 1u64
-                    }
-
-                    let req_w = cb.width + 2.0 * group_padding
-                    let req_h = cb.height + 2.0 * group_padding + group_header_height
-                    if req_w > eff_w[g] { eff_w[g] = req_w }
-                    if req_h > eff_h[g] { eff_h[g] = req_h }
-                }
-            }
-            g = g + 1u64
-        }
-        if d_cur == 0u32 {
-            break
-        }
-        d_cur = d_cur - 1u32
-    }
-
-    // Top-level root pass (parent_idx < 0).
-    let root_nodes = Vec.new<u32>()
-    let root_w = Vec.new<f64>()
-    let root_h = Vec.new<f64>()
-    i = 0u64
-    while i < n {
-        if parent_idx[i] < 0i32 || parent_idx[i].to_u64() >= n {
-            local_idx[i] = root_nodes.len().to_i32()
-            root_nodes.push(i.to_u32())
-            root_w.push(eff_w[i])
-            root_h.push(eff_h[i])
-        }
-        i = i + 1u64
-    }
-
-    let rn = root_nodes.len()
-    let root_src = Vec.new<u32>()
-    let root_tgt = Vec.new<u32>()
-    let e: u64 = 0u64
-    while e < m {
-        let u = edge_src[e].to_u64()
-        let v = edge_tgt[e].to_u64()
-        if u < n && v < n && u != v {
-            let lu = lift_to_container(u, -1i32, parent_idx, n)
-            let lv = lift_to_container(v, -1i32, parent_idx, n)
-            if lu >= 0i32 && lv >= 0i32 && lu != lv {
-                let liu = local_idx[lu.to_u64()]
-                let liv = local_idx[lv.to_u64()]
-                if liu >= 0i32 && liv >= 0i32 {
-                    root_src.push(liu.to_u32())
-                    root_tgt.push(liv.to_u32())
-                }
-            }
-        }
-        e = e + 1u64
-    }
-
-    let rm = root_src.len()
-    let rx = Vec.filled<f64>(rn, 0.0)
-    let ry = Vec.filled<f64>(rn, 0.0)
-    let rbs = Vec.filled<u32>(rm, 0u32)
-    let rbl = Vec.filled<u32>(rm, 0u32)
-    let rbx = Vec.filled<f64>(1u64, 0.0)
-    let rby = Vec.filled<f64>(1u64, 0.0)
-    let rb = layout_flat(root_w, root_h, root_src, root_tgt, opts, mut rx, mut ry, mut rbs, mut rbl, mut rbx, mut rby)
-
-    let rk: u64 = 0u64
-    while rk < rn {
-        let rid = root_nodes[rk].to_u64()
-        out_x[rid] = rx[rk]
-        out_y[rid] = ry[rk]
-        rk = rk + 1u64
-    }
-
-    // Top-down propagation: convert relative offsets inside containers into absolute coordinates.
-    let prop_d: u32 = 1u32
-    while prop_d <= max_depth {
-        i = 0u64
-        while i < n {
-            if depth[i] == prop_d {
-                let p = parent_idx[i].to_u64()
-                out_x[i] = out_x[p] + rel_x[i]
-                out_y[i] = out_y[p] + rel_y[i]
-            }
-            i = i + 1u64
-        }
-        prop_d = prop_d + 1u32
-    }
-
-    i = 0u64
-    while i < n {
-        out_w[i] = eff_w[i]
-        out_h[i] = eff_h[i]
-        i = i + 1u64
-    }
-
-    StratumBounds {
-        width: rb.width,
-        height: rb.height,
-        total_bends: 0u64,
-        status: rb.status,
-    }
+    let ws = workspace_new()
+    let cs = compound_scratch_new()
+    place_compound(
+        mut ws, mut cs, node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height, false,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+    )
 }
