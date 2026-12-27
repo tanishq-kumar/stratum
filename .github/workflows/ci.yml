@@ -24,6 +24,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # The web demo is published from gh-pages. The file check also catches it under another branch name.
+      - name: Keep the web demo out of main
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if [[ "$BRANCH" == feat/web-demo || -e demo/index.html ]]; then
+            echo "::error::The web demo stays on feat/web-demo and gh-pages. Don't merge it into main."
+            exit 1
+          fi
+
       - name: Install Blood toolchain
         run: |
           curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
