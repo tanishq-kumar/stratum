@@ -9,57 +9,57 @@
         "edges": 63,
         "engines": {
           "stratum_blood": {
-            "ms": 0.013,
-            "algo_mib": 0.015,
-            "allocs": 47,
-            "rss_mib": 32.76,
+            "ms": 0.012,
+            "algo_mib": 0.016,
+            "allocs": 48,
+            "rss_mib": 22.76,
             "ms_range": [
-              0.013,
-              0.014
+              0.012,
+              0.013
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.012,
+            "ms": 0.011,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 22.76,
             "ms_range": [
-              0.012,
+              0.01,
               0.012
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.008,
-            "algo_mib": 0.012,
-            "allocs": 38,
-            "rss_mib": 32.76,
+            "ms": 0.006,
+            "algo_mib": 0.013,
+            "allocs": 39,
+            "rss_mib": 22.81,
             "ms_range": [
-              0.008,
-              0.008
+              0.006,
+              0.006
             ]
           },
           "stratum_py_buffers": {
-            "ms": 0.028,
-            "rss_mib": 32.76,
+            "ms": 0.029,
+            "rss_mib": 22.89,
             "ms_range": [
-              0.028,
-              0.029
+              0.029,
+              0.031
             ]
           },
           "stratum_py": {
-            "ms": 0.033,
-            "rss_mib": 32.76,
+            "ms": 0.034,
+            "rss_mib": 22.88,
             "ms_range": [
-              0.033,
-              0.034
+              0.034,
+              0.036
             ]
           },
           "py_layerd": {
             "ms": 0.225,
-            "rss_mib": 32.76,
+            "rss_mib": 22.54,
             "ms_range": [
-              0.223,
-              0.256
+              0.222,
+              0.247
             ]
           }
         }
@@ -70,57 +70,57 @@
         "edges": 999,
         "engines": {
           "stratum_blood": {
-            "ms": 0.189,
-            "algo_mib": 0.227,
-            "allocs": 47,
-            "rss_mib": 32.76,
+            "ms": 0.175,
+            "algo_mib": 0.235,
+            "allocs": 48,
+            "rss_mib": 23.3,
             "ms_range": [
-              0.189,
-              0.209
+              0.173,
+              0.185
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.193,
+            "ms": 0.17,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 23.3,
             "ms_range": [
-              0.187,
-              0.208
+              0.169,
+              0.171
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.118,
-            "algo_mib": 0.18,
-            "allocs": 38,
-            "rss_mib": 32.76,
+            "ms": 0.089,
+            "algo_mib": 0.188,
+            "allocs": 39,
+            "rss_mib": 23.26,
             "ms_range": [
-              0.114,
-              0.125
+              0.088,
+              0.089
             ]
           },
           "stratum_py_buffers": {
-            "ms": 0.222,
-            "rss_mib": 32.76,
+            "ms": 0.196,
+            "rss_mib": 23.68,
             "ms_range": [
-              0.21,
-              0.233
+              0.195,
+              0.202
             ]
           },
           "stratum_py": {
-            "ms": 0.316,
-            "rss_mib": 32.76,
+            "ms": 0.307,
+            "rss_mib": 23.8,
             "ms_range": [
-              0.312,
-              0.363
+              0.301,
+              0.317
             ]
           },
           "py_layerd": {
-            "ms": 3.313,
-            "rss_mib": 32.76,
+            "ms": 3.16,
+            "rss_mib": 23.89,
             "ms_range": [
-              3.286,
-              3.481
+              3.113,
+              3.237
             ]
           }
         }
@@ -131,57 +131,57 @@
         "edges": 1022,
         "engines": {
           "stratum_blood": {
-            "ms": 0.227,
-            "algo_mib": 0.195,
-            "allocs": 47,
-            "rss_mib": 32.76,
+            "ms": 0.171,
+            "algo_mib": 0.207,
+            "allocs": 57,
+            "rss_mib": 23.29,
             "ms_range": [
-              0.206,
-              0.229
+              0.17,
+              0.189
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.205,
+            "ms": 0.17,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 23.32,
             "ms_range": [
-              0.204,
-              0.224
+              0.168,
+              0.186
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.149,
-            "algo_mib": 0.147,
-            "allocs": 38,
-            "rss_mib": 32.76,
+            "ms": 0.102,
+            "algo_mib": 0.159,
+            "allocs": 48,
+            "rss_mib": 23.17,
             "ms_range": [
-              0.144,
-              0.16
+              0.101,
+              0.107
             ]
           },
           "stratum_py_buffers": {
-            "ms": 0.229,
-            "rss_mib": 32.76,
+            "ms": 0.204,
+            "rss_mib": 23.6,
             "ms_range": [
-              0.227,
-              0.23
+              0.195,
+              0.215
             ]
           },
           "stratum_py": {
-            "ms": 0.335,
-            "rss_mib": 32.76,
+            "ms": 0.309,
+            "rss_mib": 23.73,
             "ms_range": [
-              0.333,
-              0.339
+              0.304,
+              0.328
             ]
           },
           "py_layerd": {
-            "ms": 4.662,
-            "rss_mib": 32.76,
+            "ms": 4.622,
+            "rss_mib": 24.27,
             "ms_range": [
-              4.594,
-              4.67
+              4.573,
+              4.721
             ]
           }
         }
@@ -192,57 +192,57 @@
         "edges": 1984,
         "engines": {
           "stratum_blood": {
-            "ms": 0.283,
-            "algo_mib": 0.22,
-            "allocs": 47,
-            "rss_mib": 32.76,
+            "ms": 0.253,
+            "algo_mib": 0.229,
+            "allocs": 54,
+            "rss_mib": 23.32,
             "ms_range": [
-              0.28,
-              0.303
+              0.251,
+              0.255
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.281,
+            "ms": 0.251,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 23.3,
             "ms_range": [
-              0.28,
-              0.282
+              0.25,
+              0.253
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.198,
-            "algo_mib": 0.172,
-            "allocs": 38,
-            "rss_mib": 32.76,
+            "ms": 0.158,
+            "algo_mib": 0.181,
+            "allocs": 45,
+            "rss_mib": 23.3,
             "ms_range": [
-              0.194,
-              0.322
+              0.157,
+              0.173
             ]
           },
           "stratum_py_buffers": {
-            "ms": 0.309,
-            "rss_mib": 32.76,
+            "ms": 0.285,
+            "rss_mib": 23.85,
             "ms_range": [
-              0.306,
-              0.323
+              0.282,
+              0.291
             ]
           },
           "stratum_py": {
-            "ms": 0.472,
-            "rss_mib": 32.76,
+            "ms": 0.455,
+            "rss_mib": 24.18,
             "ms_range": [
-              0.471,
-              0.549
+              0.454,
+              0.47
             ]
           },
           "py_layerd": {
-            "ms": 8.176,
-            "rss_mib": 32.76,
+            "ms": 8.168,
+            "rss_mib": 24.34,
             "ms_range": [
-              8.016,
-              8.213
+              8.092,
+              8.798
             ]
           }
         }
@@ -253,57 +253,57 @@
         "edges": 19996,
         "engines": {
           "stratum_blood": {
-            "ms": 3.269,
-            "algo_mib": 4.003,
-            "allocs": 58,
-            "rss_mib": 32.76,
+            "ms": 3.934,
+            "algo_mib": 4.461,
+            "allocs": 62,
+            "rss_mib": 29.29,
             "ms_range": [
-              3.247,
-              3.295
+              3.93,
+              4.036
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 3.223,
+            "ms": 3.987,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 29.3,
             "ms_range": [
-              3.194,
-              3.288
+              3.981,
+              4.139
             ]
           },
           "stratum_blood_default": {
-            "ms": 2.057,
-            "algo_mib": 3.344,
-            "allocs": 49,
-            "rss_mib": 32.76,
+            "ms": 2.6,
+            "algo_mib": 3.726,
+            "allocs": 52,
+            "rss_mib": 28.56,
             "ms_range": [
-              2.03,
-              2.118
+              2.597,
+              2.664
             ]
           },
           "stratum_py_buffers": {
-            "ms": 3.411,
-            "rss_mib": 32.76,
+            "ms": 4.181,
+            "rss_mib": 30.08,
             "ms_range": [
-              3.362,
-              3.539
+              4.139,
+              4.277
             ]
           },
           "stratum_py": {
-            "ms": 5.296,
-            "rss_mib": 32.76,
+            "ms": 6.531,
+            "rss_mib": 35.38,
             "ms_range": [
-              5.27,
-              5.817
+              6.463,
+              6.772
             ]
           },
           "py_layerd": {
-            "ms": 334.339,
-            "rss_mib": 66.43,
+            "ms": 328.485,
+            "rss_mib": 67.41,
             "ms_range": [
-              333.276,
-              339.155
+              326.834,
+              329.175
             ]
           }
         }
@@ -320,57 +320,57 @@
         "edges": 1024,
         "engines": {
           "stratum_blood": {
-            "ms": 0.677,
-            "algo_mib": 0.037,
-            "allocs": 52,
-            "rss_mib": 32.76,
+            "ms": 0.072,
+            "algo_mib": 0.036,
+            "allocs": 51,
+            "rss_mib": 23.02,
             "ms_range": [
-              0.676,
-              0.721
+              0.072,
+              0.072
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.68,
+            "ms": 0.071,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 23.08,
             "ms_range": [
-              0.675,
-              0.743
+              0.07,
+              0.075
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.661,
+            "ms": 0.056,
             "algo_mib": 0.033,
-            "allocs": 40,
-            "rss_mib": 32.76,
+            "allocs": 39,
+            "rss_mib": 23.01,
             "ms_range": [
-              0.659,
-              0.75
+              0.055,
+              0.059
             ]
           },
           "stratum_py_buffers": {
-            "ms": 0.74,
-            "rss_mib": 32.76,
+            "ms": 0.204,
+            "rss_mib": 23.49,
             "ms_range": [
-              0.737,
-              0.749
+              0.203,
+              0.206
             ]
           },
           "stratum_py": {
-            "ms": 0.819,
-            "rss_mib": 32.76,
+            "ms": 0.276,
+            "rss_mib": 23.58,
             "ms_range": [
-              0.813,
-              0.898
+              0.272,
+              0.277
             ]
           },
           "py_layerd": {
-            "ms": 0.679,
-            "rss_mib": 32.76,
+            "ms": 0.67,
+            "rss_mib": 23.29,
             "ms_range": [
-              0.669,
-              0.736
+              0.665,
+              0.691
             ]
           }
         }
@@ -381,57 +381,57 @@
         "edges": 200,
         "engines": {
           "stratum_blood": {
-            "ms": 0.033,
+            "ms": 0.02,
             "algo_mib": 0.029,
-            "allocs": 52,
-            "rss_mib": 32.76,
+            "allocs": 53,
+            "rss_mib": 23.02,
             "ms_range": [
-              0.033,
-              0.036
+              0.02,
+              0.022
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.035,
+            "ms": 0.018,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 23.05,
             "ms_range": [
-              0.032,
-              0.035
+              0.018,
+              0.02
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.026,
+            "ms": 0.011,
             "algo_mib": 0.022,
-            "allocs": 38,
-            "rss_mib": 32.76,
+            "allocs": 39,
+            "rss_mib": 23.02,
             "ms_range": [
-              0.025,
-              0.026
+              0.011,
+              0.012
             ]
           },
           "stratum_py_buffers": {
-            "ms": 0.052,
-            "rss_mib": 32.76,
+            "ms": 0.105,
+            "rss_mib": 23.28,
             "ms_range": [
-              0.051,
-              0.056
+              0.104,
+              0.108
             ]
           },
           "stratum_py": {
-            "ms": 0.067,
-            "rss_mib": 32.76,
+            "ms": 0.121,
+            "rss_mib": 23.29,
             "ms_range": [
-              0.065,
-              0.074
+              0.119,
+              0.136
             ]
           },
           "py_layerd": {
-            "ms": 0.434,
-            "rss_mib": 32.76,
+            "ms": 0.426,
+            "rss_mib": 22.86,
             "ms_range": [
-              0.418,
-              0.461
+              0.421,
+              0.431
             ]
           }
         }
@@ -442,57 +442,57 @@
         "edges": 5000,
         "engines": {
           "stratum_blood": {
-            "ms": 9.013,
-            "algo_mib": 2.594,
-            "allocs": 60,
-            "rss_mib": 32.76,
+            "ms": 12.133,
+            "algo_mib": 2.958,
+            "allocs": 98,
+            "rss_mib": 26.79,
             "ms_range": [
-              8.868,
-              9.134
+              12.105,
+              12.166
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 8.899,
+            "ms": 12.116,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 26.67,
             "ms_range": [
-              8.86,
-              9.131
+              12.078,
+              12.188
             ]
           },
           "stratum_blood_default": {
-            "ms": 7.243,
-            "algo_mib": 1.805,
-            "allocs": 49,
-            "rss_mib": 32.76,
+            "ms": 9.96,
+            "algo_mib": 1.809,
+            "allocs": 52,
+            "rss_mib": 25.82,
             "ms_range": [
-              7.127,
-              7.489
+              9.903,
+              9.966
             ]
           },
           "stratum_py_buffers": {
-            "ms": 9.036,
-            "rss_mib": 32.76,
+            "ms": 12.227,
+            "rss_mib": 27.07,
             "ms_range": [
-              8.96,
-              9.208
+              12.198,
+              12.302
             ]
           },
           "stratum_py": {
-            "ms": 9.808,
-            "rss_mib": 32.76,
+            "ms": 13.343,
+            "rss_mib": 30.0,
             "ms_range": [
-              9.7,
-              9.925
+              13.3,
+              13.358
             ]
           },
           "py_layerd": {
-            "ms": 1143.761,
-            "rss_mib": 98.88,
+            "ms": 1107.213,
+            "rss_mib": 98.98,
             "ms_range": [
-              1120.322,
-              1151.992
+              1101.45,
+              1109.364
             ]
           }
         }
@@ -503,57 +503,57 @@
         "edges": 800,
         "engines": {
           "stratum_blood": {
-            "ms": 6.654,
-            "algo_mib": 2.385,
-            "allocs": 61,
-            "rss_mib": 32.76,
+            "ms": 9.288,
+            "algo_mib": 2.39,
+            "allocs": 65,
+            "rss_mib": 25.44,
             "ms_range": [
-              6.634,
-              6.74
+              9.275,
+              9.341
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 6.651,
+            "ms": 9.308,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 25.42,
             "ms_range": [
-              6.594,
-              7.058
+              9.278,
+              9.325
             ]
           },
           "stratum_blood_default": {
-            "ms": 5.235,
-            "algo_mib": 1.615,
-            "allocs": 49,
-            "rss_mib": 32.76,
+            "ms": 7.823,
+            "algo_mib": 1.618,
+            "allocs": 52,
+            "rss_mib": 24.83,
             "ms_range": [
-              5.168,
-              5.326
+              7.776,
+              7.948
             ]
           },
           "stratum_py_buffers": {
-            "ms": 6.747,
-            "rss_mib": 32.76,
+            "ms": 9.365,
+            "rss_mib": 25.78,
             "ms_range": [
-              6.687,
-              7.593
+              9.35,
+              9.675
             ]
           },
           "stratum_py": {
-            "ms": 7.135,
-            "rss_mib": 32.76,
+            "ms": 9.818,
+            "rss_mib": 26.93,
             "ms_range": [
-              7.066,
-              7.247
+              9.769,
+              9.837
             ]
           },
           "py_layerd": {
-            "ms": 125.25,
-            "rss_mib": 39.67,
+            "ms": 122.107,
+            "rss_mib": 42.38,
             "ms_range": [
-              122.18,
-              125.793
+              119.328,
+              122.424
             ]
           }
         }
@@ -570,57 +570,57 @@
         "edges": 2544,
         "engines": {
           "stratum_blood": {
-            "ms": 0.982,
-            "algo_mib": 0.881,
-            "allocs": 59,
-            "rss_mib": 32.76,
+            "ms": 1.34,
+            "algo_mib": 1.277,
+            "allocs": 97,
+            "rss_mib": 24.44,
             "ms_range": [
-              0.977,
-              1.005
+              1.332,
+              1.408
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 0.981,
+            "ms": 1.339,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 24.4,
             "ms_range": [
-              0.977,
-              0.998
+              1.333,
+              1.357
             ]
           },
           "stratum_blood_default": {
-            "ms": 0.599,
-            "algo_mib": 0.675,
-            "allocs": 49,
-            "rss_mib": 32.76,
+            "ms": 0.702,
+            "algo_mib": 0.715,
+            "allocs": 52,
+            "rss_mib": 23.95,
             "ms_range": [
-              0.592,
-              0.65
+              0.7,
+              0.747
             ]
           },
           "stratum_py_buffers": {
-            "ms": 1.022,
-            "rss_mib": 32.76,
+            "ms": 1.394,
+            "rss_mib": 25.05,
             "ms_range": [
-              1.017,
-              1.137
+              1.388,
+              1.398
             ]
           },
           "stratum_py": {
-            "ms": 1.387,
-            "rss_mib": 32.76,
+            "ms": 1.667,
+            "rss_mib": 25.44,
             "ms_range": [
-              1.309,
-              1.475
+              1.653,
+              1.673
             ]
           },
           "py_layerd": {
-            "ms": 47.462,
-            "rss_mib": 32.76,
+            "ms": 46.002,
+            "rss_mib": 30.54,
             "ms_range": [
-              47.328,
-              49.843
+              45.971,
+              46.371
             ]
           }
         }
@@ -631,57 +631,57 @@
         "edges": 13652,
         "engines": {
           "stratum_blood": {
-            "ms": 6.582,
-            "algo_mib": 3.687,
-            "allocs": 66,
-            "rss_mib": 32.76,
+            "ms": 8.298,
+            "algo_mib": 5.749,
+            "allocs": 104,
+            "rss_mib": 30.82,
             "ms_range": [
-              6.521,
-              6.693
+              8.245,
+              8.391
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 6.528,
+            "ms": 8.232,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 32.76,
+            "rss_mib": 30.33,
             "ms_range": [
-              6.509,
-              6.634
+              8.188,
+              8.272
             ]
           },
           "stratum_blood_default": {
-            "ms": 4.713,
-            "algo_mib": 3.06,
-            "allocs": 49,
-            "rss_mib": 32.76,
+            "ms": 5.099,
+            "algo_mib": 3.147,
+            "allocs": 52,
+            "rss_mib": 28.16,
             "ms_range": [
-              4.691,
-              4.744
+              5.048,
+              5.127
             ]
           },
           "stratum_py_buffers": {
-            "ms": 6.598,
-            "rss_mib": 32.76,
+            "ms": 8.366,
+            "rss_mib": 31.66,
             "ms_range": [
-              6.581,
-              6.978
+              8.364,
+              8.646
             ]
           },
           "stratum_py": {
-            "ms": 8.379,
-            "rss_mib": 32.76,
+            "ms": 10.188,
+            "rss_mib": 34.27,
             "ms_range": [
-              8.238,
-              9.223
+              10.103,
+              10.322
             ]
           },
           "py_layerd": {
-            "ms": 1828.403,
-            "rss_mib": 330.29,
+            "ms": 1773.802,
+            "rss_mib": 330.41,
             "ms_range": [
-              1816.439,
-              1862.159
+              1771.007,
+              1778.298
             ]
           }
         }
@@ -692,57 +692,57 @@
         "edges": 39363,
         "engines": {
           "stratum_blood": {
-            "ms": 11.871,
-            "algo_mib": 10.464,
-            "allocs": 64,
-            "rss_mib": 40.59,
+            "ms": 23.246,
+            "algo_mib": 16.977,
+            "allocs": 96,
+            "rss_mib": 45.84,
             "ms_range": [
-              11.784,
-              11.96
+              23.117,
+              24.648
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 11.746,
+            "ms": 23.333,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 39.73,
+            "rss_mib": 45.79,
             "ms_range": [
-              11.591,
-              11.904
+              23.084,
+              24.436
             ]
           },
           "stratum_blood_default": {
-            "ms": 7.61,
-            "algo_mib": 8.842,
-            "allocs": 49,
-            "rss_mib": 38.1,
+            "ms": 9.655,
+            "algo_mib": 9.67,
+            "allocs": 52,
+            "rss_mib": 39.8,
             "ms_range": [
-              7.519,
-              7.676
+              9.554,
+              10.053
             ]
           },
           "stratum_py_buffers": {
-            "ms": 12.356,
-            "rss_mib": 39.97,
+            "ms": 23.769,
+            "rss_mib": 47.05,
             "ms_range": [
-              12.049,
-              13.426
+              23.631,
+              24.648
             ]
           },
           "stratum_py": {
-            "ms": 17.165,
-            "rss_mib": 45.47,
+            "ms": 29.147,
+            "rss_mib": 53.7,
             "ms_range": [
-              17.036,
-              17.331
+              28.986,
+              29.444
             ]
           },
           "py_layerd": {
-            "ms": 19705.751,
-            "rss_mib": 2187.18,
+            "ms": 18982.695,
+            "rss_mib": 2187.08,
             "ms_range": [
-              19501.313,
-              19764.635
+              18935.914,
+              20225.969
             ]
           }
         }
@@ -759,57 +759,57 @@
         "edges": 99999,
         "engines": {
           "stratum_blood": {
-            "ms": 20.413,
-            "algo_mib": 22.412,
-            "allocs": 47,
-            "rss_mib": 61.45,
+            "ms": 19.351,
+            "algo_mib": 23.175,
+            "allocs": 48,
+            "rss_mib": 62.7,
             "ms_range": [
-              20.265,
-              20.568
+              19.131,
+              21.055
             ]
           },
           "stratum_blood_reuse": {
-            "ms": 20.284,
+            "ms": 19.012,
             "algo_mib": 0.0,
             "allocs": 0,
-            "rss_mib": 61.46,
+            "rss_mib": 62.64,
             "ms_range": [
-              20.19,
-              20.36
+              18.926,
+              19.293
             ]
           },
           "stratum_blood_default": {
-            "ms": 12.046,
-            "algo_mib": 17.739,
-            "allocs": 38,
-            "rss_mib": 56.77,
+            "ms": 9.599,
+            "algo_mib": 18.502,
+            "allocs": 39,
+            "rss_mib": 57.93,
             "ms_range": [
-              11.942,
-              12.334
+              9.519,
+              9.712
             ]
           },
           "stratum_py_buffers": {
-            "ms": 21.092,
-            "rss_mib": 61.73,
+            "ms": 20.041,
+            "rss_mib": 65.97,
             "ms_range": [
-              20.813,
-              21.156
+              19.667,
+              20.543
             ]
           },
           "stratum_py": {
-            "ms": 37.056,
-            "rss_mib": 83.06,
+            "ms": 35.914,
+            "rss_mib": 87.36,
             "ms_range": [
-              36.519,
-              37.246
+              35.643,
+              36.377
             ]
           },
           "py_layerd": {
-            "ms": 447.086,
-            "rss_mib": 186.17,
+            "ms": 460.635,
+            "rss_mib": 189.73,
             "ms_range": [
-              444.525,
-              460.412
+              453.31,
+              471.118
             ]
           }
         }

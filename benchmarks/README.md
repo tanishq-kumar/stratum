@@ -11,11 +11,11 @@
 
 | Fixture | Nodes / Edges | Stratum Blood (ms / algo MiB) | Stratum Blood Reuse (ms / allocs) | Stratum Blood, fast settings (ms) | Stratum Py Zero-Copy (ms / RSS) | Stratum Python (ms / RSS) | py-layerd Rust (ms / RSS) | Speedup (Blood vs py-layerd) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `chain-64` | 64 / 63 | 0.01 ms / 0.01 MiB | 0.01 ms / 0 allocs | 0.01 ms | 0.03 ms / 32.8 MiB | 0.03 ms / 32.8 MiB | 0.23 ms / 32.8 MiB | **17.3x** |
-| `chain-1k` | 1,000 / 999 | 0.19 ms / 0.23 MiB | 0.19 ms / 0 allocs | 0.12 ms | 0.22 ms / 32.8 MiB | 0.32 ms / 32.8 MiB | 3.31 ms / 32.8 MiB | **17.5x** |
-| `tree-1023` | 1,023 / 1,022 | 0.23 ms / 0.20 MiB | 0.20 ms / 0 allocs | 0.15 ms | 0.23 ms / 32.8 MiB | 0.34 ms / 32.8 MiB | 4.66 ms / 32.8 MiB | **20.5x** |
-| `grid-32x32` | 1,024 / 1,984 | 0.28 ms / 0.22 MiB | 0.28 ms / 0 allocs | 0.20 ms | 0.31 ms / 32.8 MiB | 0.47 ms / 32.8 MiB | 8.18 ms / 32.8 MiB | **28.9x** |
-| `layered-10k` | 10,000 / 19,996 | 3.27 ms / 4.00 MiB | 3.22 ms / 0 allocs | 2.06 ms | 3.41 ms / 32.8 MiB | 5.30 ms / 32.8 MiB | 334.34 ms / 66.4 MiB | **102.3x** |
+| `chain-64` | 64 / 63 | 0.01 ms / 0.02 MiB | 0.01 ms / 0 allocs | 0.01 ms | 0.03 ms / 22.9 MiB | 0.03 ms / 22.9 MiB | 0.23 ms / 22.5 MiB | **18.8x** |
+| `chain-1k` | 1,000 / 999 | 0.17 ms / 0.23 MiB | 0.17 ms / 0 allocs | 0.09 ms | 0.20 ms / 23.7 MiB | 0.31 ms / 23.8 MiB | 3.16 ms / 23.9 MiB | **18.1x** |
+| `tree-1023` | 1,023 / 1,022 | 0.17 ms / 0.21 MiB | 0.17 ms / 0 allocs | 0.10 ms | 0.20 ms / 23.6 MiB | 0.31 ms / 23.7 MiB | 4.62 ms / 24.3 MiB | **27.0x** |
+| `grid-32x32` | 1,024 / 1,984 | 0.25 ms / 0.23 MiB | 0.25 ms / 0 allocs | 0.16 ms | 0.28 ms / 23.9 MiB | 0.46 ms / 24.2 MiB | 8.17 ms / 24.3 MiB | **32.3x** |
+| `layered-10k` | 10,000 / 19,996 | 3.93 ms / 4.46 MiB | 3.99 ms / 0 allocs | 2.60 ms | 4.18 ms / 30.1 MiB | 6.53 ms / 35.4 MiB | 328.49 ms / 67.4 MiB | **83.5x** |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="charts/synthetic-regular-time-dark.svg"><img src="charts/synthetic-regular-time.svg" width="800" alt="Synthetic Regular: layout time"></picture>
 
@@ -25,10 +25,10 @@
 
 | Fixture | Nodes / Edges | Stratum Blood (ms / algo MiB) | Stratum Blood Reuse (ms / allocs) | Stratum Blood, fast settings (ms) | Stratum Py Zero-Copy (ms / RSS) | Stratum Python (ms / RSS) | py-layerd Rust (ms / RSS) | Speedup (Blood vs py-layerd) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `bipartite-32x32` | 64 / 1,024 | 0.68 ms / 0.04 MiB | 0.68 ms / 0 allocs | 0.66 ms | 0.74 ms / 32.8 MiB | 0.82 ms / 32.8 MiB | 0.68 ms / 32.8 MiB | **1.0x** |
-| `fanout-1-100-1` | 102 / 200 | 0.03 ms / 0.03 MiB | 0.04 ms / 0 allocs | 0.03 ms | 0.05 ms / 32.8 MiB | 0.07 ms / 32.8 MiB | 0.43 ms / 32.8 MiB | **13.2x** |
-| `dense-dag-500-5k` | 500 / 5,000 | 9.01 ms / 2.59 MiB | 8.90 ms / 0 allocs | 7.24 ms | 9.04 ms / 32.8 MiB | 9.81 ms / 32.8 MiB | 1143.76 ms / 98.9 MiB | **126.9x** |
-| `cycle-100-800` | 100 / 800 | 6.65 ms / 2.38 MiB | 6.65 ms / 0 allocs | 5.24 ms | 6.75 ms / 32.8 MiB | 7.13 ms / 32.8 MiB | 125.25 ms / 39.7 MiB | **18.8x** |
+| `bipartite-32x32` | 64 / 1,024 | 0.07 ms / 0.04 MiB | 0.07 ms / 0 allocs | 0.06 ms | 0.20 ms / 23.5 MiB | 0.28 ms / 23.6 MiB | 0.67 ms / 23.3 MiB | **9.3x** |
+| `fanout-1-100-1` | 102 / 200 | 0.02 ms / 0.03 MiB | 0.02 ms / 0 allocs | 0.01 ms | 0.10 ms / 23.3 MiB | 0.12 ms / 23.3 MiB | 0.43 ms / 22.9 MiB | **21.3x** |
+| `dense-dag-500-5k` | 500 / 5,000 | 12.13 ms / 2.96 MiB | 12.12 ms / 0 allocs | 9.96 ms | 12.23 ms / 27.1 MiB | 13.34 ms / 30.0 MiB | 1107.21 ms / 99.0 MiB | **91.3x** |
+| `cycle-100-800` | 100 / 800 | 9.29 ms / 2.39 MiB | 9.31 ms / 0 allocs | 7.82 ms | 9.37 ms / 25.8 MiB | 9.82 ms / 26.9 MiB | 122.11 ms / 42.4 MiB | **13.1x** |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="charts/synthetic-stress-time-dark.svg"><img src="charts/synthetic-stress-time.svg" width="800" alt="Synthetic Wide &amp; Stress: layout time"></picture>
 
@@ -38,9 +38,9 @@
 
 | Fixture | Nodes / Edges | Stratum Blood (ms / algo MiB) | Stratum Blood Reuse (ms / allocs) | Stratum Blood, fast settings (ms) | Stratum Py Zero-Copy (ms / RSS) | Stratum Python (ms / RSS) | py-layerd Rust (ms / RSS) | Speedup (Blood vs py-layerd) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `gpt2-10` | 2,047 / 2,544 | 0.98 ms / 0.88 MiB | 0.98 ms / 0 allocs | 0.60 ms | 1.02 ms / 32.8 MiB | 1.39 ms / 32.8 MiB | 47.46 ms / 32.8 MiB | **48.3x** |
-| `large-dataflow` | 11,695 / 13,652 | 6.58 ms / 3.69 MiB | 6.53 ms / 0 allocs | 4.71 ms | 6.60 ms / 32.8 MiB | 8.38 ms / 32.8 MiB | 1828.40 ms / 330.3 MiB | **277.8x** |
-| `transformer-x64` | 31,590 / 39,363 | 11.87 ms / 10.46 MiB | 11.75 ms / 0 allocs | 7.61 ms | 12.36 ms / 40.0 MiB | 17.16 ms / 45.5 MiB | 19705.75 ms / 2187.2 MiB | **1660.0x** |
+| `gpt2-10` | 2,047 / 2,544 | 1.34 ms / 1.28 MiB | 1.34 ms / 0 allocs | 0.70 ms | 1.39 ms / 25.1 MiB | 1.67 ms / 25.4 MiB | 46.00 ms / 30.5 MiB | **34.3x** |
+| `large-dataflow` | 11,695 / 13,652 | 8.30 ms / 5.75 MiB | 8.23 ms / 0 allocs | 5.10 ms | 8.37 ms / 31.7 MiB | 10.19 ms / 34.3 MiB | 1773.80 ms / 330.4 MiB | **213.8x** |
+| `transformer-x64` | 31,590 / 39,363 | 23.25 ms / 16.98 MiB | 23.33 ms / 0 allocs | 9.65 ms | 23.77 ms / 47.0 MiB | 29.15 ms / 53.7 MiB | 18982.69 ms / 2187.1 MiB | **816.6x** |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="charts/large-models-time-dark.svg"><img src="charts/large-models-time.svg" width="800" alt="Large Models (layerd corpus): layout time"></picture>
 
@@ -50,7 +50,7 @@
 
 | Fixture | Nodes / Edges | Stratum Blood (ms / algo MiB) | Stratum Blood Reuse (ms / allocs) | Stratum Blood, fast settings (ms) | Stratum Py Zero-Copy (ms / RSS) | Stratum Python (ms / RSS) | py-layerd Rust (ms / RSS) | Speedup (Blood vs py-layerd) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `chain-100k` | 100,000 / 99,999 | 20.41 ms / 22.41 MiB | 20.28 ms / 0 allocs | 12.05 ms | 21.09 ms / 61.7 MiB | 37.06 ms / 83.1 MiB | 447.09 ms / 186.2 MiB | **21.9x** |
+| `chain-100k` | 100,000 / 99,999 | 19.35 ms / 23.18 MiB | 19.01 ms / 0 allocs | 9.60 ms | 20.04 ms / 66.0 MiB | 35.91 ms / 87.4 MiB | 460.63 ms / 189.7 MiB | **23.8x** |
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="charts/scale-ladder-time-dark.svg"><img src="charts/scale-ladder-time.svg" width="800" alt="Scale Ladder (100k): layout time"></picture>
 
