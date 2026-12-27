@@ -2,10 +2,45 @@ namespace stratum_core
 
 // Phase 1: Cycle Breaking via iterative 3-color DFS (0 = white, 1 = gray, 2 = black).
 // Marks back-edges in `ws.reversed` without recursion stack overflow on deep chains.
+//
+// Layer constraints come first: an edge into a FIRST node or out of a LAST node always counts as
+// reversed, so the layers can keep every edge pointing one way. An edge between two nodes of the same
+// constraint stays inside one layer and is no part of the acyclic graph.
 
-pub fn break_cycles(mut ws: LayoutWorkspace, n: u64, m: u64) {
+pub const EDGE_REVERSED: u8 = 1u8
+pub const EDGE_IN_LAYER: u8 = 2u8
+
+// 0 for FIRST nodes, 2 for LAST nodes and 1 for all others.
+priv fn pin_rank(constraint: u8) -> u8 {
+    if constraint == 1u8 { 0u8 } else if constraint == 2u8 { 2u8 } else { 1u8 }
+}
+
+priv fn mark_pinned_edges(mut ws: LayoutWorkspace, n: u64, constraints: [u8]) {
+    let u: u64 = 0u64
+    while u < n {
+        let from = pin_rank(constraints[u])
+        let k = ws.out_off[u].to_u64()
+        let end = ws.out_off[u + 1u64].to_u64()
+        while k < end {
+            let to = pin_rank(constraints[ws.out_to[k].to_u64()])
+            if from == to && from != 1u8 {
+                ws.reversed[ws.out_eid[k].to_u64()] = EDGE_IN_LAYER
+            } else if from > to {
+                ws.reversed[ws.out_eid[k].to_u64()] = EDGE_REVERSED
+            }
+            k = k + 1u64
+        }
+        u = u + 1u64
+    }
+}
+
+// `constraints` has one entry per node, or none at all.
+pub fn break_cycles(mut ws: LayoutWorkspace, n: u64, m: u64, constraints: [u8]) {
     reset_fill_u8(mut ws.color, n, 0u8)
     reset_fill_u8(mut ws.reversed, m, 0u8)
+    if constraints.len() == n {
+        mark_pinned_edges(mut ws, n, constraints)
+    }
     ws.dfs_node.clear()
     ws.dfs_node.reserve(n)
     ws.dfs_edge.clear()
@@ -27,8 +62,10 @@ pub fn break_cycles(mut ws: LayoutWorkspace, n: u64, m: u64) {
                     ws.dfs_edge[top] = (idx + 1u64).to_u32()
                     let v = ws.out_to[idx].to_u64()
                     let eid = ws.out_eid[idx].to_u64()
-                    if ws.color[v] == 1u8 {
-                        ws.reversed[eid] = 1u8
+                    if ws.reversed[eid] != 0u8 {
+                        // Already settled by a constraint.
+                    } else if ws.color[v] == 1u8 {
+                        ws.reversed[eid] = EDGE_REVERSED
                     } else if ws.color[v] == 0u8 {
                         ws.color[v] = 1u8
                         ws.dfs_node.push(v.to_u32())

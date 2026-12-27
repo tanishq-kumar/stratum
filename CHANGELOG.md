@@ -20,12 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `network_simplex` layering now runs a full network simplex, which gives shorter edges. It is skipped when the layers are already the best possible. Large graphs can take longer than in 0.1.2: `transformer-x64` goes from 11.7 to 22.5 ms.
 - The crossing search tries more starting orders.
 - Graphs with very wide layers are laid out faster: 500,000 nodes in 100 layers take 1.0 s instead of 2.3 s.
+- Two nodes with the same id are now an error in Python and JS. Sizes that are negative or not finite come back as 0.
 - Node positions and routes can differ from 0.1.2 for the same graph.
 - `stratum.wasm` grows from 51.2 to 87.6 KiB gzipped, for the new routing, layering, ports and stable order.
 
 ### Fixed
 
 - Edges no longer pass through nodes they do not belong to, including long edges on graphs over 2,048 nodes ([#3](https://github.com/tanishq-kumar/stratum/issues/3)).
+- Edges start and end right at their ports, and orthogonal ones have no slanted parts any more, in Python and JS.
+- Edges that go against a `FIRST` or `LAST` constraint, or join two nodes with the same one, no longer pass through other nodes.
+- Self-loops stay inside the drawing and keep off the nodes next to them.
 - `stratum-layout/elk` returns edge points relative to the container that holds both ends, and names it in `edge.container` ([#22](https://github.com/tanishq-kumar/stratum/issues/22)).
 
 ## [0.1.2] - 2026-12-26

@@ -16,9 +16,10 @@ priv fn small_dag(mut random: std.Tape, n: u64, mut src: Vec<u32>, mut tgt: Vec<
 }
 
 priv fn layer_of(mut ws: LayoutWorkspace, n: u64, src: Vec<u32>, tgt: Vec<u32>, strategy: u32) {
-    let valid_m = build_initial_csr(mut ws, n, src, tgt)
-    break_cycles(mut ws, n, src.len())
-    build_dag_csr(mut ws, n, valid_m, src, tgt)
+    build_initial_csr(mut ws, n, src, tgt)
+    let free: Vec<u8> = []
+    break_cycles(mut ws, n, src.len(), free)
+    build_dag_csr(mut ws, n, src, tgt)
     let _ = assign_layers(mut ws, n, strategy)
 }
 

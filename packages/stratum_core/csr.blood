@@ -3,13 +3,13 @@ namespace stratum_core
 // Compressed Sparse Row (CSR) adjacency builders for raw and acyclic graphs.
 
 // Builds the initial outgoing CSR from raw edge arrays, skipping self-loops
-// and out-of-range endpoints. Returns the count of valid edges.
+// and out-of-range endpoints.
 pub fn build_initial_csr(
     mut ws: LayoutWorkspace,
     n: u64,
     edge_src: [u32],
     edge_tgt: [u32],
-) -> u64 {
+) {
     let m = edge_src.len()
     reset_fill_u32(mut ws.out_deg, n, 0u32)
 
@@ -54,15 +54,12 @@ pub fn build_initial_csr(
         }
         e = e + 1u64
     }
-
-    valid_m
 }
 
 // Builds forward and backward CSRs for the acyclic graph after back-edges are marked in `ws.reversed`.
 pub fn build_dag_csr(
     mut ws: LayoutWorkspace,
     n: u64,
-    valid_m: u64,
     edge_src: [u32],
     edge_tgt: [u32],
 ) {
@@ -74,7 +71,7 @@ pub fn build_dag_csr(
     while e < m {
         let u = edge_src[e].to_u64()
         let v = edge_tgt[e].to_u64()
-        if u < n && v < n && u != v {
+        if u < n && v < n && u != v && ws.reversed[e] != EDGE_IN_LAYER {
             if ws.reversed[e] == 1u8 {
                 let tmp = u
                 u = v
@@ -95,8 +92,9 @@ pub fn build_dag_csr(
         i = i + 1u64
     }
 
-    reset_fill_u32(mut ws.dag_out_to, valid_m, 0u32)
-    reset_fill_u32(mut ws.dag_in_from, valid_m, 0u32)
+    let arcs = ws.dag_out_off[n].to_u64()
+    reset_fill_u32(mut ws.dag_out_to, arcs, 0u32)
+    reset_fill_u32(mut ws.dag_in_from, arcs, 0u32)
 
     ws.out_cur.clear()
     ws.out_cur.reserve(n)
@@ -113,7 +111,7 @@ pub fn build_dag_csr(
     while e < m {
         let u = edge_src[e].to_u64()
         let v = edge_tgt[e].to_u64()
-        if u < n && v < n && u != v {
+        if u < n && v < n && u != v && ws.reversed[e] != EDGE_IN_LAYER {
             if ws.reversed[e] == 1u8 {
                 let tmp = u
                 u = v

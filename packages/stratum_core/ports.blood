@@ -138,7 +138,7 @@ pub fn place_ports(
     while e < edge_src.len() {
         let s = edge_src[e].to_u64()
         let t = edge_tgt[e].to_u64()
-        if s < n && t < n && s != t {
+        if s < n && t < n && s != t && ws.reversed[e] != EDGE_IN_LAYER {
             let at_s = port_position(port_side[2u64 * e], port_offset[2u64 * e], node_w[s], node_h[s], vertical)
             let at_t = port_position(port_side[2u64 * e + 1u64], port_offset[2u64 * e + 1u64], node_w[t], node_h[t], vertical)
             let back = ws.reversed[e] == 1u8

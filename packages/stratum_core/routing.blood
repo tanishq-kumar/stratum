@@ -1,17 +1,17 @@
 namespace stratum_core
 
 // Phase 5: Edge Routing
-// - Self-loops (u == v): 4 exterior bend points arching cleanly outside the node boundary,
-//   staggered concentrically when a node has multiple self-loops.
+// - Self-loops: an arch outside the node (loops.blood).
 // - Parallel & antiparallel multi-edges: detected via existing CSR (zero allocations) and
 //   fanned into distinct perpendicular lanes so edges never overlap.
-// - Long edges (dummy_count > 0): emit multi-segment obstacle-free dummy waypoints
-//   in flow order from original edge_src[e] to edge_tgt[e].
-// - Long edges without dummies on graphs over 2,048 nodes: lanes around the nodes (detours.blood).
-// - Short edges (dummy_count == 0):
-//   - edge_routing == 0: Channel-separated orthogonal routing (2 bend points)
-//   - edge_routing == 1: Polyline (0 bend points, or 1 offset midpoint for multi-edges)
-//   - edge_routing == 2: Cubic Bezier splines (2 control points)
+// - Long edges: from dummy node to dummy node, or around the nodes for edges without them on graphs over
+//   2,048 nodes (detours.blood).
+// - Edges between neighbouring layers:
+//   - edge_routing == 0: orthogonal, 2 bends in the channel between the layers
+//   - edge_routing == 1: a straight line, or bends in the channel where the line could meet a node
+//   - edge_routing == 2: cubic Bezier splines (2 control points)
+// - Edges within one layer, from layer constraints: through the channel next to it.
+// - Ports: each end starts right at its port (edge_ends.blood).
 
 @derive(Copy)
 priv struct PairSlot {
@@ -72,7 +72,7 @@ pub fn bend_bound(n: u64, loops: u64, plain: u64) -> u64 {
 }
 
 // Most bends `route_edges` can emit for this graph, known before any layout runs. Callers size
-// the bend buffers with it so one layout pass is always enough.
+// the bend buffers with it so one layout pass is always enough. Ports add up to 4 for each edge.
 pub fn max_bend_count(n: u64, edge_src: [u32], edge_tgt: [u32]) -> u64 {
     let m = if edge_src.len() < edge_tgt.len() { edge_src.len() } else { edge_tgt.len() }
     let loops: u64 = 0u64
@@ -84,6 +84,59 @@ pub fn max_bend_count(n: u64, edge_src: [u32], edge_tgt: [u32]) -> u64 {
         e = e + 1u64
     }
     bend_bound(n, loops, m - loops)
+}
+
+// An edge between two nodes of one layer goes through the channel next to it.
+priv fn put_in_layer(
+    ws: LayoutWorkspace,
+    edge: DetourEdge,
+    after: bool,
+    lane: f64,
+    style: DetourStyle,
+    at: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let l = ws.layer[edge.from].to_u64()
+    let p = channel_middle(ws, if after { l + 1u64 } else { l }, style) + lane * 0.1 * style.layer_gap
+    if style.vertical {
+        put_bend(at, edge.from_sec, p, mut out_bend_x, mut out_bend_y)
+        put_bend(at + 1u64, edge.to_sec, p, mut out_bend_x, mut out_bend_y)
+    } else {
+        put_bend(at, p, edge.from_sec, mut out_bend_x, mut out_bend_y)
+        put_bend(at + 1u64, p, edge.to_sec, mut out_bend_x, mut out_bend_y)
+    }
+    2u64
+}
+
+// Writes the control point of a curve at node `a`, `reach` away from it on the way to node `b`.
+priv fn put_control(
+    a: NodeBox,
+    b: NodeBox,
+    port: PortEnd,
+    reach: f64,
+    offset: f64,
+    vertical: bool,
+    at: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) {
+    let x = a.x + a.w * 0.5
+    let y = a.y + a.h * 0.5
+    if port.side == PORT_NORTH || port.side == PORT_SOUTH {
+        x = a.x + port_offset_on(port, a.w, a.h)
+        y = if port.side == PORT_NORTH { a.y - reach } else { a.y + a.h + reach }
+    } else if port.side != PORT_NONE {
+        x = if port.side == PORT_WEST { a.x - reach } else { a.x + a.w + reach }
+        y = a.y + port_offset_on(port, a.w, a.h)
+    } else if vertical {
+        x = x + offset
+        y = if b.y + b.h * 0.5 < y { y - reach } else { y + reach }
+    } else {
+        x = if b.x + b.w * 0.5 < x { x - reach } else { x + reach }
+        y = y + offset
+    }
+    put_bend(at, x, y, mut out_bend_x, mut out_bend_y)
 }
 
 pub fn route_edges(
@@ -98,7 +151,8 @@ pub fn route_edges(
     out_y: [f64],
     edge_routing: u32,
     vertical: bool,
-    spacing_between_layers: f64,
+    port_side: [u8],
+    port_offset: [f64],
     detour_style: DetourStyle,
     mut out_bend_start: [u32],
     mut out_bend_len: [u32],
@@ -106,9 +160,7 @@ pub fn route_edges(
     mut out_bend_y: [f64],
 ) -> u64 {
     let m = edge_src.len()
-    let bend_cap = if out_bend_x.len() < out_bend_y.len() { out_bend_x.len() } else { out_bend_y.len() }
     let bend_cursor: u64 = 0u64
-    let channel_span = spacing_between_layers * 0.4
 
     reset_fill_u32(mut ws.self_loop_count, n, 0u32)
 
@@ -123,50 +175,21 @@ pub fn route_edges(
         let u = edge_src[e].to_u64()
         let v = edge_tgt[e].to_u64()
         out_bend_start[e] = bend_cursor.to_u32()
+        let from_port = port_end(port_side, port_offset, e, 0u64)
+        let to_port = port_end(port_side, port_offset, e, 1u64)
 
         if u < n && v < n && u == v {
-            // Self-loop: 4 exterior bend points forming a clean arch outside the node.
-            let loop_idx = ws.self_loop_count[u].to_u64()
-            ws.self_loop_count[u] = (loop_idx + 1u64).to_u32()
-            let pad = 18.0 + loop_idx.to_f64() * 14.0
-            let nx = out_x[u]
-            let ny = out_y[u]
-            let nw = node_w[u]
-            let nh = node_h[u]
-
-            if bend_cursor + 4u64 <= bend_cap {
-                if vertical {
-                    // Arch outside the right side of node u
-                    let rx = nx + nw + pad
-                    let near_x = nx + nw + 4.0
-                    let y1 = ny + nh * 0.25
-                    let y2 = ny + nh * 0.75
-                    out_bend_x[bend_cursor] = near_x
-                    out_bend_y[bend_cursor] = y1
-                    out_bend_x[bend_cursor + 1u64] = rx
-                    out_bend_y[bend_cursor + 1u64] = y1
-                    out_bend_x[bend_cursor + 2u64] = rx
-                    out_bend_y[bend_cursor + 2u64] = y2
-                    out_bend_x[bend_cursor + 3u64] = near_x
-                    out_bend_y[bend_cursor + 3u64] = y2
-                } else {
-                    // Arch above the top side of node u
-                    let ty = ny - pad
-                    let near_y = ny - 4.0
-                    let x1 = nx + nw * 0.75
-                    let x2 = nx + nw * 0.25
-                    out_bend_x[bend_cursor] = x1
-                    out_bend_y[bend_cursor] = near_y
-                    out_bend_x[bend_cursor + 1u64] = x1
-                    out_bend_y[bend_cursor + 1u64] = ty
-                    out_bend_x[bend_cursor + 2u64] = x2
-                    out_bend_y[bend_cursor + 2u64] = ty
-                    out_bend_x[bend_cursor + 3u64] = x2
-                    out_bend_y[bend_cursor + 3u64] = near_y
-                }
+            let index = ws.self_loop_count[u].to_u64()
+            ws.self_loop_count[u] = (index + 1u64).to_u32()
+            let node = NodeBox {
+                x: out_x[u],
+                y: out_y[u],
+                w: if vertical { ws.sec_size[u] } else { ws.prim_size[u] },
+                h: if vertical { ws.prim_size[u] } else { ws.sec_size[u] },
             }
-            out_bend_len[e] = 4u32
-            bend_cursor = bend_cursor + 4u64
+            let cnt = route_loop(node, index, from_port, to_port, vertical, detour_style.layer_gap, bend_cursor, mut out_bend_x, mut out_bend_y)
+            out_bend_len[e] = cnt.to_u32()
+            bend_cursor = bend_cursor + cnt
         } else if u < n && v < n {
             let slot = find_multi_edge_slot(ws, u, v, e)
             let multi_spacing = 16.0
@@ -182,83 +205,57 @@ pub fn route_edges(
             }
 
             let dcnt = if ext_n > n { ws.edge_dummy_count[e].to_u64() } else { 0u64 }
+            let no_dummies = detours && ws.edge_dummy_start[e] == NO_DUMMIES
+            let has_port = from_port.side != PORT_NONE || to_port.side != PORT_NONE
             let edge = DetourEdge {
                 from: u,
                 to: v,
                 lane: if slot.total > 1u64 { slot.rank } else { e },
                 offset: multi_off,
+                from_sec: ws.sec_coord[u] + ws.sec_size[u] * 0.5,
+                to_sec: ws.sec_coord[v] + ws.sec_size[v] * 0.5,
             }
-            let next_layer = ws.layer[u] + 1u32 == ws.layer[v] || ws.layer[v] + 1u32 == ws.layer[u]
-            let in_channels = edge_routing == 0u32
-                || (edge_routing == 1u32 && next_layer && (slot.total > 1u64 || line_leaves_lane(ws, u, v, detour_style)))
-            if dcnt > 0u64 || (next_layer && in_channels) {
-                let first = if dcnt > 0u64 { ws.edge_dummy_start[e].to_u64() } else { 0u64 }
-                let cnt = route_channels(ws, edge, first, dcnt, detour_style, bend_cursor, mut out_bend_x, mut out_bend_y)
-                out_bend_len[e] = cnt.to_u32()
-                bend_cursor = bend_cursor + cnt
-            } else if detours && ws.edge_dummy_start[e] == NO_DUMMIES {
-                let cnt = route_detour(ws, edge, detour_style, mut budget, bend_cursor, mut out_bend_x, mut out_bend_y)
-                out_bend_len[e] = cnt.to_u32()
-                bend_cursor = bend_cursor + cnt
-            } else if edge_routing != 1u32 {
-                let sx = out_x[u] + node_w[u] * 0.5
-                let sy = out_y[u] + node_h[u] * 0.5
-                let tx = out_x[v] + node_w[v] * 0.5
-                let ty = out_y[v] + node_h[v] * 0.5
+            let in_layer = ws.layer[u] == ws.layer[v]
+            let in_channels = dcnt > 0u64
+                || no_dummies
+                || in_layer
+                || edge_routing == 0u32
+                || (edge_routing == 1u32 && (has_port || slot.total > 1u64 || line_leaves_lane(ws, u, v, detour_style)))
+            if in_channels {
+                let lane = (edge.lane % 5u64).to_f64() - 2.0
+                // An edge inside the first layer uses the channel after it, and any other the one in front.
+                let from_after = ws.layer[u] < ws.layer[v] || (in_layer && ws.layer[u] == 0u32)
+                let to_after = if in_layer { from_after } else { !from_after }
+                // A detour spreads parallel edges by itself.
+                let off = if no_dummies { 0.0 } else { multi_off }
+                let start = edge_end(ws, u, from_port, from_after, lane, edge.to_sec, off, detour_style)
+                let finish = edge_end(ws, v, to_port, to_after, lane, edge.from_sec, off, detour_style)
+                edge.from_sec = start.sec
+                edge.to_sec = finish.sec
 
-                if bend_cursor + 2u64 <= bend_cap {
-                    if edge_routing == 2u32 {
-                        if vertical {
-                            let dy = (ty - sy) * 0.4
-                            out_bend_x[bend_cursor] = sx + multi_off * 1.5
-                            out_bend_y[bend_cursor] = sy + dy
-                            out_bend_x[bend_cursor + 1u64] = tx + multi_off * 1.5
-                            out_bend_y[bend_cursor + 1u64] = ty - dy
-                        } else {
-                            let dx = (tx - sx) * 0.4
-                            out_bend_x[bend_cursor] = sx + dx
-                            out_bend_y[bend_cursor] = sy + multi_off * 1.5
-                            out_bend_x[bend_cursor + 1u64] = tx - dx
-                            out_bend_y[bend_cursor + 1u64] = ty + multi_off * 1.5
-                        }
-                    } else {
-                        let lane = if slot.total > 1u64 {
-                            multi_off
-                        } else {
-                            ((e % 5u64).to_f64() - 2.0) * 0.25 * channel_span
-                        }
-                        if vertical {
-                            let mid_y = (sy + ty) * 0.5 + lane
-                            out_bend_x[bend_cursor] = sx + multi_off
-                            out_bend_y[bend_cursor] = mid_y
-                            out_bend_x[bend_cursor + 1u64] = tx + multi_off
-                            out_bend_y[bend_cursor + 1u64] = mid_y
-                        } else {
-                            let mid_x = (sx + tx) * 0.5 + lane
-                            out_bend_x[bend_cursor] = mid_x
-                            out_bend_y[bend_cursor] = sy + multi_off
-                            out_bend_x[bend_cursor + 1u64] = mid_x
-                            out_bend_y[bend_cursor + 1u64] = ty + multi_off
-                        }
-                    }
+                put_start(start, bend_cursor, mut out_bend_x, mut out_bend_y)
+                let at = bend_cursor + start.count
+                let cnt = if in_layer {
+                    put_in_layer(ws, edge, from_after, lane, detour_style, at, mut out_bend_x, mut out_bend_y)
+                } else if no_dummies {
+                    route_detour(ws, edge, detour_style, mut budget, at, mut out_bend_x, mut out_bend_y)
+                } else {
+                    let first = if dcnt > 0u64 { ws.edge_dummy_start[e].to_u64() } else { 0u64 }
+                    route_channels(ws, edge, first, dcnt, detour_style, at, mut out_bend_x, mut out_bend_y)
                 }
+                put_finish(finish, at + cnt, mut out_bend_x, mut out_bend_y)
+                cnt = cnt + start.count + finish.count
+                out_bend_len[e] = cnt.to_u32()
+                bend_cursor = bend_cursor + cnt
+            } else if edge_routing == 2u32 {
+                // The curve leaves both nodes along the flow, or straight out of its port.
+                let reach = abs_f64(ws.prim_coord[u] + ws.prim_size[u] * 0.5 - ws.prim_coord[v] - ws.prim_size[v] * 0.5) * 0.4
+                let a = NodeBox { x: out_x[u], y: out_y[u], w: node_w[u], h: node_h[u] }
+                let b = NodeBox { x: out_x[v], y: out_y[v], w: node_w[v], h: node_h[v] }
+                put_control(a, b, from_port, reach, multi_off * 1.5, vertical, bend_cursor, mut out_bend_x, mut out_bend_y)
+                put_control(b, a, to_port, reach, multi_off * 1.5, vertical, bend_cursor + 1u64, mut out_bend_x, mut out_bend_y)
                 out_bend_len[e] = 2u32
                 bend_cursor = bend_cursor + 2u64
-            } else if slot.total > 1u64 {
-                // Polyline multi-edge: emit 1 perpendicular midpoint bend so parallel edges separate cleanly.
-                let mx = (out_x[u] + node_w[u] * 0.5 + out_x[v] + node_w[v] * 0.5) * 0.5
-                let my = (out_y[u] + node_h[u] * 0.5 + out_y[v] + node_h[v] * 0.5) * 0.5
-                if bend_cursor < bend_cap {
-                    if vertical {
-                        out_bend_x[bend_cursor] = mx + multi_off
-                        out_bend_y[bend_cursor] = my
-                    } else {
-                        out_bend_x[bend_cursor] = mx
-                        out_bend_y[bend_cursor] = my + multi_off
-                    }
-                }
-                out_bend_len[e] = 1u32
-                bend_cursor = bend_cursor + 1u64
             } else {
                 out_bend_len[e] = 0u32
             }
