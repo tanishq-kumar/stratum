@@ -56,10 +56,6 @@ pub fn split_long_edges(
                     ws.edge_dummy_start[e] = NO_DUMMIES
                     capped = capped + 1u64
                 }
-            } else if ws.layer[a] > ws.layer[b] + 1u32 {
-                // Only layer constraints can turn an edge around like this.
-                ws.edge_dummy_start[e] = NO_DUMMIES
-                capped = capped + 1u64
             }
         }
         e = e + 1u64
@@ -106,7 +102,7 @@ pub fn split_long_edges(
     while e < m {
         let u = edge_src[e].to_u64()
         let v = edge_tgt[e].to_u64()
-        if u < n && v < n && u != v {
+        if u < n && v < n && u != v && ws.reversed[e] != EDGE_IN_LAYER {
             let a = if ws.reversed[e] == 1u8 { v } else { u }
             let b = if ws.reversed[e] == 1u8 { u } else { v }
             let cnt = ws.edge_dummy_count[e].to_u64()
@@ -159,7 +155,7 @@ pub fn split_long_edges(
     while e < m {
         let u = edge_src[e].to_u64()
         let v = edge_tgt[e].to_u64()
-        if u < n && v < n && u != v {
+        if u < n && v < n && u != v && ws.reversed[e] != EDGE_IN_LAYER {
             let a = if ws.reversed[e] == 1u8 { v } else { u }
             let b = if ws.reversed[e] == 1u8 { u } else { v }
             let cnt = ws.edge_dummy_count[e].to_u64()

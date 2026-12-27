@@ -1,0 +1,169 @@
+namespace stratum_core
+
+// Self-loops: an arch outside the node, above it for RIGHT and LEFT and on its right for DOWN and UP.
+// With ports, the loop goes around the node from one port to the other.
+
+const LOOP_PAD: f64 = 18.0
+const LOOP_STEP: f64 = 14.0
+// Distance from the node at which an end without a port starts.
+const LOOP_NEAR: f64 = 4.0
+
+// How far loop number `index` of a node stands out from it.
+priv fn loop_pad(index: u64) -> f64 {
+    LOOP_PAD + index.to_f64() * LOOP_STEP
+}
+
+// Space the loops of a node need on each side of it, beyond the usual gap between nodes.
+priv fn loop_room(count: u32, node_gap: f64) -> f64 {
+    if count == 0u32 { return 0.0 }
+    let room = loop_pad(count.to_u64() - 1u64) + 2.0 - node_gap
+    if room > 0.0 { room } else { 0.0 }
+}
+
+// Makes nodes with loops larger across the flow while they get their positions. Both sides grow by
+// the same size, so that the middle of the node stays in line with its edges. Returns false if the
+// graph has no loops.
+pub fn reserve_loops(mut ws: LayoutWorkspace, n: u64, edge_src: [u32], edge_tgt: [u32], node_gap: f64) -> bool {
+    reset_fill_u32(mut ws.self_loop_count, n, 0u32)
+    let any = false
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let u = edge_src[e].to_u64()
+        if u < n && edge_src[e] == edge_tgt[e] {
+            ws.self_loop_count[u] = ws.self_loop_count[u] + 1u32
+            any = true
+        }
+        e = e + 1u64
+    }
+    if any {
+        let u: u64 = 0u64
+        while u < n {
+            ws.sec_size[u] = ws.sec_size[u] + 2.0 * loop_room(ws.self_loop_count[u], node_gap)
+            u = u + 1u64
+        }
+    }
+    any
+}
+
+// Gives the nodes their real size back, in the middle of the space they had.
+pub fn release_loops(mut ws: LayoutWorkspace, n: u64, node_gap: f64, vertical: bool, mut out_x: [f64], mut out_y: [f64]) {
+    let u: u64 = 0u64
+    while u < n {
+        let room = loop_room(ws.self_loop_count[u], node_gap)
+        if room > 0.0 {
+            ws.sec_size[u] = ws.sec_size[u] - 2.0 * room
+            ws.sec_coord[u] = ws.sec_coord[u] + room
+            if vertical {
+                out_x[u] = out_x[u] + room
+            } else {
+                out_y[u] = out_y[u] + room
+            }
+        }
+        u = u + 1u64
+    }
+}
+
+@derive(Copy)
+pub struct NodeBox {
+    pub x: f64
+    pub y: f64
+    pub w: f64
+    pub h: f64
+}
+
+@derive(Copy)
+priv struct LoopPoint {
+    x: f64
+    y: f64
+}
+
+// Sides in clockwise order from the top.
+priv fn turn_of(side: u8) -> u64 {
+    if side == PORT_EAST { 1u64 } else if side == PORT_SOUTH { 2u64 } else if side == PORT_WEST { 3u64 } else { 0u64 }
+}
+
+// The point at distance `dx` or `dy` in front of a port.
+priv fn before_port(b: NodeBox, side: u8, offset: f64, dx: f64, dy: f64) -> LoopPoint {
+    if side == PORT_NORTH { return LoopPoint { x: b.x + offset, y: b.y - dy } }
+    if side == PORT_SOUTH { return LoopPoint { x: b.x + offset, y: b.y + b.h + dy } }
+    if side == PORT_EAST { return LoopPoint { x: b.x + b.w + dx, y: b.y + offset } }
+    LoopPoint { x: b.x - dx, y: b.y + offset }
+}
+
+// The corner after side `turn`, going clockwise around the node.
+priv fn corner_after(b: NodeBox, turn: u64, dx: f64, dy: f64) -> LoopPoint {
+    let t = turn % 4u64
+    LoopPoint {
+        x: if t < 2u64 { b.x + b.w + dx } else { b.x - dx },
+        y: if t == 0u64 || t == 3u64 { b.y - dy } else { b.y + b.h + dy },
+    }
+}
+
+// Writes the bends of loop number `index` of a node and returns how many it needs: 4 without ports,
+// at most 6 with them.
+pub fn route_loop(
+    b: NodeBox,
+    index: u64,
+    from: PortEnd,
+    to: PortEnd,
+    vertical: bool,
+    layer_gap: f64,
+    start: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let pad = loop_pad(index)
+    // The arch stays on this side of the next layer.
+    let along = if pad < layer_gap * 0.5 { pad } else { layer_gap * 0.5 }
+    let dx = if vertical { pad } else { along }
+    let dy = if vertical { along } else { pad }
+
+    let side_a = if from.side != PORT_NONE { from.side } else if vertical { PORT_EAST } else { PORT_NORTH }
+    let side_b = if to.side != PORT_NONE { to.side } else if vertical { PORT_EAST } else { PORT_NORTH }
+    let at_a = if from.side != PORT_NONE {
+        port_offset_on(from, b.w, b.h)
+    } else if vertical { b.h * 0.25 } else { b.w * 0.75 }
+    let at_b = if to.side != PORT_NONE {
+        port_offset_on(to, b.w, b.h)
+    } else if vertical { b.h * 0.75 } else { b.w * 0.25 }
+
+    let at = start
+    if from.side == PORT_NONE {
+        let p = before_port(b, side_a, at_a, LOOP_NEAR, LOOP_NEAR)
+        put_bend(at, p.x, p.y, mut out_bend_x, mut out_bend_y)
+        at = at + 1u64
+    }
+    let first = before_port(b, side_a, at_a, dx, dy)
+    put_bend(at, first.x, first.y, mut out_bend_x, mut out_bend_y)
+    at = at + 1u64
+
+    let ta = turn_of(side_a)
+    let tb = turn_of(side_b)
+    let turns = (tb + 4u64 - ta) % 4u64
+    if turns == 3u64 {
+        // One corner the other way around.
+        let c = corner_after(b, tb, dx, dy)
+        put_bend(at, c.x, c.y, mut out_bend_x, mut out_bend_y)
+        at = at + 1u64
+    } else {
+        // Both ends at the same port: go all the way around.
+        if turns == 0u64 && at_a == at_b { turns = 4u64 }
+        let k: u64 = 0u64
+        while k < turns {
+            let c = corner_after(b, ta + k, dx, dy)
+            put_bend(at, c.x, c.y, mut out_bend_x, mut out_bend_y)
+            at = at + 1u64
+            k = k + 1u64
+        }
+    }
+
+    let last = before_port(b, side_b, at_b, dx, dy)
+    put_bend(at, last.x, last.y, mut out_bend_x, mut out_bend_y)
+    at = at + 1u64
+    if to.side == PORT_NONE {
+        let p = before_port(b, side_b, at_b, LOOP_NEAR, LOOP_NEAR)
+        put_bend(at, p.x, p.y, mut out_bend_x, mut out_bend_y)
+        at = at + 1u64
+    }
+    at - start
+}

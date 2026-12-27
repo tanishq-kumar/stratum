@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stratum._native import run_layout_flat
+from stratum._nodes import check_unique_ids, node_size
 from stratum.labels import EdgeLabelBox, label_size, label_text, place_edge_label
 from stratum.options import (
     Direction,
@@ -18,7 +19,6 @@ from stratum.options import (
 )
 from stratum.ports import (
     PositionedPort,
-    attach_port_anchors,
     edge_port_ids,
     edge_port_specs,
     resolve_node_ports,
@@ -96,10 +96,8 @@ def layout(
         raw_id = node["id"]
         id_to_idx[raw_id] = idx
         idx_to_str.append(raw_id if isinstance(raw_id, str) else str(raw_id))
-        w_val = node.get("width", 100.0)
-        h_val = node.get("height", 40.0)
-        widths.append(w_val if isinstance(w_val, float) else float(w_val))
-        heights.append(h_val if isinstance(h_val, float) else float(h_val))
+        widths.append(node_size(node.get("width", 100.0)))
+        heights.append(node_size(node.get("height", 40.0)))
         raw_lc = node.get("layer_constraint")
         if raw_lc is None:
             raw_lc = node.get("layerConstraint")
@@ -110,6 +108,8 @@ def layout(
             constraints.append(int(lc))
             if lc is not LayerConstraint.NONE:
                 has_constraints = True
+
+    check_unique_ids(idx_to_str)
 
     edge_src: list[int] = []
     edge_tgt: list[int] = []
@@ -272,13 +272,11 @@ def layout(
             sp_id, tp_id = edge_port_ids(raw_edge)
             src_port = ports_by_node.get(src_id, {}).get(str(sp_id)) if sp_id is not None else None
             tgt_port = ports_by_node.get(tgt_id, {}).get(str(tp_id)) if tp_id is not None else None
-            if src_port is not None or tgt_port is not None:
-                bends, src_pt, tgt_pt = attach_port_anchors(bends, src_port, tgt_port)
-                edge_out["bends"] = bends
-                if src_pt is not None:
-                    edge_out["source_point"] = src_pt
-                if tgt_pt is not None:
-                    edge_out["target_point"] = tgt_pt
+            # The bends already lead from port to port.
+            if src_port is not None:
+                src_pt = edge_out["source_point"] = (src_port.x, src_port.y)
+            if tgt_port is not None:
+                tgt_pt = edge_out["target_point"] = (tgt_port.x, tgt_port.y)
 
         if idx in label_sizes:
             if label_obstacles is None or node_center_by_id is None:

@@ -278,7 +278,8 @@ def run_layout_flat(
     gaps to fit them, and ``label_gaps`` receives the flow-axis bounds of each edge's gap.
 
     ``ports`` holds the side codes and offsets of the ports at both ends of each edge, two entries
-    per edge with the source end first. The core uses them to order nodes with fewer crossings.
+    per edge with the source end first. The core uses them to order nodes with fewer crossings, and
+    the bends lead from port to port.
 
     ``previous`` holds the middle of each node across the flow in an older layout, or NaN for a new
     node. Nodes in the same layer keep that order.
@@ -303,6 +304,9 @@ def run_layout_flat(
             n, c_src, m, c_tgt, m, int(parallel and not use_constrained and not use_ex)
         )
     )
+    if ports is not None:
+        # Ports can add 4 bends to each edge.
+        bend_cap += 4 * m
 
     out_x_arr = array("d", [0.0]) * n
     out_y_arr = array("d", [0.0]) * n

@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stratum._native import run_layout_compound
+from stratum._nodes import check_unique_ids
 from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
 
 
@@ -60,6 +61,7 @@ def layout_compound(
     )
 
     all_ids: list[str] = [str(n["id"]) for n in nodes]
+    check_unique_ids(all_ids)
     index_of = {nid: i for i, nid in enumerate(all_ids)}
     count = len(all_ids)
 

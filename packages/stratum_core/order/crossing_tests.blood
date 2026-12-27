@@ -74,9 +74,10 @@ test "crossing: the counter agrees with comparing every pair of edges" (seed: u6
         i = i + 1u64
     }
     let ws = workspace_new()
-    let valid_m = build_initial_csr(mut ws, n, src, tgt)
-    break_cycles(mut ws, n, src.len())
-    build_dag_csr(mut ws, n, valid_m, src, tgt)
+    build_initial_csr(mut ws, n, src, tgt)
+    let free: Vec<u8> = []
+    break_cycles(mut ws, n, src.len(), free)
+    build_dag_csr(mut ws, n, src, tgt)
     let layers = assign_layers(mut ws, n, 0u32)
     build_layer_buckets(mut ws, n, layers)
     let pairs: u64 = 0u64

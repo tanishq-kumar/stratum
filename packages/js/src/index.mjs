@@ -38,13 +38,6 @@ function parsePortSide(raw) {
   return side;
 }
 
-function portNormal(side) {
-  if (side === "NORTH") return [0, -1];
-  if (side === "SOUTH") return [0, 1];
-  if (side === "EAST") return [1, 0];
-  return [-1, 0];
-}
-
 function resolveNodePorts(nodeX, nodeY, nodeW, nodeH, rawPorts) {
   if (!rawPorts || rawPorts.length === 0) return [];
   const parsed = rawPorts.map((p) => ({
@@ -114,7 +107,9 @@ function edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights) {
 function previousMiddles(previous, ids, vertical) {
   const [axis, sizeKey] = vertical ? ["x", "width"] : ["y", "height"];
   const middles = new Map();
-  for (const node of Array.isArray(previous) ? previous : previous.nodes) {
+  const nodes = Array.isArray(previous) ? previous : previous.nodes;
+  if (!Array.isArray(nodes)) throw new Error("previous must be a layout result or a list of nodes");
+  for (const node of nodes) {
     // React Flow nodes keep their place in `position` and their size in `measured`.
     const at = (node.position ?? node)[axis];
     const size = (node.measured ?? node)[sizeKey];
@@ -123,22 +118,10 @@ function previousMiddles(previous, ids, vertical) {
   return Float64Array.from(ids, (id) => middles.get(id) ?? NaN);
 }
 
-function attachPortAnchors(bends, srcPort, tgtPort, stubLength = 12) {
-  const out = [];
-  let sourcePoint = null;
-  let targetPoint = null;
-  if (srcPort) {
-    sourcePoint = [srcPort.x, srcPort.y];
-    const [nx, ny] = portNormal(srcPort.side);
-    out.push([srcPort.x + nx * stubLength, srcPort.y + ny * stubLength]);
-  }
-  for (const b of bends) out.push(b);
-  if (tgtPort) {
-    targetPoint = [tgtPort.x, tgtPort.y];
-    const [nx, ny] = portNormal(tgtPort.side);
-    out.push([tgtPort.x + nx * stubLength, tgtPort.y + ny * stubLength]);
-  }
-  return { bends: out, sourcePoint, targetPoint };
+// Sizes that are not finite numbers from 0 on count as 0, as in the core.
+function nodeSize(raw, fallback) {
+  const size = Number(raw ?? fallback);
+  return Number.isFinite(size) && size >= 0 ? size : 0;
 }
 
 /**
@@ -162,10 +145,11 @@ export function layout(nodes, edges, options = {}) {
   for (let i = 0; i < n; i++) {
     const node = nodes[i];
     const sid = String(node.id);
+    if (idToIdx.has(sid)) throw new Error(`duplicate node id: ${sid}`);
     idToIdx.set(sid, i);
     ids[i] = sid;
-    widths[i] = Number(node.width ?? 100);
-    heights[i] = Number(node.height ?? 40);
+    widths[i] = nodeSize(node.width, 100);
+    heights[i] = nodeSize(node.height, 40);
     const lc = parseConstraint(node.layerConstraint ?? node.layer_constraint);
     constraints[i] = lc;
     if (lc !== 0) hasConstraints = true;
@@ -249,10 +233,9 @@ export function layout(nodes, edges, options = {}) {
       const srcPort = srcPortId != null ? nodePortMaps[edgeSrc[i]]?.get(String(srcPortId)) ?? null : null;
       const tgtPort = tgtPortId != null ? nodePortMaps[edgeTgt[i]]?.get(String(tgtPortId)) ?? null : null;
       if (srcPort || tgtPort) {
-        const anchored = attachPortAnchors(bends, srcPort, tgtPort);
-        edgeOut.bends = anchored.bends;
-        if (anchored.sourcePoint) edgeOut.sourcePoint = anchored.sourcePoint;
-        if (anchored.targetPoint) edgeOut.targetPoint = anchored.targetPoint;
+        // The bends already lead from port to port.
+        if (srcPort) edgeOut.sourcePoint = [srcPort.x, srcPort.y];
+        if (tgtPort) edgeOut.targetPoint = [tgtPort.x, tgtPort.y];
       }
     }
     if (labelSizes[i]) {
@@ -318,6 +301,7 @@ export function layoutCompound(nodes, edges, options = {}) {
 
   for (let i = 0; i < n; i++) {
     const sid = String(nodes[i].id);
+    if (idToIdx.has(sid)) throw new Error(`duplicate node id: ${sid}`);
     idToIdx.set(sid, i);
     ids[i] = sid;
     widths[i] = Number(nodes[i].width ?? 100);

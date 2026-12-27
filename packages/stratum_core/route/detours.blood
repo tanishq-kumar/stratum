@@ -53,6 +53,9 @@ pub struct DetourEdge {
     // Lane number and sideways offset, so edges between the same two nodes do not overlap.
     pub lane: u64
     pub offset: f64
+    // Where the edge meets the first and the last channel, across the flow.
+    pub from_sec: f64
+    pub to_sec: f64
 }
 
 // Fills a min/max tree over the outer node borders of each layer.
@@ -136,8 +139,8 @@ pub fn route_channels(
     let lu = ws.layer[edge.from].to_u64()
     let forward = lu < ws.layer[edge.to].to_u64()
     let shift = ((edge.lane % 5u64).to_f64() - 2.0) * 0.1 * style.layer_gap
-    let sec = ws.sec_coord[edge.from] + ws.sec_size[edge.from] * 0.5 + edge.offset
-    let end_sec = ws.sec_coord[edge.to] + ws.sec_size[edge.to] * 0.5 + edge.offset
+    let sec = edge.from_sec
+    let end_sec = edge.to_sec
     let used: u64 = 0u64
     let k: u64 = 0u64
     while k <= count {
@@ -171,8 +174,8 @@ pub fn route_detour(
     let lv = ws.layer[edge.to].to_u64()
     let forward = lu < lv
     let between = if forward { lv - lu - 1u64 } else { lu - lv - 1u64 }
-    let from_sec = ws.sec_coord[edge.from] + ws.sec_size[edge.from] * 0.5
-    let to_sec = ws.sec_coord[edge.to] + ws.sec_size[edge.to] * 0.5
+    let from_sec = edge.from_sec
+    let to_sec = edge.to_sec
 
     let lane = (edge.lane % 5u64).to_f64() - 2.0
     // The same lanes as short orthogonal edges: at most a fifth of the channel off its middle.
@@ -332,10 +335,7 @@ priv fn push_lane_change(
     if at + 2u64 > out_bend_x.len() || at + 2u64 > out_bend_y.len() {
         return
     }
-    let mid = ws.layer_prim_pos[c] + ws.layer_max_prim[c] + ws.layer_gap[c] * 0.5
-    if style.reverse {
-        mid = style.prim_limit - mid
-    }
+    let mid = channel_middle(ws, c + 1u64, style)
     let p0 = mid + shift
     let p1 = p0
     if !style.orthogonal {

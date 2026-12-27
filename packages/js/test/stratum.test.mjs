@@ -305,3 +305,106 @@ describe("stratum-layout (Blood WASM)", () => {
     assert.throws(() => layoutBuffers(f, f, s, t, { portSides: Uint8Array.of(3), portOffsets: f }), /two entries per edge/);
   });
 });
+
+describe("edges with ports, layer constraints and self-loops", () => {
+  const SIDES = ["NORTH", "SOUTH", "EAST", "WEST"];
+  const DIRECTIONS = ["RIGHT", "LEFT", "DOWN", "UP"];
+
+  // True if the line from a to b runs through the inside of a node.
+  const hits = (a, b, n) =>
+    Math.max(a[0], b[0]) > n.x + 0.01 &&
+    Math.min(a[0], b[0]) < n.x + n.width - 0.01 &&
+    Math.max(a[1], b[1]) > n.y + 0.01 &&
+    Math.min(a[1], b[1]) < n.y + n.height - 0.01;
+
+  function check(res, { ownNodes }) {
+    for (const e of res.edges) {
+      const points = [e.sourcePoint, ...e.bends, e.targetPoint].filter(Boolean);
+      for (const [x, y] of points) {
+        assert.ok(x >= 0 && y >= 0 && x <= res.width && y <= res.height, `${e.id} leaves the drawing`);
+      }
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        assert.ok(a[0] === b[0] || a[1] === b[1], `${e.id} is slanted`);
+        for (const n of res.nodes) {
+          const own = n.id === e.source || n.id === e.target;
+          if (!own || ownNodes) assert.ok(!hits(a, b, n), `${e.id} runs through ${n.id}`);
+        }
+      }
+    }
+  }
+
+  it("orthogonal edges lead from port to port around every node", async () => {
+    await initStratum();
+    const nodes = ["a", "b", "c", "d"].map((id, i) => ({
+      id,
+      width: 60 + 20 * i,
+      height: 30 + 10 * i,
+      ports: SIDES.map((side) => ({ id: side, side })),
+    }));
+    for (const direction of DIRECTIONS) {
+      for (const sourceHandle of SIDES) {
+        for (const targetHandle of SIDES) {
+          const edges = [["a", "b"], ["a", "c"], ["b", "d"], ["d", "a"], ["c", "c"]].map(([source, target]) => ({
+            id: `${source}${target}`,
+            source,
+            target,
+            sourceHandle,
+            targetHandle,
+          }));
+          const res = layout(nodes, edges, { direction, spacingNodeNode: 10, padding: 0 });
+          check(res, { ownNodes: true });
+          for (const e of res.edges) {
+            const port = (id, side) => res.nodes.find((n) => n.id === id).ports.find((p) => p.id === side);
+            const [p, q] = [port(e.source, sourceHandle), port(e.target, targetHandle)];
+            assert.deepEqual([e.sourcePoint, e.targetPoint], [[p.x, p.y], [q.x, q.y]]);
+          }
+        }
+      }
+    }
+  });
+
+  it("edges against a layer constraint do not run through nodes", async () => {
+    await initStratum();
+    const pins = { a: "FIRST", b: "FIRST", c: "FIRST", y: "LAST", z: "LAST" };
+    const nodes = ["a", "b", "c", "m", "x", "y", "z"].map((id) => ({
+      id,
+      width: 80,
+      height: 30,
+      layerConstraint: pins[id],
+    }));
+    const edges = [["a", "c"], ["m", "a"], ["x", "b"], ["y", "m"], ["y", "z"], ["z", "a"], ["m", "x"]].map(
+      ([source, target]) => ({ id: source + target, source, target }),
+    );
+    for (const direction of DIRECTIONS) {
+      for (const layering of ["longest_path", "network_simplex"]) {
+        const res = layout(nodes, edges, { direction, layering });
+        check(res, { ownNodes: false });
+        const along = direction === "RIGHT" || direction === "LEFT" ? "x" : "y";
+        const at = Object.fromEntries(res.nodes.map((n) => [n.id, n[along]]));
+        assert.ok(at.a === at.b && at.b === at.c && at.y === at.z && at.a !== at.y);
+      }
+    }
+  });
+
+  it("self-loops stay inside the drawing and off the nodes next to them", async () => {
+    await initStratum();
+    const nodes = ["a", "b", "c"].map((id) => ({ id, width: 80, height: 30 }));
+    const edges = ["a", "b", "b", "b", "c"].map((id, i) => ({ id: `e${i}`, source: id, target: id }));
+    for (const direction of DIRECTIONS) {
+      for (const padding of [0, 12]) {
+        check(layout(nodes, edges, { direction, padding, spacingNodeNode: 10 }), { ownNodes: false });
+      }
+    }
+  });
+});
+
+it("bad node input", async () => {
+  await initStratum();
+  const twice = [{ id: "a" }, { id: "a" }];
+  assert.throws(() => layout(twice, []), /duplicate node id: a/);
+  assert.throws(() => layoutCompound(twice, []), /duplicate node id: a/);
+  const [node] = layout([{ id: "a", width: NaN, height: -5 }], []).nodes;
+  assert.deepEqual([node.width, node.height], [0, 0]);
+  assert.throws(() => layout([{ id: "a" }], [], { previous: {} }), /previous must be/);
+});
