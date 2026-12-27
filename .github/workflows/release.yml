@@ -106,7 +106,7 @@ jobs:
       - name: Install Blood toolchain
         if: runner.os != 'Windows'
         run: |
-          curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
+          curl -fsSLO --retry 5 https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh
           sh install.sh --version "$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' workspace.blood)"
           rm install.sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
@@ -116,6 +116,9 @@ jobs:
         shell: pwsh
         run: |
           $version = [regex]::Match((Get-Content -Raw workspace.blood), 'toolchain: "(.*?)"').Groups[1].Value
+          # Also for the downloads in the installer, which tries only once.
+          $PSDefaultParameterValues['Invoke-WebRequest:MaximumRetryCount'] = 5
+          $PSDefaultParameterValues['Invoke-WebRequest:RetryIntervalSec'] = 3
           Invoke-WebRequest https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.ps1 -OutFile install.ps1
           ./install.ps1 -Version $version
           Remove-Item install.ps1
@@ -125,7 +128,7 @@ jobs:
       - name: Install LLD 23
         if: matrix.os == 'linux-x86_64'
         run: |
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/llvm.asc > /dev/null
+          curl -fsSL --retry 5 https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/llvm.asc > /dev/null
           . /etc/os-release
           echo "deb [signed-by=/etc/apt/keyrings/llvm.asc] https://apt.llvm.org/$VERSION_CODENAME/ llvm-toolchain-$VERSION_CODENAME-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
           sudo apt-get update && sudo apt-get install -y lld-23
