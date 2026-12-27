@@ -34,7 +34,7 @@ header { display: flex; flex-wrap: wrap; justify-content: space-between; align-i
 [data-theme="blood"] #theme i { background-position: -140px 0; }
 [data-theme="light"] #theme i { background-position: -160px 0; }
 .brand { display: block; margin-left: -11px; & img { display: block; width: 400px; max-width: 100%; height: auto; } }
-:root:not([data-theme="light"]) .brand .still, [data-theme="light"] .brand picture { display: none; }
+:root:not([data-theme="light"]) .brand .still, [data-theme="light"] .brand .drip { display: none; }
 nav { display: flex; gap: 24px; & a { color: var(--faint); padding: 4px 0; } & a:hover, & [aria-current] { color: var(--ink); } }
 
 .lead { max-width: 68ch; color: var(--text); line-height: 1.75; }
