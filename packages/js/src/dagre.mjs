@@ -16,6 +16,7 @@
  */
 
 import { initStratum, layout as stratumLayout, layoutCompound } from "./index.mjs";
+import { borderPath } from "./borders.mjs";
 
 const RANKDIR_MAP = {
   TB: "DOWN",
@@ -185,7 +186,8 @@ export const graphlib = { Graph };
 
 /**
  * Lay out a dagre-compatible `Graph` in place using Stratum's Blood WASM engine.
- * Writes center-origin `x`, `y` onto each node label and `points` onto each edge label.
+ * Writes center-origin `x`, `y` onto each node label and `points` onto each edge label. An edge
+ * label with a `width` or `height` gets room between the layers, and a center-origin `x`, `y`.
  */
 export function layout(g, opts = {}) {
   const nodeIds = g.nodes();
@@ -221,11 +223,15 @@ export function layout(g, opts = {}) {
   });
 
   const edgeObjs = g.edges();
-  const genericEdges = edgeObjs.map((e, idx) => ({
-    id: `e${idx}`,
-    source: e.v,
-    target: e.w,
-  }));
+  const genericEdges = edgeObjs.map((e, idx) => {
+    const lbl = g.edge(e) ?? {};
+    const entry = { id: `e${idx}`, source: e.v, target: e.w };
+    if (lbl.width > 0 || lbl.height > 0) {
+      entry.labelWidth = Number(lbl.width ?? 0);
+      entry.labelHeight = Number(lbl.height ?? 0);
+    }
+    return entry;
+  });
 
   const stratumOpts = {
     direction,
@@ -258,14 +264,11 @@ export function layout(g, opts = {}) {
     const sn = posById.get(e.v);
     const tn = posById.get(e.w);
     const lbl = g.edge(e) ?? {};
-    const [sx, sy] = re?.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
-    const [tx, ty] = re?.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
-    const pts = [{ x: sx, y: sy }];
-    if (re && re.bends) {
-      for (const [bx, by] of re.bends) pts.push({ x: bx, y: by });
+    lbl.points = borderPath(re, sn, tn).map((p) => ({ x: p[0], y: p[1] }));
+    if (re.labelPosition) {
+      lbl.x = re.labelPosition.cx;
+      lbl.y = re.labelPosition.cy;
     }
-    pts.push({ x: tx, y: ty });
-    lbl.points = pts;
     g.setEdge(e, lbl);
   }
 

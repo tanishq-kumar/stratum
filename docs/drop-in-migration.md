@@ -71,14 +71,21 @@ g.setEdge("a", "b");
 
 dagre.layout(g);
 // g.node("a") -> { width: 120, height: 44, x: <centerX>, y: <centerY> }
-// g.edge("a", "b").points -> [{ x, y }, ...]
+// g.edge("a", "b").points -> [{ x, y }, ...], from border to border
 ```
 
 ### What works out of the box
 - Clean-room `graphlib.Graph` (`directed`, `multigraph`, `compound`, `setGraph`, `setNode`, `node`, `hasNode`, `removeNode`, `nodes`, `nodeCount`, `setEdge`, `edge`, `edges`, `edgeCount`, `setParent`, `parent`, `children`).
 - Exact dagre coordinate convention: **`node.x` and `node.y` are center-origin**, so existing React Flow snippets doing `x: node.x - width / 2` keep working unchanged.
 - `rankdir` (`TB`, `BT`, `LR`, `RL`), `nodesep`, `ranksep`, `marginx`, `marginy`, and `ranker` (`network-simplex`, `longest-path`).
+- Edge labels: an edge label with a `width` or `height` gets room between the layers, and the center of the label in `x` and `y`.
 - Handles 10k–100k+ node graphs without stack overflows.
+
+### Differences to know
+- `minlen` and `weight` on edges are ignored, and so are `edgesep`, `align` and `acyclicer`.
+- Edge labels are placed on their line where there is room. `labelpos` and `labeloffset` are ignored.
+- In graphs with parents (`setParent`), edge labels get no room and no position yet.
+- Edges have right-angled bends. dagre gives points for a curve.
 
 ---
 

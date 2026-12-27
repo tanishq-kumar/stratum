@@ -130,6 +130,84 @@ describe("stratum-layout/elk (ELK-compatible entrypoint)", () => {
   });
 });
 
+/** Whether a point is on the outline of a `{ x, y, width, height }` box with a top-left origin. */
+function onBorder(p, box) {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const [right, bottom] = [box.x + box.width, box.y + box.height];
+  const inX = p.x > box.x - 1e-6 && p.x < right + 1e-6;
+  const inY = p.y > box.y - 1e-6 && p.y < bottom + 1e-6;
+  return inX && inY && (near(p.x, box.x) || near(p.x, right) || near(p.y, box.y) || near(p.y, bottom));
+}
+
+const PAIRS = [["a", "b"], ["a", "c"], ["b", "d"], ["c", "d"], ["a", "d"], ["d", "a"], ["b", "b"], ["d", "e"]];
+
+describe("edge ends without ports", () => {
+  it("are on the borders of both nodes in ELK sections", async () => {
+    const elk = new ELK();
+    for (const direction of ["RIGHT", "LEFT", "DOWN", "UP"]) {
+      for (const edgeRouting of ["ORTHOGONAL", "POLYLINE"]) {
+        const res = await elk.layout({
+          id: "root",
+          layoutOptions: { "elk.direction": direction, "elk.edgeRouting": edgeRouting },
+          children: [..."abcde"].map((id, i) => ({ id, width: 60 + i * 15, height: 30 + i * 8 })),
+          edges: PAIRS.map(([s, t]) => ({ id: s + t, sources: [s], targets: [t] })),
+        });
+        const at = new Map(res.children.map((n) => [n.id, n]));
+        for (const e of res.edges) {
+          const { startPoint, endPoint } = e.sections[0];
+          assert.ok(onBorder(startPoint, at.get(e.sources[0])), `${direction} ${edgeRouting} ${e.id} start`);
+          assert.ok(onBorder(endPoint, at.get(e.targets[0])), `${direction} ${edgeRouting} ${e.id} end`);
+        }
+      }
+    }
+  });
+
+  it("are on the borders of both nodes in dagre points, without repeated points", async () => {
+    await dagre.initStratum();
+    for (const rankdir of ["LR", "RL", "TB", "BT"]) {
+      const g = new dagre.graphlib.Graph();
+      g.setGraph({ rankdir, marginx: 10 });
+      g.setDefaultEdgeLabel(() => ({}));
+      [..."abcde"].forEach((id, i) => g.setNode(id, { width: 60 + i * 15, height: 30 + i * 8 }));
+      for (const [v, w] of PAIRS) g.setEdge(v, w);
+      dagre.layout(g);
+      const box = (id) => {
+        const n = g.node(id);
+        return { ...n, x: n.x - n.width / 2, y: n.y - n.height / 2 };
+      };
+      for (const e of g.edges()) {
+        const { points } = g.edge(e);
+        assert.ok(onBorder(points[0], box(e.v)), `${rankdir} ${e.v}${e.w} start`);
+        assert.ok(onBorder(points.at(-1), box(e.w)), `${rankdir} ${e.v}${e.w} end`);
+        for (let i = 1; i < points.length; i++) assert.notDeepEqual(points[i], points[i - 1]);
+      }
+    }
+  });
+});
+
+describe("stratum-layout/dagre edge labels", () => {
+  it("makes room for a label and gives its center", async () => {
+    await dagre.initStratum();
+    const run = (rankdir, label) => {
+      const g = new dagre.graphlib.Graph();
+      g.setGraph({ rankdir, ranksep: 20 });
+      g.setNode("a", { width: 80, height: 32 });
+      g.setNode("b", { width: 80, height: 32 });
+      g.setEdge("a", "b", label);
+      dagre.layout(g);
+      return { a: g.node("a"), b: g.node("b"), e: g.edge("a", "b") };
+    };
+    for (const [rankdir, axis, size] of [["LR", "x", "width"], ["TB", "y", "height"]]) {
+      const { a, b, e } = run(rankdir, { width: 90, height: 60, text: "kept" });
+      assert.ok(e[axis] - e[size] / 2 >= a[axis] + a[size] / 2, `${rankdir} label is after a`);
+      assert.ok(e[axis] + e[size] / 2 <= b[axis] - b[size] / 2, `${rankdir} label is before b`);
+      assert.deepEqual([e.width, e.height, e.text], [90, 60, "kept"]);
+    }
+    const plain = run("LR", { label: "no size" }).e;
+    assert.equal(plain.x, undefined);
+  });
+});
+
 describe("stratum-layout/elk nested edges", () => {
   it("gives sections relative to the container that holds both ends", async () => {
     const graph = {
@@ -152,17 +230,17 @@ describe("stratum-layout/elk nested edges", () => {
     };
     const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} != ${b}`);
     const elk = new ELK();
-    for (const [routing, half] of [["ORTHOGONAL", 1], ["POLYLINE", 0.5]]) {
+    for (const routing of ["ORTHOGONAL", "POLYLINE"]) {
       const res = await elk.layout(graph, { edgeRouting: routing });
       const [outer, c] = res.children;
       const [g, b] = outer.children;
       const a = g.children[0];
       assert.deepEqual(res.edges.map((e) => e.container), ["outer", "root", "outer"]);
       const [inside, across, down] = res.edges.map((e) => e.sections[0]);
-      near(inside.startPoint.x, g.x + a.x + a.width * half);
-      near(inside.endPoint.x, b.x + b.width * (1 - half));
-      near(across.startPoint.x, outer.x + g.x + a.x + a.width * half);
-      near(across.endPoint.x, c.x + c.width * (1 - half));
+      assert.ok(onBorder(inside.startPoint, { ...a, x: g.x + a.x, y: g.y + a.y }), routing);
+      assert.ok(onBorder(inside.endPoint, b), routing);
+      assert.ok(onBorder(across.startPoint, { ...a, x: outer.x + g.x + a.x, y: outer.y + g.y + a.y }), routing);
+      assert.ok(onBorder(across.endPoint, c), routing);
       if (routing === "ORTHOGONAL") {
         near(down.startPoint.x, 0);
         assert.equal(inside.startPoint.y, inside.bendPoints[0].y);

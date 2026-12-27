@@ -172,7 +172,7 @@ just setup        # Sync Python dev environment
 just ci           # Format, lint, mypy --strict, build cdylib, Blood tests + Python tests
 just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone native Blood CLI -> build/bin/stratum
-just build-wasm   # Build stratum.wasm (56.8 KiB gz) + stratum.fast.wasm (69.4 KiB gz)
+just build-wasm   # Build stratum.wasm (56.8 KiB gz) + stratum.fast.wasm (66 KiB gz)
 just test-js      # Run JS/TS WASM test suite in Node
 ```
 

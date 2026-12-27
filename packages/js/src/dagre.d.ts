@@ -23,6 +23,11 @@ export interface DagreNodeLabel {
 }
 
 export interface DagreEdgeLabel {
+  /** Size of the edge label. The layout makes room for it and writes its center to `x` and `y`. */
+  width?: number;
+  height?: number;
+  x?: number;
+  y?: number;
   points?: Array<{ x: number; y: number }>;
   [key: string]: unknown;
 }
