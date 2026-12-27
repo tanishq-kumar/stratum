@@ -8,7 +8,7 @@ from typing import Any
 
 from stratum._native import run_layout_flat
 from stratum._nodes import check_unique_ids, node_size
-from stratum.labels import EdgeLabelBox, label_size, label_text, place_edge_label
+from stratum.labels import EdgeLabel, label_size, label_text, place_edge_labels
 from stratum.options import (
     Direction,
     EdgeRouting,
@@ -249,7 +249,8 @@ def layout(
             "height": total_h,
         }
 
-    label_obstacles: list[tuple[float, float, float, float]] | None = None
+    labels: list[EdgeLabel] = []
+    labeled_edges: list[dict[str, Any]] = []
     node_center_by_id: dict[str, tuple[float, float]] | None = None
     positioned_edges = []
     for idx, eid in enumerate(edge_ids):
@@ -279,11 +280,7 @@ def layout(
                 tgt_pt = edge_out["target_point"] = (tgt_port.x, tgt_port.y)
 
         if idx in label_sizes:
-            if label_obstacles is None or node_center_by_id is None:
-                label_obstacles = [
-                    (float(n["x"]), float(n["y"]), float(n["width"]), float(n["height"]))
-                    for n in positioned_nodes
-                ]
+            if node_center_by_id is None:
                 node_center_by_id = {
                     str(n["id"]): (
                         float(n["x"]) + float(n["width"]) * 0.5,
@@ -302,13 +299,20 @@ def layout(
             if hi > lo and not moved:
                 shift = oy if vertical else ox
                 gap = (lo + shift, hi + shift)
-            placed: EdgeLabelBox = place_edge_label(
-                polyline, lw, lh, label_obstacles, vertical=vertical, gap=gap
-            )
-            label_obstacles.append((placed.x, placed.y, placed.width, placed.height))
+            labels.append(EdgeLabel(polyline, lw, lh, gap))
+            labeled_edges.append(edge_out)
             text = label_text(raw_edge.get("label"))
             if text is not None:
                 edge_out["label"] = text
+        positioned_edges.append(edge_out)
+
+    if label_sizes:
+        node_boxes = [
+            (float(n["x"]), float(n["y"]), float(n["width"]), float(n["height"]))
+            for n in positioned_nodes
+        ]
+        placed_labels = place_edge_labels(labels, node_boxes, vertical=vertical)
+        for edge_out, placed in zip(labeled_edges, placed_labels, strict=True):
             edge_out["label_position"] = {
                 "x": placed.x,
                 "y": placed.y,
@@ -317,9 +321,6 @@ def layout(
                 "cx": placed.cx,
                 "cy": placed.cy,
             }
-        positioned_edges.append(edge_out)
-
-    if label_sizes:
         padding = effective_opts.padding
         if not (math.isfinite(padding) and padding >= 0.0):
             padding = 12.0

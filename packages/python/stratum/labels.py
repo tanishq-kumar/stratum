@@ -185,6 +185,7 @@ def place_edge_label(
     *,
     vertical: bool = False,
     gap: tuple[float, float] | None = None,
+    across: float | None = None,
 ) -> EdgeLabelBox:
     """Place an edge label beside its polyline, clear of the obstacles.
 
@@ -193,7 +194,8 @@ def place_edge_label(
     part of the line that crosses it. A label that collides moves across the flow to the
     nearest free place, so it stays in its gap. Without a gap it goes to the middle of the line
     and may move along either axis, whichever is shorter. A self-loop (a line that ends where
-    it starts) moves across the flow only, which is away from its node.
+    it starts) moves across the flow only, which is away from its node. ``across`` replaces
+    where the label starts across the flow.
     """
     flow = 1 if vertical else 0
     cross = 1 - flow
@@ -210,6 +212,8 @@ def place_edge_label(
     center = [middle[0], middle[1]]
     if gap is not None:
         center[flow] = (gap[0] + gap[1]) * 0.5
+    if across is not None:
+        center[cross] = across
     flow_start = center[flow] - size[flow] * 0.5
     cross_start = center[cross] - size[cross] * 0.5
 
@@ -228,3 +232,91 @@ def place_edge_label(
     return EdgeLabelBox(
         x=origin[0], y=origin[1], width=width, height=height, cx=center[0], cy=center[1]
     )
+
+
+@dataclass(frozen=True, slots=True)
+class EdgeLabel:
+    """A label to place on the line of its edge. See ``place_edge_label``."""
+
+    polyline: Sequence[tuple[float, float]]
+    width: float
+    height: float
+    gap: tuple[float, float] | None
+
+
+def _spread(labels: Sequence[tuple[float, float]]) -> list[float]:
+    """Centers for ``(wanted center, size)`` labels in a row, in the order of what they want.
+
+    They keep ``_MARGIN`` apart and move as little as possible: labels that touch share the shift.
+    """
+    order = sorted(range(len(labels)), key=lambda i: labels[i][0])
+    offsets: list[float] = []
+    blocks: list[tuple[float, int]] = []  # (sum of shifted wishes, count)
+    offset = 0.0
+    for k, i in enumerate(order):
+        want, size = labels[i]
+        if k > 0:
+            offset += (labels[order[k - 1]][1] + size) * 0.5 + _MARGIN
+        offsets.append(offset)
+        total = want - offset
+        count = 1
+        while blocks and blocks[-1][0] / blocks[-1][1] > total / count:
+            last_total, last_count = blocks.pop()
+            total = last_total + total
+            count += last_count
+        blocks.append((total, count))
+    centers = [0.0] * len(labels)
+    k = 0
+    for total, count in blocks:
+        for _ in range(count):
+            centers[order[k]] = total / count + offsets[k]
+            k += 1
+    return centers
+
+
+def place_edge_labels(
+    labels: Sequence[EdgeLabel],
+    nodes: Sequence[tuple[float, float, float, float]],
+    *,
+    vertical: bool = False,
+) -> list[EdgeLabelBox]:
+    """Place the labels of a graph, clear of its nodes and of each other.
+
+    Labels in the same gap are placed together, in the order of their lines, so that the labels
+    of two edges side by side do not change sides. The others come after them.
+    """
+    obstacles = list(nodes)
+    placed: dict[int, EdgeLabelBox] = {}
+
+    def place(i: int, across: float | None) -> None:
+        label = labels[i]
+        box = place_edge_label(
+            label.polyline,
+            label.width,
+            label.height,
+            obstacles,
+            vertical=vertical,
+            gap=label.gap,
+            across=across,
+        )
+        obstacles.append((box.x, box.y, box.width, box.height))
+        placed[i] = box
+
+    gaps: dict[tuple[float, float], list[int]] = {}
+    for i, label in enumerate(labels):
+        if label.gap is not None:
+            gaps.setdefault(label.gap, []).append(i)
+    for members in gaps.values():
+        wishes = []
+        for i in members:
+            label = labels[i]
+            box = place_edge_label(
+                label.polyline, label.width, label.height, (), vertical=vertical, gap=label.gap
+            )
+            wishes.append((box.cx, label.width) if vertical else (box.cy, label.height))
+        for i, center in zip(members, _spread(wishes), strict=True):
+            place(i, center)
+    for i, label in enumerate(labels):
+        if label.gap is None:
+            place(i, None)
+    return [placed[i] for i in range(len(labels))]

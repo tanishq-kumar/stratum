@@ -160,6 +160,9 @@ export class Graph {
     if (!this._nodes.has(src)) this.setNode(src);
     if (!this._nodes.has(tgt)) this.setNode(tgt);
     const k = edgeKey(src, tgt, edgeName);
+    // Without a new label, an edge that is already there keeps the one it has.
+    const hasValue = typeof v === "object" && v !== null ? w !== undefined : arguments.length > 2;
+    if (!hasValue && this._edges.has(k)) return this;
     const obj = edgeName !== undefined ? { v: src, w: tgt, name: edgeName } : { v: src, w: tgt };
     this._edgeObjs.set(k, obj);
     this._edges.set(k, val);
@@ -264,7 +267,13 @@ export function layout(g, opts = {}) {
     const sn = posById.get(e.v);
     const tn = posById.get(e.w);
     const lbl = g.edge(e) ?? {};
-    lbl.points = borderPath(re, sn, tn).map((p) => ({ x: p[0], y: p[1] }));
+    const points = borderPath(re, sn, tn).map((p) => ({ x: p[0], y: p[1] }));
+    // dagre gives three points or more, and renderers such as dagre-d3 count on the inner ones.
+    if (points.length === 2) {
+      const [a, b] = points;
+      points.splice(1, 0, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
+    }
+    lbl.points = points;
     if (re.labelPosition) {
       lbl.x = re.labelPosition.cx;
       lbl.y = re.labelPosition.cy;

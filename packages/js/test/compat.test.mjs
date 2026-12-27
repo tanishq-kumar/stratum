@@ -185,6 +185,61 @@ describe("edge ends without ports", () => {
   });
 });
 
+describe("apps that switch from dagre or elkjs", () => {
+  it("get three points or more for every dagre edge, also for a flat self-loop", async () => {
+    await dagre.initStratum();
+    const g = new dagre.graphlib.Graph({ compound: true });
+    g.setGraph({});
+    g.setNode("group", {});
+    for (const id of ["a", "b", "c"]) g.setNode(id, { width: 80, height: 40 });
+    g.setParent("a", "group");
+    g.setEdge("b", "c", {});
+    g.setEdge("c", "c", {});
+    dagre.layout(g);
+    for (const e of g.edges()) assert.ok(g.edge(e).points.length >= 3, `${e.v} ${e.w}`);
+  });
+
+  it("get dagre edges on the borders when layers touch", async () => {
+    await dagre.initStratum();
+    const g = new dagre.graphlib.Graph();
+    g.setGraph({ rankdir: "LR", ranksep: 0 });
+    g.setDefaultEdgeLabel(() => ({}));
+    for (const id of ["a", "b", "c"]) g.setNode(id, { width: 80, height: 40 });
+    g.setEdge("a", "b");
+    g.setEdge("a", "c");
+    dagre.layout(g);
+    for (const w of ["b", "c"]) {
+      const { points } = g.edge("a", w);
+      assert.equal(points[0].x, g.node("a").x + 40);
+      assert.equal(points.at(-1).x, g.node(w).x - 40);
+    }
+  });
+
+  it("keep the label of a dagre edge that is set again without one", () => {
+    const g = new dagre.graphlib.Graph();
+    g.setEdge("a", "b", { label: "x" });
+    g.setEdge("a", "b");
+    g.setEdge({ v: "a", w: "b" });
+    assert.deepEqual(g.edge("a", "b"), { label: "x" });
+    g.setEdge("a", "b", { label: "y" });
+    assert.deepEqual(g.edge("a", "b"), { label: "y" });
+  });
+
+  it("can keep functions in an ELK graph, which is not changed", async () => {
+    const onChange = () => {};
+    const graph = {
+      id: "root",
+      children: [{ id: "a", width: 80, height: 40, data: { onChange }, ports: [{ id: "p" }] }, { id: "b", width: 80, height: 40 }],
+      edges: [{ id: "e", sources: ["p"], targets: ["b"], labels: [{ text: "hi", width: 20, height: 10 }] }],
+    };
+    const before = JSON.stringify(graph);
+    const res = await new ELK().layout(graph);
+    assert.equal(res.children[0].data.onChange, onChange);
+    assert.equal(JSON.stringify(graph), before);
+    assert.ok(Number.isFinite(res.edges[0].labels[0].x));
+  });
+});
+
 describe("stratum-layout/dagre edge labels", () => {
   it("makes room for a label and gives its center", async () => {
     await dagre.initStratum();

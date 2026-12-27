@@ -12,7 +12,7 @@ import {
   parseRouting,
   stratumVersion,
 } from "./wasm.mjs";
-import { coverLabels, labelSize, placeEdgeLabel } from "./labels.mjs";
+import { coverLabels, labelSize, placeEdgeLabels } from "./labels.mjs";
 
 export { initStratum, layoutBuffers, layoutCompoundBuffers, layoutCompoundRoutedBuffers, stratumVersion };
 
@@ -211,10 +211,11 @@ export function layout(nodes, edges, options = {}) {
     outNodes[i] = entry;
   }
 
-  const obstacles = hasLabels ? outNodes.map((p) => [p.x, p.y, p.width, p.height]) : null;
   const center = (i) => [outNodes[i].x + outNodes[i].width * 0.5, outNodes[i].y + outNodes[i].height * 0.5];
 
   const outEdges = new Array(m);
+  const labels = [];
+  const labeled = [];
   for (let i = 0; i < m; i++) {
     const start = res.bendStart[i];
     const len = res.bendLen[i];
@@ -249,15 +250,18 @@ export function layout(nodes, edges, options = {}) {
       const lo = res.labelLo[i];
       const hi = res.labelHi[i];
       const gap = hi > lo ? [lo + shift, hi + shift] : null;
-      const placed = placeEdgeLabel(polyline, lw, lh, obstacles, { vertical, gap });
-      obstacles.push([placed.x, placed.y, placed.width, placed.height]);
-      edgeOut.labelPosition = placed;
+      labels.push({ polyline, width: lw, height: lh, gap });
+      labeled.push(edgeOut);
     }
     outEdges[i] = edgeOut;
   }
 
   let { width, height } = res;
   if (hasLabels) {
+    const boxes = outNodes.map((p) => [p.x, p.y, p.width, p.height]);
+    placeEdgeLabels(labels, boxes, { vertical }).forEach((box, i) => {
+      labeled[i].labelPosition = box;
+    });
     const padding = Number(options.padding ?? 12.0);
     const usable = Number.isFinite(padding) && padding >= 0 ? padding : 12.0;
     [width, height] = coverLabels(outNodes, outEdges, [width, height], [ox, oy], usable);

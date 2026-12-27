@@ -9,9 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `stratum-layout/dagre` and `stratum-layout/elk` start and end edges on the borders of nodes, as dagre and elkjs do. They were in the middle of the nodes, which could hide arrowheads.
+- `stratum-layout/dagre` and `stratum-layout/elk` start and end edges on the borders of nodes, instead of in the middle of the nodes, which could hide arrowheads.
 - `stratum-layout/dagre` makes room for edge labels with a `width` or `height`, and gives their center in `x` and `y`.
-- The migration guide lists the dagre options that are ignored, such as `minlen` and `weight`.
+- Edge labels between the same two layers are placed together, in the order of their lines, in Python and JS. The labels of two-way edges could end up on each other's line. Label positions differ from 0.2.0.
+- `stratum-layout/dagre` gives every edge at least three points, as dagre does, and `setEdge` without a label keeps the one the edge has.
+- `stratum-layout/elk` takes graphs that contain functions, such as React Flow nodes with handlers in `data`.
+- The migration guide lists what does not carry over from dagre and elkjs, such as `minlen`, `weight` and missing `Graph` methods.
 
 ## [0.2.0.post1] - 2026-12-27
 

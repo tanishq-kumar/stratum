@@ -180,11 +180,22 @@ function edgeContainers(flatNodes, posById) {
   return { origin, find };
 }
 
+/** Copies the parts of a graph that the layout writes to. Anything else an app keeps in it is shared. */
+function copyGraph(node) {
+  const out = { ...node };
+  if (Array.isArray(node.children)) out.children = node.children.map(copyGraph);
+  if (Array.isArray(node.ports)) out.ports = node.ports.map((p) => ({ ...p }));
+  if (Array.isArray(node.edges)) {
+    out.edges = node.edges.map((e) => (Array.isArray(e.labels) ? { ...e, labels: e.labels.map((l) => ({ ...l })) } : { ...e }));
+  }
+  return out;
+}
+
 /**
  * Synchronous ELK JSON layout (requires `await initStratum()` beforehand).
  */
 export function elkLayout(graph, options = {}) {
-  const out = structuredClone(graph);
+  const out = copyGraph(graph);
   const defaultW = options.defaultWidth ?? 100;
   const defaultH = options.defaultHeight ?? 40;
   const flatNodes = [];

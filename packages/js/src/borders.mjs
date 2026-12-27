@@ -30,38 +30,41 @@ export function borderPath(edge, source, target) {
   path.push(edge.targetPoint ?? [target.x + target.width * 0.5, target.y + target.height * 0.5]);
 
   // Each end moves to where the path first leaves its box. A path that never does keeps its end.
+  const end = path.length - 1;
   let first = 0;
-  let last = path.length - 1;
+  let last = end;
+  let start = path[0];
+  let stop = path[end];
   if (!edge.sourcePoint) {
     const { x, y } = source;
     const right = x + source.width;
     const bottom = y + source.height;
     let i = 0;
-    while (i <= last && !outside(path[i], x, y, right, bottom)) i++;
-    if (i > 0 && i <= last) {
+    while (i <= end && !outside(path[i], x, y, right, bottom)) i++;
+    if (i > 0 && i <= end) {
       first = i - 1;
-      path[first] = crossing(path[first], path[i], x, y, right, bottom);
+      start = crossing(path[first], path[i], x, y, right, bottom);
     }
   }
   if (!edge.targetPoint) {
     const { x, y } = target;
     const right = x + target.width;
     const bottom = y + target.height;
-    let i = last;
-    while (i >= first && !outside(path[i], x, y, right, bottom)) i--;
-    if (i < last && i >= first) {
+    let i = end;
+    while (i >= 0 && !outside(path[i], x, y, right, bottom)) i--;
+    if (i < end && i >= 0) {
       last = i + 1;
-      path[last] = crossing(path[last], path[i], x, y, right, bottom);
+      stop = crossing(path[last], path[i], x, y, right, bottom);
     }
   }
 
   // Two equal points in a row would leave an arrowhead without a direction.
-  const out = [path[first]];
+  const out = [start];
   for (let i = first + 1; i <= last; i++) {
-    const p = path[i];
+    const p = i === last ? stop : path[i];
     const q = out[out.length - 1];
     if (p[0] !== q[0] || p[1] !== q[1]) out.push(p);
   }
-  if (out.length === 1) out.push(path[last]);
+  if (first >= last || out.length === 1) out.push(stop);
   return out;
 }
