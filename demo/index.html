@@ -43,10 +43,10 @@
           <label><input type="radio" name="mode" checked>from scratch</label>
           <label><input type="radio" name="mode" id="remember">with previous</label>
         </fieldset>
-        <div class="actions">
-          <button id="add" class="act" type="button">add a step</button>
-          <label class="act toggle"><input id="plus" type="checkbox" role="switch"> show +</label>
-          <button id="reset" class="act" type="button">start over</button>
+        <div class="actions" role="group" aria-label="Edit the pipeline">
+          <button id="add" type="button"><i class="plus"></i>add a step</button>
+          <label><input id="plus" type="checkbox" role="switch"><i class="switch"></i>show +</label>
+          <button id="reset" type="button" disabled><i class="loop"></i>start over</button>
         </div>
       </div>
       <p class="try">a build pipeline. <span id="memory-hint">click two boxes to add a step between them.</span></p>
@@ -83,10 +83,10 @@
         <label><input type="radio" name="sample" data-sample="release">release</label>
         <label><input type="radio" name="sample" data-sample="10k">10,000 nodes</label>
       </fieldset>
-      <div class="actions">
-        <button id="refresh" class="act" type="button" hidden>new graph</button>
-        <button id="undo" class="act" type="button" disabled>undo</button>
-        <button id="clear" class="act" type="button">clear</button>
+      <div class="actions" role="group" aria-label="Edit the graph">
+        <button id="refresh" type="button" hidden><i class="loop"></i>new graph</button>
+        <button id="undo" type="button" disabled><i class="back"></i>undo</button>
+        <button id="clear" type="button"><i class="cross"></i>clear</button>
       </div>
     </div>
     <p class="try">build a graph by hand or as text. <span id="own-hint">drag a box in, or drop it on a wire.</span></p>

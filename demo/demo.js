@@ -35,6 +35,7 @@ function memory() {
   const hint = () => { $("#memory-hint").textContent = $("#plus").checked ? "click a + to add a step on that wire." : "click two boxes to add a step between them."; };
   function draw() {
     $("#add").disabled = full();
+    $("#reset").disabled = !change;
     stage.adding = $("#plus").checked && !full();
     shown = run(graph, remember.checked && base ? base : undefined);
     const { pairs, ids } = base ? swapped(base, shown, narrow.matches) : { pairs: 0, ids: new Set() };
