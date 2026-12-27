@@ -143,7 +143,7 @@ export class Stage {
     return { boxes: Float32Array.from(boxes), wires: Float32Array.from(wires) };
   }
 
-  /** Marks nodes (1 for a stamp, 0.5 for a red border) and edges of a big graph. */
+  /** Marks nodes (1 for a stamp, 0.5 for a red border with smoke) and edges of a big graph. */
   trace(heat, lit) {
     this.next.heat = heat;
     this.next.flat = this.flatten(this.next, lit);
@@ -419,7 +419,7 @@ export class Stage {
       for (let i = 0; i < flat.boxes.length; i += 6) {
         const hh = flat.boxes[i + 3] * k;
         const group = flat.boxes[i + 4] === 2;
-        put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, Math.min(2, hh), flat.boxes[i + 5], 0, flat.boxes[i + 4], 0, 0);
+        put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, Math.min(2, hh), flat.boxes[i + 5], hh > 7 && flat.boxes[i + 5] === 0.5 ? 1 : 0, flat.boxes[i + 4], 0, 0);
       }
       for (let i = 0; i < flat.wires.length; i += 7) {
         const heat = flat.wires[i + 6];

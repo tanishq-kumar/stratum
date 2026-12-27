@@ -37,6 +37,7 @@ function moved() {
   const at = reach ? (reach - [stage.view.x, stage.view.y][axis]) / (2 * reach) : 0.5;
   $("#along").disabled = !reach;
   $("#along").value = Math.round(at * 1000);
+  $(".tube").style.setProperty("--at", at.toFixed(4));
   const [low, high] = [stage.next.box[axis], stage.next.box[axis + 2]];
   const middle = (low + high) / 2 - [stage.view.x, stage.view.y][axis] / (stage.fit * stage.view.z);
   const [start, size] = axis ? ["y", "height"] : ["x", "width"];

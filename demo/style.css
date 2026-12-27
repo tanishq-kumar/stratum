@@ -51,15 +51,18 @@ nav { display: flex; gap: 24px; & a { color: var(--faint); padding: 4px 0; } & a
 .rail { display: flex; flex-direction: column; gap: 1em; color: var(--dim); & code { font: inherit; color: #e6e6e6; } }
 h1:not(.unseen), h2 { color: #f2f2f2; font: 500 1.3em/1.27 "OpenMono Cond", "OpenMono Kinky", monospace; letter-spacing: 0.04em; text-transform: uppercase; padding-top: 4px; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 32px; }
+.icon {
+  flex: none; width: 20px; height: 20px; background: url(icons.png); image-rendering: pixelated; transition: translate 0.1s;
+  &.loop { background-position: -20px 0; } &.back { background-position: -40px 0; } &.cross { background-position: -60px 0; } &.lens { background-position: -80px 0; } &.arrow { background-position: -100px 0; }
+}
 .actions {
   display: flex; flex-wrap: wrap; gap: 4px 28px;
   & > * { position: relative; display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--soft); white-space: nowrap; cursor: pointer; }
   & > :is(:hover:not(:disabled), :has(:checked)) { color: #fff; }
   & > :disabled { color: #6f6c67; cursor: default; & i { filter: grayscale(1) brightness(0.6); } }
   & > :is(:focus-visible, :has(:focus-visible)) { outline: 1px solid #fff; outline-offset: 4px; }
-  & i { flex: none; width: 20px; height: 20px; background: url(icons.png); image-rendering: pixelated; transition: translate 0.1s; } & :active:not(:disabled) i { translate: 0 2px; }
-  & .loop { background-position: -20px 0; } & .back { background-position: -40px 0; } & .cross { background-position: -60px 0; }
-  & .switch { width: 38px; background: url(switch.png); } & :checked + .switch { background-position: -38px 0; }
+  & :active:not(:disabled) i { translate: 0 2px; }
+  & .switch { flex: none; width: 38px; height: 20px; background: url(switch.png); image-rendering: pixelated; } & :checked + .switch { background-position: -38px 0; }
   & input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 }
 .try { margin-top: 1em; color: var(--dim); & span { color: #fff; } & span::before { content: "\25B8"; color: var(--red); margin-right: 0.6ch; } .head & { margin: 0; } }
@@ -139,23 +142,27 @@ textarea {
   & span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   & small { font-size: 14px; color: var(--faint); }
   &:hover { border-color: var(--faint); color: #fff; }
-  &:has(:checked) { background: var(--red); border-color: var(--red); color: var(--ground); font-weight: 700; & small { color: var(--ground); } }
+  &:has(:checked) { background: var(--red) url(blood.png) center / 8px 40px repeat-x; border-color: transparent; background-clip: border-box; background-origin: border-box; image-rendering: pixelated; color: var(--ground); font-weight: 700; & small { color: var(--ground); } }
   &:has(:focus-visible) { outline: 1px solid #fff; outline-offset: 2px; }
 }
-#find { position: relative; display: flex; gap: 8px; }
+#find { position: relative; display: flex; gap: 20px; & .lens { position: absolute; left: 10px; top: 8px; pointer-events: none; } }
+.go { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--soft); &:hover { color: #fff; } &:active i { translate: 2px 0; } }
 #options {
   position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; min-width: 240px; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--line); border-radius: 2px; background: var(--panel);
   & li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 10px; color: var(--soft); cursor: pointer; & b { color: var(--hot); font-weight: 400; } & small { font-size: 14px; color: var(--faint); } }
   & li:is(:hover, [aria-selected="true"]) { background: var(--red); color: var(--ground); & b, & small { color: var(--ground); } }
 }
-#query { width: 220px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); &::placeholder { color: var(--faint); } }
+#query { width: 240px; min-height: 36px; padding: 0 12px 0 40px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); &::placeholder { color: var(--faint); } }
+.tube { position: relative; flex: 1; display: flex; min-width: 0; background: url(tube.png) 0 8px / 8px 18px repeat-x; border-radius: 9px; image-rendering: pixelated; &::before { content: ""; position: absolute; left: 0; top: 8px; width: calc(9px + (100% - 18px) * var(--at, 0)); height: 18px; border-radius: 9px 0 0 9px; background: url(tube-full.png) 0 0 / 8px 18px repeat-x; image-rendering: pixelated; pointer-events: none; } &:has(:disabled)::before { width: 100%; border-radius: 9px; } & #along { position: relative; width: 100%; } }
 .along { display: flex; align-items: center; gap: 24px; margin-bottom: 1em; & output { flex: none; min-width: 16ch; text-align: right; color: var(--dim); } }
+/* A tube that fills with blood on the way through the graph. */
 #along {
-  appearance: none; flex: 1; min-width: 0; height: 24px; margin: 0; background: linear-gradient(var(--red), var(--red)) center / 100% 1px no-repeat; cursor: pointer;
-  &::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--red); }
-  &::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: var(--red); }
+  appearance: none; flex: 1; min-width: 0; height: 18px; margin: 8px 0; border-radius: 9px; cursor: pointer; image-rendering: pixelated;
+  background: none;
+  &::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border: 0; background: url(knob.png); }
+  &::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 0; background: url(knob.png); }
   &::-moz-range-track { background: none; }
-  &:disabled { opacity: 0.35; cursor: default; }
+  &:disabled { cursor: default; &::-webkit-slider-thumb { opacity: 0; } &::-moz-range-thumb { opacity: 0; } }
 }
 footer {
   display: grid; justify-items: center; gap: 14px; padding: clamp(8px, 2vw, 32px) 0 40px; color: var(--faint); font-size: 14px; text-align: center;

@@ -24,7 +24,8 @@
       <form id="find" role="search">
         <label class="unseen" for="query">Find a box</label>
         <input id="query" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="find a box" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="key" type="submit">next</button>
+        <i class="icon lens"></i>
+        <button class="go" type="submit"><i class="icon arrow"></i>next</button>
         <ul id="options" role="listbox" aria-label="Suggestions" hidden></ul>
       </form>
     </div>
@@ -42,7 +43,7 @@
           <button id="fit" type="button" aria-label="Show the whole graph" title="show the whole graph"><svg viewBox="0 0 12 12"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg></button>
         </div>
       </div>
-      <label class="along"><span class="unseen">Move along the graph</span><input id="along" type="range" min="0" max="1000" value="0"><output id="where"></output></label>
+      <label class="along"><span class="unseen">Move along the graph</span><span class="tube"><input id="along" type="range" min="0" max="1000" value="0"></span><output id="where"></output></label>
       <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="status" role="status"></span></p>
       <p class="note" id="note"></p>
   </section>
