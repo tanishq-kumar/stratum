@@ -18,15 +18,15 @@ const steps = (g) => g.nodes.filter((n) => n.width).length;
 
 /** Lights up a box with everything it reads and feeds. */
 function light(n) {
-  if (!n) { stage.trace(new Set(), new Set()); describe(); return; }
+  if (!n) { stage.trace(new Map(), new Set()); describe(); return; }
   const { reads = [], feeds = [] } = links.get(n.id) ?? {};
-  stage.trace(new Set([n.id, ...reads.map((e) => e.source), ...feeds.map((e) => e.target)]), new Set([...reads, ...feeds].map((e) => e.id)));
+  stage.trace(new Map([...[...reads.map((e) => e.source), ...feeds.map((e) => e.target)].map((id) => [id, 0.5]), [n.id, 1]]), new Set([...reads, ...feeds].map((e) => e.id)));
   const list = (ids) => (ids.length > 4 ? `${count(ids.length)} boxes` : ids.map(label).join(", ") || "nothing");
-  $("#status").textContent = `${label(n.id)}: reads ${list(reads.map((e) => e.source))}. Feeds ${list(feeds.map((e) => e.target))}.`;
+  $("#status").textContent = `${label(n.id)} reads ${list(reads.map((e) => e.source))}. feeds ${list(feeds.map((e) => e.target))}.`;
 }
 
 function describe() {
-  $("#status").textContent = `${count(steps(current.graph))} nodes, ${count(current.graph.edges.length)} edges. Average of ${current.runs} runs in this browser.`;
+  $("#status").textContent = `${count(steps(current.graph))} nodes, ${count(current.graph.edges.length)} edges. average of ${current.runs} runs in this browser.`;
 }
 
 /** Keeps the slider in step with the view. */
@@ -73,10 +73,10 @@ async function open(id) {
   const across = narrow.matches ? (stage.w - 2 * stage.pad) / (x1 - x0) : (stage.h - 2 * stage.pad) / (y1 - y0);
   const zoom = Math.min(across, 1) / stage.fit;
   if (zoom > 3) stage.look(zoom, ...(narrow.matches ? [0, Infinity] : [Infinity, 0]));
-  $("#ms").textContent = ms < 10 ? ms.toFixed(2) : ms.toFixed(0);
+  $("#ms").textContent = `${ms < 10 ? ms.toFixed(2) : ms.toFixed(0)} ms`;
   $("#note").textContent = model.build
-    ? `${model.about} Drawn from the published design, with one box for each main operation.`
-    : "One of the graphs in the README benchmark. It comes from layerd and has no names, so the boxes are numbered.";
+    ? `${model.about} drawn from the published design, with one box for each main operation.`
+    : "one of the graphs in the README benchmark. it comes from layerd and has no names, so the boxes are numbered.";
   describe();
 }
 
@@ -89,7 +89,7 @@ function find(text) {
     const axis = narrow.matches ? "y" : "x";
     found = { query, model: current, hits: hits.sort((a, b) => a[axis] - b[axis]), at: -1 };
   }
-  if (!found.hits.length) { light(null); $("#status").textContent = `No box is called "${text.trim()}".`; return; }
+  if (!found.hits.length) { light(null); $("#status").textContent = `no box is called "${text.trim()}".`; return; }
   found.at = (found.at + 1) % found.hits.length;
   const n = found.hits[found.at];
   stage.center(n);
@@ -99,12 +99,14 @@ function find(text) {
 
 function choice(model, size) {
   const el = document.createElement("label");
-  el.className = "choice";
+  el.className = "row";
   const input = Object.assign(document.createElement("input"), { type: "radio", name: "model", id: `m-${model.id}`, value: model.id });
   input.addEventListener("change", () => { history.replaceState(null, "", `#${model.id}`); start(model.id); });
   const nodes = document.createElement("small");
   nodes.textContent = count(size);
-  el.append(input, model.name, nodes);
+  const name = document.createElement("span");
+  name.textContent = model.name;
+  el.append(input, name, nodes);
   return el;
 }
 

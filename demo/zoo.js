@@ -6,7 +6,7 @@ class Graph {
   op(name, ...from) {
     const id = String(this.names.size + 1);
     this.names.set(id, name);
-    this.nodes.push({ id, width: Math.max(64, name.length * 9 + 30), height: 36, ...(this.group ? { parentId: this.group } : {}) });
+    this.nodes.push({ id, width: Math.max(56, name.length * 8 + 24), height: 32, ...(this.group ? { parentId: this.group } : {}) });
     for (const f of new Set(from)) this.edges.push({ id: `${f}>${id}`, source: f, target: id });
     return id;
   }
@@ -118,11 +118,11 @@ function unet() {
 
 export const MODELS = [
   { id: "gpt-2", name: "GPT-2 small", about: "12 blocks, each with attention and a feed-forward part.", build: gpt2 },
-  { id: "llama-3-8b", name: "Llama 3 8B", about: "32 blocks. Queries and keys get rotary positions, and the feed-forward part has a gate.", build: () => llama(swiglu) },
-  { id: "mixtral-8x7b", name: "Mixtral 8x7B", about: "32 blocks. A router picks 2 of 8 experts for every token.", build: () => llama(experts) },
-  { id: "transformer", name: "Transformer (2017)", about: "6 encoders and 6 decoders. The last encoder feeds every decoder.", build: transformer },
-  { id: "resnet-50", name: "ResNet-50", about: "16 blocks in 4 stages. Every block has a shortcut around it.", build: resnet50 },
-  { id: "u-net", name: "U-Net", about: "Each step down sends a copy across to the matching step up.", build: unet },
+  { id: "llama-3-8b", name: "Llama 3 8B", about: "32 blocks. queries and keys get rotary positions, and the feed-forward part has a gate.", build: () => llama(swiglu) },
+  { id: "mixtral-8x7b", name: "Mixtral 8x7B", about: "32 blocks. a router picks 2 of 8 experts for every token.", build: () => llama(experts) },
+  { id: "transformer", name: "Transformer (2017)", about: "6 encoders and 6 decoders. the last encoder feeds every decoder.", build: transformer },
+  { id: "resnet-50", name: "ResNet-50", about: "16 blocks in 4 stages. every block has a shortcut around it.", build: resnet50 },
+  { id: "u-net", name: "U-Net", about: "each step down sends a copy across to the matching step up.", build: unet },
 ];
 export const BENCHMARKS = [
   { id: "gpt2-10", name: "gpt2-10", size: 2047 },

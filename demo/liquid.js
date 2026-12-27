@@ -1,5 +1,6 @@
-// Draws a graph as lit liquid in light and dark, then screens it into six inks, like the film.
-export const INK = [[8, 6, 7], [52, 4, 14], [122, 10, 28], [220, 31, 58], [255, 104, 122], [246, 238, 226]];
+// Draws a graph in light and dark, then screens it into inks: grey for the graph, and blood for what matters.
+const GREY = [[10, 10, 10], [19, 18, 17], [52, 50, 48], [108, 104, 99], [180, 176, 168], [242, 240, 234]];
+const RED = [[10, 10, 10], [52, 4, 14], [122, 10, 28], [220, 31, 58], [255, 104, 122], [246, 238, 226]];
 
 const QUAD = `#version 300 es
 precision highp float;
@@ -10,10 +11,10 @@ layout(location=3) in vec2 along;   // length of the path up to this wire, and i
 uniform vec2 size;
 out vec2 p; flat out vec4 s; flat out vec4 l; flat out vec2 a;
 void main() {
-  float m = look.x * 1.6 + 16.0;
+  float m = look.x * 2.0 + 6.0;
   vec2 lo, hi;
   if (look.w < 0.5) { lo = min(shape.xy, shape.zw) - m; hi = max(shape.xy, shape.zw) + m; }
-  else { lo = shape.xy - shape.zw - 18.0; hi = shape.xy + shape.zw + 18.0; }
+  else { lo = shape.xy - shape.zw - 3.0; hi = shape.xy + shape.zw + 3.0; }
   p = mix(lo, hi, corner); s = shape; l = look; a = along;
   gl_Position = vec4(p / size * vec2(2, -2) + vec2(-1, 1), 0, 1);
 }`;
@@ -22,28 +23,42 @@ const FIELD = `#version 300 es
 precision highp float;
 in vec2 p; flat in vec4 s; flat in vec4 l; flat in vec2 a;
 uniform float time;
-out vec4 o; // height, heat, glow, flat tone
+out vec4 o; // height of the liquid, how red it is, nothing, flat tone
+float hash(vec2 q) { q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
+float noise(vec2 q) {
+  vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+}
+float dome(float d, float r) { float k = 1.0 - clamp(-d / r, 0.0, 1.0); return sqrt(1.0 - k * k) * r; }
 void main() {
-  float d, r = l.x;
   if (l.w < 0.5) {
     vec2 v = s.zw - s.xy; float q = dot(v, v);
     float t = q > 0.0 ? clamp(dot(p - s.xy, v) / q, 0.0, 1.0) : 0.0;
-    float at = a.x + t * sqrt(q);
-    float w = fract((at - time * 70.0) / 190.0) - 0.5;
-    r *= 1.0 + a.y * exp(-w * w * 160.0);
-    d = length(p - s.xy - v * t) - r;
-  } else {
-    vec2 q = abs(p - s.xy) - s.zw + r;
-    d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-  }
-  if (l.w > 1.5) {
-    float line = 1.0 - smoothstep(0.4, 1.3, abs(d + 1.0));
-    o = vec4(0, 0, 0, d < 0.0 ? max(0.12, line * 0.5) : 0.0);
+    float off = length(p - s.xy - v * t);
+    // A drop runs along the wire. On a lit wire it is a bulge in the liquid.
+    float w = (fract((a.x + t * sqrt(q) - time * 64.0) / 330.0) - 0.5) * 330.0;
+    if (l.y > 0.5) {
+      float r = l.x * (1.0 + 0.9 * a.y * exp(-w * w / 60.0));
+      float d = off - r;
+      o = vec4(d < 0.0 ? dome(d, r) + l.z : 0.0, d < 0.0 ? 1.0 : 0.0, 0, 0);
+      return;
+    }
+    float r = 3.6 * a.y, d = length(vec2(off, w * (w > 0.0 ? 1.0 : 0.55))) - r;
+    if (d < 0.0) { o = vec4(dome(d, r) + 1.0, 1, 0, 0); return; }
+    o = vec4(0, 0, 0, off < max(l.x, 0.51) ? 0.60 : 0.0);
     return;
   }
-  float in_ = clamp(-d / r, 0.0, 1.0);
-  float h = d < 0.0 ? sqrt(1.0 - (1.0 - in_) * (1.0 - in_)) * r + l.z : 0.0;
-  o = vec4(h, d < 0.7 ? l.y : 0.0, exp(-max(d, 0.0) / 6.0) * min(r / 6.0, 1.0), 0);
+  vec2 c = p - s.xy, q = abs(c) - s.zw + l.x;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - l.x;
+  float line = d < 0.0 && d > -1.0 ? 1.0 : 0.0;
+  if (l.w > 1.5) { o = vec4(0, 0, 0, line * 0.30); return; }
+  if (s.w < 4.0) { o = vec4(0, l.y > 0.3 ? 1.0 : 0.0, 0, d < 0.4 ? 0.62 : 0.0); return; }
+  // A stamp has slightly rough edges, like ink on paper.
+  float stamp = clamp(l.y * 2.0 - 1.0, 0.0, 1.0);
+  d += (noise(c * 0.22 + s.zw) - 0.5) * 0.7 * stamp;
+  if (d >= 0.0) { o = vec4(0); return; }
+  float edge = clamp(l.y * 2.0, 0.0, 1.0);
+  o = vec4(0, max(stamp, line * edge), 0, max(mix(0.17, 0.60, stamp), line * mix(0.34, 0.60, edge)));
 }`;
 
 const FULL = `#version 300 es
@@ -52,18 +67,9 @@ void main() { gl_Position = vec4(corner * 2.0 - 1.0, 0, 1); }`;
 
 const INKS = `#version 300 es
 precision highp float;
-uniform sampler2D field; uniform vec2 size; uniform float time; uniform vec3 ink[6]; uniform float pool;
+uniform sampler2D field; uniform vec2 size; uniform vec3 grey[6]; uniform vec3 red[6];
 out vec4 o;
 const float STOP[6] = float[6](0.03, 0.17, 0.34, 0.60, 0.88, 1.08);
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
-}
-float wave(vec2 p) {
-  vec2 w = vec2(noise(p * 0.7 + time * 0.05), noise(p * 0.7 + 9.0 - time * 0.04));
-  return noise(p + w * 3.2) * 0.65 + noise(p * 2.1 + w * 4.0) * 0.35;
-}
 vec4 at(vec2 q) { return texture(field, q / size); }
 float high(vec2 q) {
   return at(q).r * 0.36 + (at(q + vec2(1, 0)).r + at(q - vec2(1, 0)).r + at(q + vec2(0, 1)).r + at(q - vec2(0, 1)).r) * 0.16;
@@ -76,32 +82,19 @@ float bayer(ivec2 q) {
 void main() {
   vec2 q = gl_FragCoord.xy;
   vec4 f = at(q);
-  // The pool: slow dark liquid that catches light in thin bright folds, stronger near the bottom.
-  vec2 u = vec2(q.x * 0.0042, q.y * 0.0105);
-  float e = 0.035, w = wave(u);
-  vec2 g = vec2(wave(u + vec2(e, 0)) - w, wave(u + vec2(0, e)) - w) / e;
-  vec3 n = normalize(vec3(-g * 0.95, 1));
-  float shine = pow(max(dot(n, normalize(vec3(-0.35, 0.62, 0.72))), 0.0), 22.0);
-  float y = q.y / size.y;
-  float depth = smoothstep(0.95, 0.0, y);
-  float tone = (0.06 + 0.17 * depth + shine * (0.12 + 0.50 * depth * depth)) * pool;
-  // Liquid is darker close to the graph, so the graph stays readable.
-  tone *= 1.0 - 0.75 * clamp(f.b, 0.0, 1.0);
-  tone = max(tone, 0.03) + f.b * 0.10;
-  tone = max(tone, f.a);
-  float h = high(q);
+  float tone = max(f.a, 0.03);
   if (f.r > 0.0) {
     vec2 k = vec2(high(q + vec2(1, 0)) - high(q - vec2(1, 0)), high(q + vec2(0, 1)) - high(q - vec2(0, 1))) * 0.5;
     vec3 m = normalize(vec3(-k * 0.9, 1));
     float lit = dot(m, normalize(vec3(-0.30, 0.55, 0.78)));
-    float spec = pow(max(dot(m, normalize(vec3(-0.18, 0.62, 0.80))), 0.0), 60.0);
-    tone = 0.10 + 0.84 * max(lit, 0.0) + spec * 0.50;
-    tone = mix(tone, 0.62 + 0.52 * max(lit, 0.0), f.g);
+    float spec = pow(max(dot(m, normalize(vec3(-0.18, 0.62, 0.80))), 0.0), 40.0);
+    tone = 0.14 + 0.66 * max(lit, 0.0) + spec * 0.34;
   }
   int c = 0;
   for (int i = 1; i < 5; i++) if (tone >= STOP[i]) c = i;
-  float t = (tone - STOP[c]) / (STOP[c + 1] - STOP[c]);
-  o = vec4(ink[t > bayer(ivec2(q)) ? c + 1 : c], 1);
+  float th = bayer(ivec2(q));
+  int n = (tone - STOP[c]) / (STOP[c + 1] - STOP[c]) > th ? c + 1 : c;
+  o = vec4(f.g > th ? red[n] : grey[n], 1);
 }`;
 
 function program(gl, vs, fs) {
@@ -137,7 +130,7 @@ export class Liquid {
     this.screen = program(gl, FULL, INKS);
     const at = (p, ...names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.u1 = at(this.shapes, "size", "time");
-    this.u2 = at(this.screen, "size", "time", "ink", "pool");
+    this.u2 = at(this.screen, "size", "grey", "red");
     const corner = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corner);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -175,7 +168,7 @@ export class Liquid {
     this.count = count;
   }
 
-  draw(time, pool) {
+  draw(time) {
     const gl = this.gl;
     if (gl.isContextLost()) return;
     gl.viewport(0, 0, this.w, this.h);
@@ -192,9 +185,8 @@ export class Liquid {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(this.screen);
     gl.uniform2f(this.u2.size, this.w, this.h);
-    gl.uniform1f(this.u2.time, time);
-    gl.uniform1f(this.u2.pool, pool);
-    gl.uniform3fv(this.u2.ink, INK.flat().map((v) => v / 255));
+    gl.uniform3fv(this.u2.grey, GREY.flat().map((v) => v / 255));
+    gl.uniform3fv(this.u2.red, RED.flat().map((v) => v / 255));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }

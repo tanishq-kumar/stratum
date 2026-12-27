@@ -25,7 +25,7 @@ function memory() {
   const run = (g, previous) => {
     const small = narrow.matches;
     return layout(
-      g.nodes.map((id) => ({ id, width: small ? 82 : 104, height: 36 })),
+      g.nodes.map((id) => ({ id, width: small ? 70 : 88, height: 32 })),
       g.edges.map(([source, target]) => ({ id: `${source}>${target}`, source, target })),
       { ...OPTIONS, direction: small ? "DOWN" : "RIGHT", spacingNodeNode: small ? 10 : 20, previous },
     );
@@ -33,18 +33,20 @@ function memory() {
   const stage = new Stage($("#memory"), { onpick: pick, onadd: split });
 
   const full = () => graph.nodes.length >= start.nodes.length + names.length;
-  const hint = () => ($("#plus").checked ? "Click a + to add a step on that wire." : "Click two boxes to add a step between them.");
+  const hint = () => { $("#memory-hint").textContent = $("#plus").checked ? "click a + to add a step on that wire." : "click two boxes to add a step between them."; };
   function draw() {
     $("#add").disabled = full();
     stage.adding = $("#plus").checked && !full();
     shown = run(graph, remember.checked && base ? base : undefined);
     const { pairs, ids } = base ? swapped(base, shown, narrow.matches) : { pairs: 0, ids: new Set() };
     stage.show(shown, { hot: ids, fresh: new Set(added ? [added] : []) });
-    $("#swapped").textContent = pairs;
-    $("#swapped-label").textContent = pairs === 1 ? "pair swapped places" : "pairs swapped places";
-    status.textContent = !added ? hint()
-      : pairs ? `Added ${added}. Boxes in white changed places with a neighbour.`
-      : `Added ${added}. Every box kept its order.`;
+    hint();
+    $("#swapped").textContent = `${pairs} swapped`;
+    $("#swapped").classList.toggle("stamp", pairs > 0);
+    status.textContent = !added ? "nothing added yet."
+      : pairs ? `adding ${added} made ${pairs === 1 ? "a pair" : `${pairs} pairs`} of boxes trade places.`
+      : `${added} is in. every box kept its order.`;
+    $("#code").hidden = !remember.checked;
   }
   function insert(a, b) {
     base = shown;
@@ -55,10 +57,11 @@ function memory() {
   }
   function choose(id) { from = id; stage.pick(id); }
   function pick(id) {
-    if (full()) { status.textContent = "That is enough steps. Start over to add more."; return; }
+    if (full()) { status.textContent = "that is enough steps. start over to add more."; return; }
     if (from && from !== id) { const a = from; choose(null); insert(a, id); return; }
     choose(from === id ? null : id);
-    status.textContent = from ? `From ${from}. Now click the box it leads to.` : hint();
+    if (from) $("#memory-hint").textContent = `from ${from}. now click the box it leads to.`;
+    else hint();
   }
   // Puts a step on an edge: a > b becomes a > step > b.
   function split(id) {
@@ -74,8 +77,8 @@ function memory() {
   }
   $("#add").addEventListener("click", () => { choose(null); insert(...ideas[edits % ideas.length]); });
   $("#reset").addEventListener("click", reset);
-  remember.addEventListener("change", draw);
-  $("#plus").addEventListener("change", () => { stage.setAdding($("#plus").checked && !full()); if (!from) status.textContent = hint(); });
+  for (const input of document.querySelectorAll("[name=mode]")) input.addEventListener("change", draw);
+  $("#plus").addEventListener("change", () => { stage.setAdding($("#plus").checked && !full()); if (!from) hint(); });
   narrow.addEventListener("change", reset);
   stage.root.addEventListener("keydown", (e) => { if (e.key === "Escape" && from) { choose(null); draw(); } });
   reset();
@@ -83,7 +86,7 @@ function memory() {
 
 // 2. The same shop, laid out by both versions.
 async function wires() {
-  const stage = new Stage($("#wires"), { wire: 1.7 });
+  const stage = new Stage($("#wires"), { drops: false });
   // Phones get the shop from top to bottom. Both v0.1.2 layouts are saved results of that version.
   const load = async (small) => {
     const old = await (await fetch(new URL(small ? "shop-v0.1.2-down.json" : "shop-v0.1.2.json", import.meta.url))).json();
@@ -103,10 +106,10 @@ async function wires() {
     if (small !== narrow.matches) return;
     const r = sizes.get(small)[$("#v-old").checked ? "old" : "now"];
     const cut = cutEdges(r);
-    stage.type = small ? 13 : 15;
+    stage.type = small ? 14 : 15;
     stage.show(r, { cut });
-    $("#cut").textContent = cut.size;
-    $("#cut-label").textContent = `of ${r.edges.length} wires cut through a box`;
+    $("#cut").textContent = `${cut.size} of ${r.edges.length}`;
+    $("#cut").classList.toggle("stamp", cut.size > 0);
   };
   narrow.addEventListener("change", draw);
   for (const input of document.querySelectorAll("[name=version]")) input.addEventListener("change", draw);
@@ -124,13 +127,13 @@ function read(text) {
   text.split("\n").forEach((line, i) => {
     if (!line.trim()) return;
     const names = line.split("->").map((s) => s.trim());
-    if (names.some((s) => !s)) throw new Error(`Line ${i + 1} needs a name on both sides of each arrow.`);
+    if (names.some((s) => !s)) throw new Error(`line ${i + 1} needs a name on both sides of each arrow.`);
     names.forEach((s) => nodes.add(s));
     for (let k = 1; k < names.length; k++) edges.set(`${names[k - 1]}>${names[k]}`, [names[k - 1], names[k]]);
   });
-  if (!nodes.size) throw new Error("Type a line like: build -> test");
+  if (!nodes.size) throw new Error("type a line like: build -> test");
   return {
-    nodes: [...nodes].map((id) => ({ id, width: Math.max(64, id.length * 10 + 30), height: 36 })),
+    nodes: [...nodes].map((id) => ({ id, width: Math.max(56, id.length * 8 + 24), height: 32 })),
     edges: [...edges].map(([id, [source, target]]) => ({ id, source, target })),
   };
 }
@@ -176,18 +179,23 @@ function own() {
     while (runs < 5 || (t1 - t0 < 60 && runs < 5000)) { r = layout(g.nodes, g.edges, options); runs++; t1 = performance.now(); }
     const ms = (t1 - t0) / runs;
     stage.show(r);
-    $("#ms").textContent = ms < 0.01 ? "<0.01" : ms < 10 ? ms.toFixed(2) : ms.toFixed(0);
-    message.textContent = `${plural(g.nodes.length, "node")}, ${plural(g.edges.length, "edge")}. Average of ${plural(runs, "run")} in this browser.`;
+    $("#ms").textContent = `${ms < 0.01 ? "<0.01" : ms < 10 ? ms.toFixed(2) : ms.toFixed(0)} ms`;
+    message.textContent = `${plural(g.nodes.length, "node")}, ${plural(g.edges.length, "edge")}. average of ${plural(runs, "run")} in this browser.`;
     text.removeAttribute("aria-invalid");
   };
+  const samples = document.querySelectorAll("[data-sample]");
   let wait;
   const update = () => {
     try { show(read(text.value)); }
     catch (e) { message.textContent = e.message; text.setAttribute("aria-invalid", "true"); }
   };
-  text.addEventListener("input", () => { clearTimeout(wait); wait = setTimeout(update, 250); });
-  for (const b of document.querySelectorAll("[data-sample]")) {
-    b.addEventListener("click", () => {
+  text.addEventListener("input", () => {
+    for (const s of samples) s.checked = false;
+    clearTimeout(wait);
+    wait = setTimeout(update, 250);
+  });
+  for (const b of samples) {
+    b.addEventListener("change", () => {
       clearTimeout(wait);
       if (b.dataset.sample === "10k") { text.value = ""; big(); return; }
       text.value = SAMPLES[b.dataset.sample];
@@ -199,6 +207,20 @@ function own() {
   update();
 }
 
+// The install line.
+function install() {
+  const line = $("#install");
+  const pick = () => { line.firstElementChild.textContent = $("[name=install]:checked").value; };
+  for (const input of document.querySelectorAll("[name=install]")) input.addEventListener("change", pick);
+  line.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(line.firstElementChild.textContent); } catch { return; }
+    line.lastElementChild.textContent = "copied";
+    setTimeout(() => { line.lastElementChild.textContent = "copy"; }, 1400);
+  });
+  pick();
+}
+
+install();
 try {
   await initStratum({ variant: "fast" });
   memory();

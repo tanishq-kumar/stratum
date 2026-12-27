@@ -43,7 +43,7 @@ function round(path, radius) {
 
 export class Stage {
   /** `root` holds a canvas and the element for the labels. */
-  constructor(root, { onpick, onadd, onview, wire = 3, pool = 1 } = {}) {
+  constructor(root, { onpick, onadd, onview, wire = 2.6, drops = true } = {}) {
     this.root = root;
     this.labels = root.querySelector(".labels");
     this.onpick = onpick;
@@ -51,7 +51,7 @@ export class Stage {
     this.onview = onview;
     this.view = { z: 1, x: 0, y: 0 };
     this.wire = wire;
-    this.pool = pool;
+    this.drops = drops;
     this.type = 15; // size of the names in the boxes
     this.time = 4;
     this.now = null;
@@ -78,7 +78,7 @@ export class Stage {
     this.dirty = true;
   }
 
-  /** Shows a layout. `hot` nodes and edges are drawn in bone, `fresh` nodes get a ring. */
+  /** Shows a layout. `fresh` nodes are stamped, `hot` nodes get a red border, and `cut` edges are drawn in blood. */
   show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), names = null, flat = false, animate = true } = {}) {
     const nodes = byId(result);
     const big = flat || result.nodes.length > 400;
@@ -92,7 +92,8 @@ export class Stage {
       for (const p of path) grow(...p);
       edges.set(e.id, { path: big ? path : round(path, 9), even: big ? null : even(path), cut: cut.has(e.id) ? 1 : 0 });
     }
-    const next = { nodes, edges, groups, hot, fresh, big, names, box: [x0, y0, x1, y1] };
+    const heat = new Map([...[...hot].map((id) => [id, 0.5]), ...[...fresh].map((id) => [id, 1])]);
+    const next = { nodes, edges, groups, heat, big, names, box: [x0, y0, x1, y1] };
     if (big) next.flat = this.flatten(next);
     const still = !animate || calm.matches || big || !this.next || this.next.big;
     this.from = still ? null : this.now;
@@ -107,25 +108,26 @@ export class Stage {
     this.kick();
   }
 
-  /** A big graph as plain numbers. `hot` nodes and `lit` edges are drawn in bone. */
-  flatten({ nodes, edges, groups }, hot = new Set(), lit = new Set()) {
+  /** A big graph as plain numbers. */
+  flatten({ nodes, edges, groups, heat }, lit = new Set()) {
     const boxes = [];
-    for (const n of nodes.values()) boxes.push(n.x + n.width / 2, n.y + n.height / 2, n.width / 2, n.height / 2, groups.has(n.id) ? 2 : 1, hot.has(n.id) ? 1 : 0);
+    for (const n of nodes.values()) boxes.push(n.x + n.width / 2, n.y + n.height / 2, n.width / 2, n.height / 2, groups.has(n.id) ? 2 : 1, heat.get(n.id) ?? 0);
     const wires = [];
     for (const [id, { path }] of edges) {
-      const heat = lit.has(id) ? 1 : 0;
+      const on = lit.has(id) ? 1 : 0;
       let at = 0;
       for (let i = 1; i < path.length; i++) {
-        wires.push(...path[i - 1], ...path[i], at, i + 1 === path.length ? 1 : 0, heat);
+        wires.push(...path[i - 1], ...path[i], at, i + 1 === path.length ? 1 : 0, on);
         at += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
       }
     }
     return { boxes: Float32Array.from(boxes), wires: Float32Array.from(wires) };
   }
 
-  /** Marks nodes and edges of a big graph. */
-  trace(hot, lit) {
-    this.next.flat = this.flatten(this.next, hot, lit);
+  /** Marks nodes (1 for a stamp, 0.5 for a red border) and edges of a big graph. */
+  trace(heat, lit) {
+    this.next.heat = heat;
+    this.next.flat = this.flatten(this.next, lit);
     this.dirty = true;
     this.kick();
   }
@@ -164,8 +166,14 @@ export class Stage {
         this.labels.append(el);
         this.tags.set(n.id, el);
       }
-      el.classList.toggle("hot", this.next.hot.has(n.id));
+      this.mark(el, n.id);
     }
+  }
+
+  mark(el, id) {
+    const heat = this.next.heat.get(id) ?? 0;
+    el.classList.toggle("stamped", heat === 1);
+    el.classList.toggle("near", heat === 0.5);
   }
 
   /** A + button on every edge, away from the boxes and from each other. */
@@ -232,7 +240,7 @@ export class Stage {
 
   pan(dx, dy) { this.look(this.view.z, this.view.x + dx, this.view.y + dy); }
 
-  get pad() { return this.w < 600 ? 14 : 36; }
+  get pad() { return this.w < 600 ? 4 : 10; }
 
   /** The scale that shows the whole graph. */
   get fit() {
@@ -271,6 +279,7 @@ export class Stage {
           this.labels.append(el);
           this.tags.set(n.id, el);
         }
+        this.mark(el, n.id);
         Object.assign(el.style, { transform: `translate(${x}px, ${y}px)`, width: `${n.width * s}px`, height: `${n.height * s}px`, fontSize: `${(this.next.groups.has(n.id) ? 13 : 15) * s}px` });
       }
     }
@@ -300,7 +309,7 @@ export class Stage {
       this.build(ease(t));
     } else if (this.dirty) this.build(1);
     this.root.classList.toggle("moving", this.moving);
-    this.liquid.draw(this.time, this.pool);
+    this.liquid.draw(this.time);
     if (this.moving || !calm.matches) this.kick();
     else this.last = null;
   }
@@ -331,23 +340,30 @@ export class Stage {
       m[o] = a; m[o + 1] = b; m[o + 2] = c1; m[o + 3] = d; m[o + 4] = r; m[o + 5] = heat; m[o + 6] = lift; m[o + 7] = kind; m[o + 8] = at; m[o + 9] = pulse;
     };
     const near = !next.big || k > 0.4;
+    // An arrow head at the end of a wire.
+    const tip = (ax, ay, x, y, heat) => {
+      const d = Math.hypot(x - ax, y - ay) || 1;
+      const [u, v] = [((x - ax) / d) * 5, ((y - ay) / d) * 5];
+      const r = heat > 0.5 ? 1.3 : 0.6;
+      put(x, y, x - u - v * 0.7, y - v + u * 0.7, r, heat, 0, 0, 0, 0);
+      put(x, y, x - u + v * 0.7, y - v - u * 0.7, r, heat, 0, 0, 0, 0);
+    };
     if (next.big) {
       // Thousands of shapes on every move: no objects, only numbers.
       const { flat } = next;
-      const [r, pulse] = [Math.max(this.wire * k, 0.55), near ? 0.55 : 0];
+      const [r, pulse] = [Math.max(this.wire * k, 0.8), near ? Math.min(k * 1.2, 1) : 0];
       const [fx, fy] = [ox / dot, oy / dot];
       for (let i = 0; i < flat.boxes.length; i += 6) {
         const hh = flat.boxes[i + 3] * k;
         const group = flat.boxes[i + 4] === 2;
-        put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, group ? Math.min(10 * k, hh) : Math.max(hh * 0.86, 0.8), flat.boxes[i + 5], near && !group ? 3 : 0, flat.boxes[i + 4], 0, 0);
+        put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, Math.min(2, hh), flat.boxes[i + 5], 0, flat.boxes[i + 4], 0, 0);
       }
       for (let i = 0; i < flat.wires.length; i += 7) {
         const heat = flat.wires[i + 6];
-        const lift = heat ? 24 * k : 0;
-        const w = heat ? Math.max(r * 1.25, 1) : r;
+        const w = heat ? r : 0.5;
         const [x, y] = [flat.wires[i + 2] * k + fx, flat.wires[i + 3] * k + fy];
-        put(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, w, heat, lift, 0, flat.wires[i + 4] * k, pulse);
-        if (near && flat.wires[i + 5]) put(x, y, x, y, w * 1.9, heat, lift, 0, 0, 0);
+        put(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, w, heat, 0, 0, flat.wires[i + 4] * k, heat ? pulse : 0);
+        if (near && flat.wires[i + 5]) tip(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, heat);
       }
       this.now = null;
       this.liquid.upload(this.data, c);
@@ -361,15 +377,12 @@ export class Stage {
       const grow = from && t < 1 && !o ? t : 1;
       const m = o ? { x: mix(o.x, n.x, t), y: mix(o.y, n.y, t), width: mix(o.width, n.width, t), height: mix(o.height, n.height, t), heat: o.heat }
         : { x: n.x, y: n.y, width: n.width, height: n.height, heat: 0 };
-      m.heat = mix(m.heat, next.hot.has(n.id) || this.picked === n.id ? 1 : 0, t);
+      m.heat = mix(m.heat, this.picked === n.id ? 0.5 : next.heat.get(n.id) ?? 0, t);
       now.nodes.set(n.id, m);
       const [cx, cy, hw, hh] = [X(m.x + m.width / 2), Y(m.y + m.height / 2), (m.width / 2) * k * grow, (m.height / 2) * k * grow];
       const group = next.groups.has(n.id);
-      if (group) put(cx, cy, hw, hh, Math.min(10 * k, hh), 0, 0, 2, 0, 0);
-      else {
-        put(cx, cy, hw, hh, Math.max(hh * 0.86, 0.8), m.heat, 3, 1, 0, 0);
-        if (next.fresh.has(n.id)) put(cx, cy, hw + 7 * k, hh + 7 * k, hh, 0, 0, 2, 0, 0);
-      }
+      if (group) put(cx, cy, hw, hh, Math.min(3, hh), 0, 0, 2, 0, 0);
+      else put(cx, cy, hw, hh, Math.min(2, hh), m.heat, 0, 1, 0, 0);
       const el = this.tags.get(n.id);
       if (el) {
         el.style.transform = `translate(${m.x * s + ox}px, ${m.y * s + oy}px)`;
@@ -385,16 +398,17 @@ export class Stage {
       const o = from && t < 1 ? from.edges.get(id) : null;
       const path = o ? e.even.map((p, i) => [mix(o.even[i][0], p[0], t), mix(o.even[i][1], p[1], t)]) : e.path;
       const heat = id === this.lit ? 1 : o ? mix(o.cut, e.cut, t) : e.cut;
-      const r = wire * (from && t < 1 && !o ? t : 1) * (1 + heat * 0.25);
+      const r = heat > 0.5 ? wire : 0.5;
+      const pulse = this.drops || heat > 0.5 ? Math.min(k * 1.2, 1) * (from && t < 1 && !o ? t : 1) : 0;
       now.edges.set(id, { even: o ? path : e.even, cut: heat });
       let at = 0;
       for (let i = 1; i < path.length; i++) {
         const [a, b] = [path[i - 1], path[i]];
-        put(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), r, heat, heat > 0.5 ? 24 * k : 0, 0, at, 0.55);
+        put(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), r, heat, 0, 0, at, pulse);
         at += Math.hypot(b[0] - a[0], b[1] - a[1]) * k;
       }
-      const [x, y] = path.at(-1);
-      put(X(x), Y(y), X(x), Y(y), r * 1.9, heat, heat > 0.5 ? 24 * k : 0, 0, 0, 0);
+      const [[ax, ay], [x, y]] = path.slice(-2);
+      tip(X(ax), Y(ay), X(x), Y(y), heat);
     }
     this.now = now;
     for (const p of this.plus ?? []) p.el.style.transform = `translate(${p.x * s + ox}px, ${p.y * s + oy}px)`;
