@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stratum: live demo coming soon</title>
+<meta name="description" content="Stratum is a layered graph layout engine, written in Blood. A live demo is coming soon.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="drop.png">
+<script>try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
+<script type="module" src="theme.js"></script>
+<link rel="preload" href="fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+<svg class="defs" width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="./"><picture><source srcset="logo.png" media="(prefers-reduced-motion: reduce)"><img src="logo.gif" width="800" height="200" alt="Stratum"></picture><img class="still" src="logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Links"><a href="https://github.com/tanishq-kumar/stratum">github</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<main>
+  <h1><span class="stamp">coming soon</span></h1>
+  <p class="lead">Stratum is a layered graph layout engine, written in Blood.<br>
+    a live demo you can play with is on its way to this page.</p>
+  <figure>
+<svg class="wide" viewBox="0 0 574 244" width="574" height="244" role="img" aria-label="A graph laid out by Stratum: version 0.2.0 leads to stable edits, wire routing, the playground and model graphs, and all four lead to the live demo.">
+  <path class="wire" d="M100 122H121.6V26H172"/>
+  <path class="wire" d="M348 26H376.8V122H420"/>
+  <path class="wire" d="M100 122H136V90H172"/>
+  <path class="wire" d="M348 90H391.2V122H420"/>
+  <path class="wire" d="M100 122H150.4V154H172"/>
+  <path class="wire" d="M348 154H369.6V122H420"/>
+  <path class="wire" d="M100 122H128.8V218H172"/>
+  <path class="wire" d="M348 218H384V122H420"/>
+  <path class="drop" pathLength="100" style="--at:0.0s" d="M100 122H121.6V26H172"/>
+  <path class="drop" pathLength="100" style="--at:1.4s" d="M348 26H376.8V122H420"/>
+  <path class="drop" pathLength="100" style="--at:0.7s" d="M100 122H136V90H172"/>
+  <path class="drop" pathLength="100" style="--at:2.1s" d="M348 90H391.2V122H420"/>
+  <path class="drop" pathLength="100" style="--at:1.4s" d="M100 122H150.4V154H172"/>
+  <path class="drop" pathLength="100" style="--at:2.8s" d="M348 154H369.6V122H420"/>
+  <path class="drop" pathLength="100" style="--at:2.1s" d="M100 122H128.8V218H172"/>
+  <path class="drop" pathLength="100" style="--at:3.5s" d="M348 218H384V122H420"/>
+  <g><rect x="4" y="100" width="96" height="44" rx="2"/><text x="52" y="122">v0.2.0</text></g>
+  <g><rect x="172" y="4" width="176" height="44" rx="2"/><text x="260" y="26">stable edits</text></g>
+  <g><rect x="172" y="68" width="176" height="44" rx="2"/><text x="260" y="90">wire routing</text></g>
+  <g><rect x="172" y="132" width="176" height="44" rx="2"/><text x="260" y="154">playground</text></g>
+  <g><rect x="172" y="196" width="176" height="44" rx="2"/><text x="260" y="218">model graphs</text></g>
+  <g class="soon"><rect x="420" y="100" width="150" height="44" rx="2"/><text x="495" y="122">live demo</text></g>
+</svg>
+<svg class="narrow" viewBox="0 0 330 210" width="330" height="210" role="img" aria-label="A graph laid out by Stratum: version 0.2.0 leads to stable edits, wire routing, the playground and model graphs, and all four lead to the live demo.">
+  <path class="wire" d="M74 105H81.2V24H98"/>
+  <path class="wire" d="M230 24H239.6V105H254"/>
+  <path class="wire" d="M74 105H86V78H98"/>
+  <path class="wire" d="M230 78H244.4V105H254"/>
+  <path class="wire" d="M74 105H90.8V132H98"/>
+  <path class="wire" d="M230 132H237.2V105H254"/>
+  <path class="wire" d="M74 105H83.6V186H98"/>
+  <path class="wire" d="M230 186H242V105H254"/>
+  <path class="drop" pathLength="100" style="--at:0.0s" d="M74 105H81.2V24H98"/>
+  <path class="drop" pathLength="100" style="--at:1.4s" d="M230 24H239.6V105H254"/>
+  <path class="drop" pathLength="100" style="--at:0.7s" d="M74 105H86V78H98"/>
+  <path class="drop" pathLength="100" style="--at:2.1s" d="M230 78H244.4V105H254"/>
+  <path class="drop" pathLength="100" style="--at:1.4s" d="M74 105H90.8V132H98"/>
+  <path class="drop" pathLength="100" style="--at:2.8s" d="M230 132H237.2V105H254"/>
+  <path class="drop" pathLength="100" style="--at:2.1s" d="M74 105H83.6V186H98"/>
+  <path class="drop" pathLength="100" style="--at:3.5s" d="M230 186H242V105H254"/>
+  <g><rect x="4" y="85" width="70" height="40" rx="2"/><text x="39" y="105">v0.2.0</text></g>
+  <g><rect x="98" y="4" width="132" height="40" rx="2"/><text x="164" y="24">stable edits</text></g>
+  <g><rect x="98" y="58" width="132" height="40" rx="2"/><text x="164" y="78">wire routing</text></g>
+  <g><rect x="98" y="112" width="132" height="40" rx="2"/><text x="164" y="132">playground</text></g>
+  <g><rect x="98" y="166" width="132" height="40" rx="2"/><text x="164" y="186">model graphs</text></g>
+  <g class="soon"><rect x="254" y="85" width="72" height="40" rx="2"/><text x="290" y="105">demo</text></g>
+</svg>
+  <figcaption>laid out by Stratum</figcaption>
+  </figure>
+  <p class="lead">you can use the engine today:</p>
+  <ul class="install">
+    <li><a href="https://www.npmjs.com/package/stratum-layout">js</a> <code>npm install stratum-layout</code></li>
+    <li><a href="https://pypi.org/project/strtm/">python</a> <code>pip install strtm</code></li>
+    <li><a href="https://github.com/tanishq-kumar/stratum#4-blood-package-stratum_core">blood</a> <code>stratum_core</code></li>
+  </ul>
+</main>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li></ul>
+</footer>
+</body>
+</html>

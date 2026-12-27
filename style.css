@@ -1,0 +1,70 @@
+/* Follows blood-lang.org: grey on black, and red only for what matters. */
+@font-face { font-family: "OpenMono Kinky"; font-weight: 400; src: url(fonts/openmono-kinky-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "OpenMono Kinky"; font-weight: 700; src: url(fonts/openmono-brand-700.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "OpenMono Cond"; font-weight: 500; src: url(fonts/openmono-cond-500.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --ground: #0a0a0a; --panel: #131211; --line: #343230; --dim: #a2a2a2; --faint: #898989; --soft: #c6c3bc; --ink: #fff; --red: #dc1f3a; --hot: #ff4258;
+  --text: #e6e4e0; --off: #6f6c67; --rule: #4a4845; --tint: #dc1f3a1f; --str: #d6c48c;
+  --gutter: clamp(16px, 4vw, 48px);
+}
+/* The same page on paper, with a still logo. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f7f5f0; --panel: #eeebe3; --line: #cbc6bb; --dim: #5a564f; --faint: #6b675f; --soft: #3b3833; --ink: #000; --red: #c8102e; --hot: #c8102e;
+  --text: #1c1a17; --off: #a19c92; --rule: #b5b0a5; --tint: #c8102e14; --str: #7a5600;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); scroll-behavior: smooth; }
+body { color: var(--ink); font: clamp(15px, 14px + 0.1vw, 16px)/1.65 "OpenMono Kinky", ui-monospace, "SF Mono", Menlo, monospace; max-width: calc(1280px + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+::selection { background: var(--red); color: #fff; }
+:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--hot); text-decoration: none; &:hover { color: var(--ink); } }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 0 32px; padding-top: 40px; }
+#theme { padding: 6px; margin: -2px -6px 0 -6px; border: 0; background: none; & i { display: block; background-position: -140px 0; } &:hover i { translate: 0 -2px; } }
+[data-theme="light"] #theme i { background-position: -160px 0; }
+.brand { display: block; margin-left: -11px; & img { display: block; width: 400px; max-width: 100%; height: auto; } }
+:root:not([data-theme="light"]) .brand .still, [data-theme="light"] .brand picture { display: none; }
+nav { display: flex; gap: 24px; & a { color: var(--faint); padding: 4px 0; } & a:hover, & [aria-current] { color: var(--ink); } }
+
+.stamp {
+  position: relative; z-index: 0; padding: 0 0.5ch; color: var(--ground); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  &::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; border-radius: 2px; background: var(--red); filter: url(#ink); }
+}
+main { display: grid; justify-items: start; gap: 28px; padding: 24px 0 clamp(56px, 7vw, 96px); }
+h1 { font-size: clamp(30px, 6vw, 52px); line-height: 1.2; }
+.lead { max-width: 68ch; color: var(--text); line-height: 1.75; }
+.icon { display: block; width: 20px; height: 20px; background: url(icons.png); image-rendering: pixelated; transition: translate 0.1s; }
+
+figure { margin: 12px 0; max-width: 100%; & svg { display: block; max-width: 100%; height: auto; } }
+figcaption { margin-top: 12px; color: var(--faint); font-size: 14px; }
+.wire, .drop { fill: none; stroke: var(--rule); stroke-width: 2; stroke-linejoin: round; }
+/* Drops run to the four parts, then on to the demo. */
+.drop { stroke: var(--red); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 5 200; stroke-dashoffset: 6; animation: run 5.6s linear var(--at) infinite both; }
+@keyframes run { 0% { stroke-dashoffset: 6; } 25%, 100% { stroke-dashoffset: -101; } }
+rect { fill: var(--panel); stroke: var(--line); }
+text { fill: var(--soft); font-size: 15px; text-anchor: middle; dominant-baseline: central; }
+.soon { & rect { fill: var(--red); stroke: none; filter: url(#ink); } & text { fill: var(--ground); font-weight: 700; } }
+.narrow { display: none; }
+
+.install { padding: 0; list-style: none; line-height: 2; & a { display: inline-block; width: 8ch; } & code { font: inherit; color: var(--text); overflow-wrap: anywhere; } }
+footer {
+  display: grid; justify-items: center; gap: 14px; padding: clamp(8px, 2vw, 32px) 0 40px; color: var(--faint); font-size: 14px; text-align: center;
+  & a { color: var(--soft); &:hover { color: var(--hot); } } & .blood { color: var(--hot); &:hover { color: var(--ink); } }
+  & ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; padding: 0; list-style: none; } & li + li::before { content: "·"; margin: 0 1ch; color: var(--faint); }
+}
+.mark { padding: 8px; & img { display: block; image-rendering: pixelated; transition: translate 0.2s; } &:hover img { translate: 0 4px; } [data-theme="light"] &:hover img { translate: none; } }
+
+@media (max-width: 700px) {
+  header { position: relative; flex-direction: column; flex-wrap: nowrap; padding: 24px 0 12px; }
+  .brand { width: min(340px, 100% - 36px); margin-left: -9px; }
+  #theme { position: absolute; right: 0; top: 28px; margin: 0 -6px 0 0; }
+  footer li:first-child { flex-basis: 100%; }
+  footer li:nth-child(2)::before { display: none; }
+  .wide { display: none; }
+  .narrow { display: block !important; & text { font-size: 13px; } }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .drop { display: none; } }
