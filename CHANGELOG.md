@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0.post1] - 2026-12-27
+
+### Changed
+
+- The PyPI page has its own README, only about Python. This is a Python-only release, with the same code as 0.2.0.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added

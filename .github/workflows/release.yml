@@ -35,7 +35,8 @@ jobs:
 
           python = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"]
           js = json.loads(pathlib.Path("packages/js/package.json").read_text())["version"]
-          if python != js:
+          # A .postN release only changes the Python package.
+          if re.sub(r"\.post\d+$", "", python) != js:
               sys.exit(f"::error::pyproject.toml has {python}, package.json has {js}")
           if os.environ["GITHUB_REF_TYPE"] == "tag" and os.environ["GITHUB_REF_NAME"] != f"v{python}":
               sys.exit(f"::error::tag {os.environ['GITHUB_REF_NAME']} does not match version {python}")
@@ -307,6 +308,7 @@ jobs:
           files: dist/*
           fail_on_unmatched_files: true
           prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '.post') }}
 
   publish-pypi:
     name: Publish to PyPI
@@ -333,7 +335,7 @@ jobs:
     needs: release
     # Off until the repository variable NPM_PUBLISH is set to true.
     # Trusted publishing only works once the package exists, so the first version is published by hand.
-    if: github.ref_type == 'tag' && vars.NPM_PUBLISH == 'true' && !contains(github.ref_name, '-')
+    if: github.ref_type == 'tag' && vars.NPM_PUBLISH == 'true' && !contains(github.ref_name, '-') && !contains(github.ref_name, '.post')
     runs-on: ubuntu-latest
     environment: npm
     permissions:
