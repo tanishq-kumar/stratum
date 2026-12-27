@@ -15,7 +15,7 @@ body { color: var(--bone); font: 16px/1.55 "Geist Mono", ui-monospace, monospace
 :focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
 a { color: var(--pink); text-underline-offset: 0.2em; }
 
-header { display: flex; justify-content: space-between; align-items: center; padding: 18px var(--edge); }
+header { padding: 24px var(--edge) 18px; }
 .brand { color: var(--bone); font: 900 20px "Montserrat", sans-serif; text-decoration: none; }
 #problem { margin: 24px var(--edge); max-width: 60ch; }
 
@@ -33,7 +33,20 @@ em { font-style: normal; color: var(--red); }
 .box { font-family: "Montserrat", sans-serif; font-weight: 700; color: var(--black); background: none; border: 0; padding: 0; border-radius: 999px; }
 button.box { cursor: pointer; }
 .group { place-items: start; padding: 0.4em 0.8em; color: var(--pink); }
+.add {
+  width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0 !important; border: 2px solid var(--black); border-radius: 50%; cursor: pointer;
+  background: var(--bone); color: var(--black); font: 900 18px/1 "Montserrat", sans-serif;
+  &:hover { background: var(--pink); }
+  &::after { content: ""; position: absolute; inset: -5px; }
+  .moving & { visibility: hidden; }
+}
 #own, #memory { min-width: 0; }
+#own { touch-action: pan-y; cursor: grab; }
+#own.zoomed { touch-action: none; }
+#own.dragging { cursor: grabbing; }
+#own .labels { pointer-events: none; }
+#own:focus-visible { outline-offset: -3px; }
+.tools { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; }
 
 .bar { padding: 22px var(--edge) 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: center; }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border: 0; padding: 0; }
@@ -42,7 +55,7 @@ button.box { cursor: pointer; }
 .count strong { font: 900 clamp(44px, 6vw, 80px)/1 "Montserrat", sans-serif; font-variant-numeric: tabular-nums; }
 .count span { color: var(--pink); }
 
-button:not(.box) {
+button:not(.box, .add) {
   min-height: 44px; padding: 0 20px; border: 2px solid var(--red); border-radius: 999px; cursor: pointer;
   background: var(--red); color: var(--black); font: 700 16px "Montserrat", sans-serif;
   &:hover { background: var(--pink); border-color: var(--pink); }
@@ -50,6 +63,9 @@ button:not(.box) {
   &:disabled { opacity: 0.45; cursor: not-allowed; }
   &.quiet { background: none; color: var(--bone); border-color: var(--deep); }
   &.quiet:hover { border-color: var(--pink); }
+  &.round { width: 44px; padding: 0; font-size: 22px; }
+  .tools &.quiet { background: var(--black); }
+  &[hidden] { display: none; }
 }
 .switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .switch input {

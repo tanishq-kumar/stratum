@@ -12,8 +12,7 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="https://github.com/tanishq-kumar/stratum">stratum</a>
-  <button id="pause" class="quiet" type="button">Pause motion</button>
+  <a class="brand" href="https://github.com/tanishq-kumar/stratum">STRATUM</a>
 </header>
 <main>
   <p id="problem" hidden>The demo could not start. It needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
@@ -29,6 +28,7 @@
         <button id="add" type="button">Add a step</button>
         <button id="reset" class="quiet" type="button">Start over</button>
         <label class="switch"><input id="remember" type="checkbox" role="switch"> Remember the last layout</label>
+        <label class="switch"><input id="plus" type="checkbox" role="switch"> Show + on wires</label>
       </div>
       <p class="count"><strong id="swapped">0</strong> <span id="swapped-label">pairs swapped places</span></p>
       <p class="status" id="memory-status" role="status"></p>
@@ -67,7 +67,15 @@
           <button class="quiet" type="button" data-sample="10k">10,000 nodes</button>
         </div>
       </div>
-      <div class="stage" id="own"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Your graph"></div></div>
+      <div class="stage" id="own" tabindex="0" role="group" aria-label="Your graph. Arrow keys move it, plus and minus zoom.">
+        <canvas aria-hidden="true"></canvas><div class="labels"></div>
+        <div class="tools">
+          <button id="refresh" type="button" hidden>New graph</button>
+          <button id="fit" class="quiet" type="button" hidden>Show all</button>
+          <button id="zoom-out" class="quiet round" type="button" aria-label="Zoom out">&minus;</button>
+          <button id="zoom-in" class="quiet round" type="button" aria-label="Zoom in">+</button>
+        </div>
+      </div>
     </div>
     <div class="bar">
       <p class="count"><strong id="ms">0</strong> <span>ms to lay out</span></p>
