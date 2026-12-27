@@ -1,5 +1,5 @@
-/** Zoom and drag with a mouse, a finger, or the keyboard. `ontap` gets the place of a click that did not drag. */
-export function explore(stage, { ontap } = {}) {
+/** Zoom and drag with a mouse, a finger, or the keyboard. `ontap` gets the place of a click that did not drag. `grab` can take a press for itself. */
+export function explore(stage, { ontap, grab } = {}) {
   const { root } = stage;
   const $ = (s) => root.querySelector(s);
   const points = new Map();
@@ -9,6 +9,7 @@ export function explore(stage, { ontap } = {}) {
   root.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".tools")) { active = true; return; }
     active = true;
+    if (!points.size && grab?.(e, ...at(e))) return;
     moved = points.size ? Infinity : 0;
     root.setPointerCapture(e.pointerId);
     points.set(e.pointerId, at(e));
@@ -40,7 +41,7 @@ export function explore(stage, { ontap } = {}) {
     const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     stage.zoom(Math.exp(-Math.min(Math.max(step, -120), 120) * (e.ctrlKey ? 0.01 : 0.0025)), ...at(e));
   }, { passive: false });
-  root.addEventListener("dblclick", (e) => { if (!e.target.closest(".tools")) stage.zoom(2.5, ...at(e)); });
+  root.addEventListener("dblclick", (e) => { if (!e.target.closest(".tools, .box")) stage.zoom(2.5, ...at(e)); });
   root.addEventListener("keydown", (e) => {
     const move = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
     if (e.target !== root || e.ctrlKey || e.metaKey) return;
@@ -56,7 +57,8 @@ export function explore(stage, { ontap } = {}) {
   $("#fit").addEventListener("click", () => { stage.look(1, 0, 0); root.focus({ preventScroll: true }); });
   const seen = stage.onview;
   stage.onview = (view) => {
-    $("#fit").hidden = view.z === 1;
+    $("#fit").disabled = view.z === 1;
+    $("#level").textContent = `${Math.max(1, Math.round(stage.fit * view.z * 100))}%`;
     root.classList.toggle("zoomed", view.z > 1);
     seen?.(view);
   };

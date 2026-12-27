@@ -14,33 +14,37 @@
 <svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <header>
   <a class="brand" href="index.html"><picture><source srcset="logo.png" media="(prefers-reduced-motion: reduce)"><img src="../docs/media/logo.gif" width="800" height="200" alt="Stratum"></picture></a>
-  <nav aria-label="Pages"><a href="index.html">demo</a><a href="models.html" aria-current="page">model graphs</a><a href="https://github.com/tanishq-kumar/stratum">github</a></nav>
+  <nav aria-label="Pages"><a href="index.html#playground">playground</a><a href="models.html" aria-current="page">model graphs</a><a href="https://github.com/tanishq-kumar/stratum">github</a></nav>
 </header>
 <main>
   <p id="problem" hidden>this page could not start. it needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
-  <section class="band" aria-labelledby="h-models">
-    <div class="rail">
+  <section class="play" aria-labelledby="h-models">
+    <div class="head">
       <h1 id="h-models">Model graphs</h1>
-      <fieldset class="list" id="named"><legend>models</legend></fieldset>
-      <fieldset class="list" id="bench"><legend>benchmarks</legend></fieldset>
+      <form id="find" role="search">
+        <label class="unseen" for="query">Find a box</label>
+        <input id="query" type="text" role="combobox" aria-expanded="false" aria-controls="options" aria-autocomplete="list" placeholder="find a box" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="key" type="submit">next</button>
+        <ul id="options" role="listbox" aria-label="Suggestions" hidden></ul>
+      </form>
     </div>
-    <div class="body">
-      <div class="head">
-        <p class="try">every box is one operation. <span>click one to see what it reads and feeds.</span></p>
-        <form id="find" role="search"><label class="unseen" for="query">Find a box</label><input id="query" type="search" placeholder="find a box" autocomplete="off" spellcheck="false"><button class="key" type="submit">next</button></form>
-      </div>
+    <div class="picker">
+      <fieldset id="named"><legend>models</legend></fieldset>
+      <fieldset id="bench"><legend>benchmarks</legend></fieldset>
+    </div>
+    <p class="try">every box is one operation. <span>click one to see what it reads and feeds.</span></p>
       <div class="stage" id="model" tabindex="0" role="group" aria-label="Model graph. Arrow keys move it, plus and minus zoom.">
         <canvas aria-hidden="true"></canvas><div class="labels"></div>
-        <div class="tools">
-          <button id="fit" class="key" type="button" hidden>show all</button>
-          <button id="zoom-out" class="key square" type="button" aria-label="Zoom out">&minus;</button>
-          <button id="zoom-in" class="key square" type="button" aria-label="Zoom in">+</button>
+        <div class="tools" role="group" aria-label="Zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+          <span id="level">100%</span>
+          <button id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 12 12"><path d="M1 6h10M6 1v10"/></svg></button>
+          <button id="fit" type="button" aria-label="Show the whole graph" title="show the whole graph"><svg viewBox="0 0 12 12"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg></button>
         </div>
       </div>
       <label class="along"><span class="unseen">Move along the graph</span><input id="along" type="range" min="0" max="1000" value="0"><output id="where"></output></label>
       <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="status" role="status"></span></p>
       <p class="note" id="note"></p>
-    </div>
   </section>
 </main>
 <footer><p>MIT · <a href="https://github.com/tanishq-kumar/stratum">github</a> · written in <a href="https://blood-lang.org/">Blood</a></p></footer>

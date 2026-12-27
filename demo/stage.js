@@ -43,7 +43,7 @@ function round(path, radius) {
 
 export class Stage {
   /** `root` holds a canvas and the element for the labels. */
-  constructor(root, { onpick, onadd, onview, wire = 2.6, drops = true } = {}) {
+  constructor(root, { onpick, onadd, onview, wire = 2.6, drops = true, grid = 0, foot = 0 } = {}) {
     this.root = root;
     this.labels = root.querySelector(".labels");
     this.onpick = onpick;
@@ -52,6 +52,8 @@ export class Stage {
     this.view = { z: 1, x: 0, y: 0 };
     this.wire = wire;
     this.drops = drops;
+    this.foot = foot; // room above and below for the zoom control
+    this.grid = grid; // space between the dots of the paper
     this.type = 15; // size of the names in the boxes
     this.time = 4;
     this.now = null;
@@ -139,6 +141,32 @@ export class Stage {
       if (x >= n.x && x <= n.x + n.width && y >= n.y && y <= n.y + n.height && !this.next.groups.has(n.id)) return n;
     }
     return null;
+  }
+
+  /** The id of the edge drawn at a place of the stage. */
+  wireAt(px, py, near = 12) {
+    const p = [(px - this.ox) / this.s, (py - this.oy) / this.s];
+    let best = null;
+    let least = near / this.s;
+    for (const [id, { path }] of this.next.edges) {
+      for (let i = 1; i < path.length; i++) {
+        const [a, b] = [path[i - 1], path[i]];
+        const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+        const t = Math.min(Math.max(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0), 1);
+        const d = Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t);
+        if (d < least) [least, best] = [d, id];
+      }
+    }
+    return best;
+  }
+
+  /** Marks one node as selected, one as a target, and lights one edge. */
+  point({ node = null, target = null, edge = null } = {}) {
+    this.next.heat = new Map([[target, 0.5], [node, 1]].filter(([id]) => id));
+    this.lit = edge;
+    for (const [id, el] of this.tags) this.mark(el, id);
+    this.dirty = true;
+    this.kick();
   }
 
   /** Puts a node in the middle, close enough to read it. */
@@ -245,14 +273,14 @@ export class Stage {
   /** The scale that shows the whole graph. */
   get fit() {
     const [x0, y0, x1, y1] = this.next?.box ?? [0, 0, 1, 1];
-    return Math.min((this.w - 2 * this.pad) / (x1 - x0), (this.h - 2 * this.pad) / (y1 - y0), 1.3);
+    return Math.min((this.w - 2 * this.pad) / (x1 - x0), (this.h - 2 * this.pad - 2 * this.foot) / (y1 - y0), 1.3);
   }
 
   /** How far the view can move to each side at a zoom. */
   reach(z = this.view.z) {
     const [x0, y0, x1, y1] = this.next.box;
     const s = this.fit * z;
-    return [Math.max(0, ((x1 - x0) * s + 2 * this.pad - this.w) / 2), Math.max(0, ((y1 - y0) * s + 2 * this.pad - this.h) / 2)];
+    return [Math.max(0, ((x1 - x0) * s + 2 * this.pad - this.w) / 2), Math.max(0, ((y1 - y0) * s + 2 * this.pad + 2 * this.foot - this.h) / 2)];
   }
 
   look(z, x, y) {
@@ -309,7 +337,7 @@ export class Stage {
       this.build(ease(t));
     } else if (this.dirty) this.build(1);
     this.root.classList.toggle("moving", this.moving);
-    this.liquid.draw(this.time);
+    this.liquid.draw(this.time, Math.round(this.grid / this.dot));
     if (this.moving || !calm.matches) this.kick();
     else this.last = null;
   }
@@ -321,7 +349,7 @@ export class Stage {
     const { pad } = this;
     const [bw, bh] = [box[2] - box[0], box[3] - box[1]];
     const v = this.view;
-    const s = Math.min((this.w - 2 * pad) / bw, (this.h - 2 * pad) / bh, 1.3) * v.z;
+    const s = Math.min((this.w - 2 * pad) / bw, (this.h - 2 * pad - 2 * this.foot) / bh, 1.3) * v.z;
     const ox = (this.w - bw * s) / 2 - box[0] * s + v.x;
     const oy = (this.h - bh * s) / 2 - box[1] * s + v.y;
     Object.assign(this, { s, ox, oy });
@@ -413,5 +441,6 @@ export class Stage {
     this.now = now;
     for (const p of this.plus ?? []) p.el.style.transform = `translate(${p.x * s + ox}px, ${p.y * s + oy}px)`;
     this.liquid.upload(this.data, c);
+    this.onbuild?.();
   }
 }

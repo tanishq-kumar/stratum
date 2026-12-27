@@ -24,11 +24,6 @@ precision highp float;
 in vec2 p; flat in vec4 s; flat in vec4 l; flat in vec2 a;
 uniform float time;
 out vec4 o; // height of the liquid, how red it is, nothing, flat tone
-float hash(vec2 q) { q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
-float noise(vec2 q) {
-  vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
-}
 float dome(float d, float r) { float k = 1.0 - clamp(-d / r, 0.0, 1.0); return sqrt(1.0 - k * k) * r; }
 void main() {
   if (l.w < 0.5) {
@@ -53,12 +48,12 @@ void main() {
   float line = d < 0.0 && d > -1.0 ? 1.0 : 0.0;
   if (l.w > 1.5) { o = vec4(0, 0, 0, line * 0.30); return; }
   if (s.w < 4.0) { o = vec4(0, l.y > 0.3 ? 1.0 : 0.0, 0, d < 0.4 ? 0.62 : 0.0); return; }
-  // A stamp has slightly rough edges, like ink on paper.
   float stamp = clamp(l.y * 2.0 - 1.0, 0.0, 1.0);
-  d += (noise(c * 0.22 + s.zw) - 0.5) * 0.7 * stamp;
   if (d >= 0.0) { o = vec4(0); return; }
   float edge = clamp(l.y * 2.0, 0.0, 1.0);
-  o = vec4(0, max(stamp, line * edge), 0, max(mix(0.17, 0.60, stamp), line * mix(0.34, 0.60, edge)));
+  // Light from above leaves a grain in the lower half.
+  float grain = 0.17 + 0.14 * pow(clamp((c.y / s.w + 0.7) / 1.7, 0.0, 1.0), 1.5);
+  o = vec4(0, max(stamp, line * edge), 0, max(mix(grain, 0.60, stamp), line * mix(0.34, 0.60, edge)));
 }`;
 
 const FULL = `#version 300 es
@@ -67,7 +62,7 @@ void main() { gl_Position = vec4(corner * 2.0 - 1.0, 0, 1); }`;
 
 const INKS = `#version 300 es
 precision highp float;
-uniform sampler2D field; uniform vec2 size; uniform vec3 grey[6]; uniform vec3 red[6];
+uniform sampler2D field; uniform vec2 size; uniform vec3 grey[6]; uniform vec3 red[6]; uniform float grid;
 out vec4 o;
 const float STOP[6] = float[6](0.03, 0.17, 0.34, 0.60, 0.88, 1.08);
 vec4 at(vec2 q) { return texture(field, q / size); }
@@ -83,6 +78,7 @@ void main() {
   vec2 q = gl_FragCoord.xy;
   vec4 f = at(q);
   float tone = max(f.a, 0.03);
+  if (grid > 0.0 && f.a < 0.03 && all(lessThan(mod(vec2(q.x, size.y - q.y), grid), vec2(2)))) tone = 0.34;
   if (f.r > 0.0) {
     vec2 k = vec2(high(q + vec2(1, 0)) - high(q - vec2(1, 0)), high(q + vec2(0, 1)) - high(q - vec2(0, 1))) * 0.5;
     vec3 m = normalize(vec3(-k * 0.9, 1));
@@ -130,7 +126,7 @@ export class Liquid {
     this.screen = program(gl, FULL, INKS);
     const at = (p, ...names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.u1 = at(this.shapes, "size", "time");
-    this.u2 = at(this.screen, "size", "grey", "red");
+    this.u2 = at(this.screen, "size", "grey", "red", "grid");
     const corner = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corner);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -168,7 +164,7 @@ export class Liquid {
     this.count = count;
   }
 
-  draw(time) {
+  draw(time, grid = 0) {
     const gl = this.gl;
     if (gl.isContextLost()) return;
     gl.viewport(0, 0, this.w, this.h);
@@ -185,6 +181,7 @@ export class Liquid {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.useProgram(this.screen);
     gl.uniform2f(this.u2.size, this.w, this.h);
+    gl.uniform1f(this.u2.grid, grid);
     gl.uniform3fv(this.u2.grey, GREY.flat().map((v) => v / 255));
     gl.uniform3fv(this.u2.red, RED.flat().map((v) => v / 255));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

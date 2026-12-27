@@ -78,14 +78,17 @@ async function open(id) {
     ? `${model.about} drawn from the published design, with one box for each main operation.`
     : "one of the graphs in the README benchmark. it comes from layerd and has no names, so the boxes are numbered.";
   describe();
+  collect();
+  box.value = "";
 }
 
 function find(text) {
   const query = text.trim().toLowerCase();
   if (!query) { light(null); return; }
   if (found?.query !== query || found.model !== current) {
+    const exact = names.some((o) => o.name === query);
     const boxes = result.nodes.filter((n) => !stage.next.groups.has(n.id));
-    const hits = boxes.filter((n) => (current.graph.names ? label(n.id).includes(query) || (n.parentId && label(n.parentId) === query) : n.id === query));
+    const hits = boxes.filter((n) => (current.graph.names ? (exact ? label(n.id) === query : label(n.id).includes(query)) || (n.parentId && label(n.parentId) === query) : n.id === query));
     const axis = narrow.matches ? "y" : "x";
     found = { query, model: current, hits: hits.sort((a, b) => a[axis] - b[axis]), at: -1 };
   }
@@ -96,6 +99,61 @@ function find(text) {
   light(n);
   $("#status").textContent = `${count(found.at + 1)} of ${count(found.hits.length)}. ${$("#status").textContent}`;
 }
+
+// Suggestions: the names in this graph, with how often each one appears.
+const box = $("#query");
+const menu = $("#options");
+let names = [];
+let at = -1;
+function collect() {
+  const { graph } = current;
+  const seen = new Map();
+  if (graph.names) for (const [id, name] of graph.names) seen.set(name, { n: (seen.get(name)?.n ?? 0) + 1, group: id.startsWith("group ") });
+  names = graph.names ? [...seen].map(([name, { n, group }]) => ({ name, note: group ? "block" : `${n}` })).sort((a, b) => (a.note === "block") - (b.note === "block") || b.note - a.note || 0)
+    : graph.nodes.map((n) => ({ name: n.id, note: "" }));
+}
+function suggest() {
+  const query = box.value.trim().toLowerCase();
+  const starts = names.filter((o) => o.name.startsWith(query));
+  const list = [...starts, ...names.filter((o) => query && !starts.includes(o) && o.name.includes(query))].slice(0, 8);
+  at = -1;
+  menu.replaceChildren(...list.map(({ name, note }, i) => {
+    const li = Object.assign(document.createElement("li"), { id: `o-${i}`, role: "option", ariaSelected: "false" });
+    const from = query ? name.indexOf(query) : 0;
+    const hit = document.createElement("b");
+    hit.textContent = name.slice(from, from + query.length);
+    const text = document.createElement("span");
+    text.append(name.slice(0, from), hit, name.slice(from + query.length));
+    const small = document.createElement("small");
+    small.textContent = note === "block" || !note ? note : `x${note}`;
+    li.append(text, small);
+    li.dataset.name = name;
+    li.addEventListener("pointerdown", (e) => { e.preventDefault(); take(name); });
+    return li;
+  }));
+  toggle(list.length > 0);
+}
+function toggle(on) {
+  menu.hidden = !on;
+  box.setAttribute("aria-expanded", String(on));
+  if (!on) box.removeAttribute("aria-activedescendant");
+}
+function take(name) { box.value = name; toggle(false); find(name); }
+box.addEventListener("input", suggest);
+box.addEventListener("focus", suggest);
+box.addEventListener("blur", () => toggle(false));
+box.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { toggle(false); return; }
+  if (e.key === "Enter" && !menu.hidden && at >= 0) { e.preventDefault(); take(menu.children[at].dataset.name); return; }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  e.preventDefault();
+  if (menu.hidden) suggest();
+  const n = menu.children.length;
+  if (!n) return;
+  at = e.key === "ArrowDown" ? (at + 1) % n : (Math.max(at, 0) - 1 + n) % n;
+  [...menu.children].forEach((li, i) => { li.ariaSelected = String(i === at); });
+  box.setAttribute("aria-activedescendant", `o-${at}`);
+});
 
 function choice(model, size) {
   const el = document.createElement("label");
@@ -116,7 +174,7 @@ try {
   await initStratum({ variant: "fast" });
   for (const m of MODELS) { built.set(m.id, m.build()); $("#named").append(choice(m, steps(built.get(m.id)))); }
   for (const m of BENCHMARKS) $("#bench").append(choice(m, m.size));
-  $("#find").addEventListener("submit", (e) => { e.preventDefault(); find($("#query").value); });
+  $("#find").addEventListener("submit", (e) => { e.preventDefault(); toggle(false); find($("#query").value); });
   $("#along").addEventListener("input", (e) => {
     const axis = narrow.matches ? 1 : 0;
     const to = stage.reach()[axis] * (1 - e.target.value / 500);
