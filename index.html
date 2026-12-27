@@ -3,87 +3,153 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stratum: live demo coming soon</title>
-<meta name="description" content="Stratum is a layered graph layout engine, written in Blood. A live demo is coming soon.">
+<title>Stratum: layered graph layout in Blood</title>
+<meta name="description" content="A layered graph layout engine written in Blood. Edit graphs and lay out 10,000 nodes right in your browser. For JavaScript, Python and Blood.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Stratum: layered graph layout in Blood">
+<meta property="og:description" content="A layered graph layout engine written in Blood. Edit graphs and lay out 10,000 nodes right in your browser. For JavaScript, Python and Blood.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0a0a">
-<link rel="icon" href="drop.png">
-<script>try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
 <script type="module" src="theme.js"></script>
 <link rel="preload" href="fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script type="module" src="demo.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "Stratum", "description": "A layered graph layout engine written in Blood. Edit graphs and lay out 10,000 nodes right in your browser. For JavaScript, Python and Blood.", "url": "https://tanishq-kumar.github.io/stratum/", "image": "https://tanishq-kumar.github.io/stratum/card.png", "codeRepository": "https://github.com/tanishq-kumar/stratum", "programmingLanguage": ["Blood", "JavaScript", "Python"], "license": "https://github.com/tanishq-kumar/stratum/blob/main/LICENSE", "author": {"@type": "Person", "name": "Tanishq Kumar", "url": "https://github.com/tanishq-kumar"}}</script>
 </head>
 <body id="top">
-<svg class="defs" width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <header>
-  <a class="brand" href="./"><picture><source srcset="logo.png" media="(prefers-reduced-motion: reduce)"><img src="logo.gif" width="800" height="200" alt="Stratum"></picture><img class="still" src="logo-light.png" width="800" height="200" alt="Stratum"></a>
-  <nav aria-label="Links"><a href="https://github.com/tanishq-kumar/stratum">github</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+  <a class="brand" href="index.html"><picture><source srcset="logo.png" media="(prefers-reduced-motion: reduce)"><img src="logo.gif" width="800" height="200" alt="Stratum"></picture><img class="still" src="logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="index.html#playground">playground</a><a href="models.html">model graphs</a><a href="https://github.com/tanishq-kumar/stratum">github</a><button id="theme" type="button"><i class="icon"></i></button></nav>
 </header>
 <main>
-  <h1><span class="stamp">coming soon</span></h1>
-  <p class="lead">Stratum is a layered graph layout engine, written in Blood.<br>
-    a live demo you can play with is on its way to this page.</p>
-  <figure>
-<svg class="wide" viewBox="0 0 574 244" width="574" height="244" role="img" aria-label="A graph laid out by Stratum: version 0.2.0 leads to stable edits, wire routing, the playground and model graphs, and all four lead to the live demo.">
-  <path class="wire" d="M100 122H121.6V26H172"/>
-  <path class="wire" d="M348 26H376.8V122H420"/>
-  <path class="wire" d="M100 122H136V90H172"/>
-  <path class="wire" d="M348 90H391.2V122H420"/>
-  <path class="wire" d="M100 122H150.4V154H172"/>
-  <path class="wire" d="M348 154H369.6V122H420"/>
-  <path class="wire" d="M100 122H128.8V218H172"/>
-  <path class="wire" d="M348 218H384V122H420"/>
-  <path class="drop" pathLength="100" style="--at:0.0s" d="M100 122H121.6V26H172"/>
-  <path class="drop" pathLength="100" style="--at:1.4s" d="M348 26H376.8V122H420"/>
-  <path class="drop" pathLength="100" style="--at:0.7s" d="M100 122H136V90H172"/>
-  <path class="drop" pathLength="100" style="--at:2.1s" d="M348 90H391.2V122H420"/>
-  <path class="drop" pathLength="100" style="--at:1.4s" d="M100 122H150.4V154H172"/>
-  <path class="drop" pathLength="100" style="--at:2.8s" d="M348 154H369.6V122H420"/>
-  <path class="drop" pathLength="100" style="--at:2.1s" d="M100 122H128.8V218H172"/>
-  <path class="drop" pathLength="100" style="--at:3.5s" d="M348 218H384V122H420"/>
-  <g><rect x="4" y="100" width="96" height="44" rx="2"/><text x="52" y="122">v0.2.0</text></g>
-  <g><rect x="172" y="4" width="176" height="44" rx="2"/><text x="260" y="26">stable edits</text></g>
-  <g><rect x="172" y="68" width="176" height="44" rx="2"/><text x="260" y="90">wire routing</text></g>
-  <g><rect x="172" y="132" width="176" height="44" rx="2"/><text x="260" y="154">playground</text></g>
-  <g><rect x="172" y="196" width="176" height="44" rx="2"/><text x="260" y="218">model graphs</text></g>
-  <g class="soon"><rect x="420" y="100" width="150" height="44" rx="2"/><text x="495" y="122">live demo</text></g>
-</svg>
-<svg class="narrow" viewBox="0 0 330 210" width="330" height="210" role="img" aria-label="A graph laid out by Stratum: version 0.2.0 leads to stable edits, wire routing, the playground and model graphs, and all four lead to the live demo.">
-  <path class="wire" d="M74 105H81.2V24H98"/>
-  <path class="wire" d="M230 24H239.6V105H254"/>
-  <path class="wire" d="M74 105H86V78H98"/>
-  <path class="wire" d="M230 78H244.4V105H254"/>
-  <path class="wire" d="M74 105H90.8V132H98"/>
-  <path class="wire" d="M230 132H237.2V105H254"/>
-  <path class="wire" d="M74 105H83.6V186H98"/>
-  <path class="wire" d="M230 186H242V105H254"/>
-  <path class="drop" pathLength="100" style="--at:0.0s" d="M74 105H81.2V24H98"/>
-  <path class="drop" pathLength="100" style="--at:1.4s" d="M230 24H239.6V105H254"/>
-  <path class="drop" pathLength="100" style="--at:0.7s" d="M74 105H86V78H98"/>
-  <path class="drop" pathLength="100" style="--at:2.1s" d="M230 78H244.4V105H254"/>
-  <path class="drop" pathLength="100" style="--at:1.4s" d="M74 105H90.8V132H98"/>
-  <path class="drop" pathLength="100" style="--at:2.8s" d="M230 132H237.2V105H254"/>
-  <path class="drop" pathLength="100" style="--at:2.1s" d="M74 105H83.6V186H98"/>
-  <path class="drop" pathLength="100" style="--at:3.5s" d="M230 186H242V105H254"/>
-  <g><rect x="4" y="85" width="70" height="40" rx="2"/><text x="39" y="105">v0.2.0</text></g>
-  <g><rect x="98" y="4" width="132" height="40" rx="2"/><text x="164" y="24">stable edits</text></g>
-  <g><rect x="98" y="58" width="132" height="40" rx="2"/><text x="164" y="78">wire routing</text></g>
-  <g><rect x="98" y="112" width="132" height="40" rx="2"/><text x="164" y="132">playground</text></g>
-  <g><rect x="98" y="166" width="132" height="40" rx="2"/><text x="164" y="186">model graphs</text></g>
-  <g class="soon"><rect x="254" y="85" width="72" height="40" rx="2"/><text x="290" y="105">demo</text></g>
-</svg>
-  <figcaption>laid out by Stratum</figcaption>
-  </figure>
-  <p class="lead">you can use the engine today:</p>
-  <ul class="install">
-    <li><a href="https://www.npmjs.com/package/stratum-layout">js</a> <code>npm install stratum-layout</code></li>
-    <li><a href="https://pypi.org/project/strtm/">python</a> <code>pip install strtm</code></li>
-    <li><a href="https://github.com/tanishq-kumar/stratum#4-blood-package-stratum_core">blood</a> <code>stratum_core</code></li>
-  </ul>
+  <section class="hero" aria-labelledby="h-top">
+    <h1 id="h-top" class="unseen">Stratum, a layered graph layout engine written in Blood</h1>
+    <p class="lead">a layered graph layout engine, written in Blood.<br>
+      <a class="stamp" href="#edits">keeps the order</a> when you edit. <a class="stamp" href="#routing">routes around</a> your boxes.<br>
+      lays out <a class="stamp" href="#playground">10,000 nodes</a> in this browser, in milliseconds.</p>
+    <fieldset class="tabs"><legend class="unseen">Install with</legend>
+      <label><input type="radio" name="install" value="npm install stratum-layout" checked>js</label>
+      <label><input type="radio" name="install" value="pip install strtm">python</label>
+      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.0 --path packages/stratum_core --caps Scheduler">blood</label>
+    </fieldset>
+    <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
+    <p class="links"><a href="models.html">see the graphs of GPT-2, Llama 3 and more</a></p>
+    <p id="problem" hidden>this page could not start. it needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
+  </section>
+
+  <section class="band" id="edits" aria-labelledby="h-memory">
+    <div class="rail">
+      <h2 id="h-memory">Stable edits</h2>
+      <p>a new step can make boxes you already know trade places.</p>
+      <p>pass the last layout as <code>previous</code> and they keep their order.</p>
+      <p>you can click 126 pairs of boxes at the start. from scratch, 35 of them swap boxes. with <code>previous</code>, none do.</p>
+    </div>
+    <div class="body">
+      <div class="head">
+        <fieldset class="tabs"><legend class="unseen">Layout</legend>
+          <label><input type="radio" name="mode" checked>from scratch<b id="n-scratch" hidden></b></label>
+          <label><input type="radio" name="mode" id="remember">with previous<b id="n-previous" hidden></b></label>
+        </fieldset>
+        <div class="actions" role="group" aria-label="Edit the pipeline">
+          <button id="add" type="button"><i class="icon plus"></i>add a step</button>
+          <label><input id="plus" type="checkbox" role="switch"><i class="switch"></i>show +</label>
+          <button id="reset" type="button" disabled><i class="icon loop"></i>start over</button>
+        </div>
+      </div>
+      <p class="try">a build pipeline. <span id="memory-hint">click two boxes to add a step between them.</span></p>
+      <div class="stage" id="memory"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Build pipeline"></div></div>
+      <p class="result"><strong id="swapped">0 swapped</strong> <span id="memory-status" role="status"></span></p>
+      <pre class="code"><code id="code"></code></pre>
+    </div>
+  </section>
+
+  <section class="band" id="routing" aria-labelledby="h-wires">
+    <div class="rail">
+      <h2 id="h-wires">Wire routing</h2>
+      <p>v0.2.0 takes wires around boxes and groups they do not belong to.</p>
+    </div>
+    <div class="body">
+      <div class="head">
+        <fieldset class="tabs"><legend class="unseen">Version</legend>
+          <label><input type="radio" name="version" id="v-old" checked>v0.1.2</label>
+          <label><input type="radio" name="version" id="v-new">v0.2.0</label>
+        </fieldset>
+      </div>
+      <p class="try">a web shop, with groups inside groups. <span>compare the two versions.</span></p>
+      <div class="stage" id="wires"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Web shop"></div></div>
+      <p class="result" role="status"><strong id="cut">0</strong> <span>wires cut through a box.</span></p>
+      <p class="note">v0.1.2 is a saved layout. v0.2.0 runs in your browser.</p>
+    </div>
+  </section>
+
+  <section class="play" id="playground" aria-labelledby="h-own">
+    <div class="head">
+      <h2 id="h-own">Playground</h2>
+      <fieldset class="tabs"><legend class="unseen">Examples</legend>
+        <label><input type="radio" name="sample" data-sample="attention" checked>attention</label>
+        <label><input type="radio" name="sample" data-sample="release">release</label>
+        <label><input type="radio" name="sample" data-sample="10k">10,000 nodes</label>
+      </fieldset>
+      <div class="actions" role="group" aria-label="Edit the graph">
+        <button id="refresh" type="button" hidden><i class="icon loop"></i>new graph</button>
+        <button id="tidy" type="button" hidden disabled><i class="icon graph"></i>auto layout</button>
+        <label><input id="free" type="checkbox" role="switch"><i class="switch"></i>free move</label>
+        <button id="undo" type="button" disabled><i class="icon back"></i>undo</button>
+        <button id="clear" type="button"><i class="icon cross"></i>clear</button>
+      </div>
+    </div>
+    <p class="try">build a graph by hand or as text. <span id="own-hint">drag a box in, or drop it on a wire.</span></p>
+    <div class="bench">
+      <div class="tray">
+        <span class="cue">drag in</span>
+        <div class="chips" role="group" aria-label="Boxes to add">
+          <button class="key" type="button" data-chip="input">input</button>
+          <button class="key" type="button" data-chip="step">step</button>
+          <button class="key" type="button" data-chip="check">check</button>
+          <button class="key" type="button" data-chip="store">store</button>
+          <button class="key" type="button" data-chip="output">output</button>
+        </div>
+      </div>
+      <div class="text">
+        <label for="graph">text</label>
+        <div class="paper"><pre id="ink-text" aria-hidden="true"></pre><textarea id="graph" placeholder="build -> test" spellcheck="false" autocapitalize="off" aria-describedby="own-status"></textarea></div>
+      </div>
+      <div class="stage" id="own" tabindex="0" role="group" aria-label="Your graph. Arrow keys move it, plus and minus zoom. The text box edits it.">
+        <canvas aria-hidden="true"></canvas><div class="labels"></div>
+        <div class="menu" id="menu" role="group" aria-label="Selected box" hidden>
+          <button id="after" type="button">add after</button>
+          <button id="rename" type="button">rename</button>
+          <button id="remove" type="button">remove</button>
+        </div>
+        <button id="port" type="button" tabindex="-1" aria-label="Connect to another box" hidden></button>
+        <div class="tools" role="group" aria-label="Zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+          <span id="level">100%</span>
+          <button id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 12 12"><path d="M1 6h10M6 1v10"/></svg></button>
+          <button id="fit" type="button" aria-label="Show the whole graph" title="show the whole graph"><svg viewBox="0 0 12 12"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="own-status" role="status"></span></p>
+    <p class="note">double-click a box to rename it. nothing leaves your browser.</p>
+  </section>
 </main>
 <footer>
   <a class="mark" href="#top" aria-label="Back to top"><img src="drop.png" width="36" height="52" alt=""></a>
   <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
-  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li></ul>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/CHANGELOG.md">changelog</a></li></ul>
 </footer>
 </body>
 </html>
