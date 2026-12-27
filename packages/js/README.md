@@ -20,8 +20,37 @@ const { nodes, edges } = layout(
 );
 ```
 
-- `reactFlow()` lays out React Flow nodes and edges.
+Edges come back with their bends, and go around the nodes in between.
+
+## Labels, ports and small edits
+
+```js
+const first = layout(
+  [
+    { id: "a", width: 120, height: 40, ports: [{ id: "out", side: "EAST" }] },
+    { id: "b", width: 120, height: 40 },
+  ],
+  [{ source: "a", target: "b", sourcePort: "out", label: "yes" }],
+  { direction: "RIGHT" },
+);
+first.edges[0].labelPosition; // { x, y, width, height, cx, cy }
+
+// After an edit, pass the last result so the other nodes keep their order
+const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: first });
+```
+
+- **Labels** get their own space between layers.
+- **Ports** set where an edge attaches, and help decide the order of nodes.
+- **Constraints**: `layerConstraint: "FIRST"` or `"LAST"` pins a node to the first or last layer.
+
+Ports and `previous` are not used in graphs with containers yet.
+
+## More ways to use it
+
+- `reactFlow()` lays out React Flow nodes and edges, with containers through `parentId`.
+- `layoutCompound()` lays out nested graphs, with routes for edges between containers.
 - `stratum-layout/elk` and `stratum-layout/dagre` follow the `elkjs` and `dagre` APIs.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
+- `initStratum({ variant: "fast" })` loads a faster build: 69.4 KiB gzipped, instead of 56.8 KiB.
 
 Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)

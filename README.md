@@ -76,8 +76,10 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 - **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches, and parallel/antiparallel multi-edge lane separation.
 - **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
 - **Edge Labels**: layer gaps grow to fit labels, and Python and JS/WASM place them at the same positions.
+- **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (flat graphs in Blood core, Python, and JS/WASM).
+- **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
 - **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.
-- **Proven Correctness**: `@budget(max_heap_allocs: 0)` zero-alloc proofs on warmed workspaces, 6 `std.Tape` property-based suites, 48-combination matrix audit, and native `x86_64` vs `wasm32` bit-for-bit parity tests.
+- **Proven Correctness**: `@budget(max_heap_allocs: 0)` zero-alloc proofs on warmed workspaces, `std.Tape` property-based tests, a 48-combination matrix audit, and native `x86_64` vs `wasm32` bit-for-bit parity tests.
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 
