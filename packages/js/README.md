@@ -43,7 +43,7 @@ const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: fi
 - **Ports** set where an edge attaches, and help decide the order of nodes.
 - **Constraints**: `layerConstraint: "FIRST"` or `"LAST"` pins a node to the first or last layer.
 
-Ports and `previous` are not used in graphs with containers yet.
+These, and `previous`, only work in flat graphs so far. With containers they are ignored.
 
 ## More ways to use it
 
@@ -53,4 +53,4 @@ Ports and `previous` are not used in graphs with containers yet.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
 - `initStratum({ variant: "fast" })` loads a faster build: 69.4 KiB gzipped, instead of 56.8 KiB.
 
-Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)
+Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum) · Website: [tanishq-kumar.github.io/stratum](https://tanishq-kumar.github.io/stratum/)
