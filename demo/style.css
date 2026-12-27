@@ -160,10 +160,7 @@ footer {
   & a { color: var(--soft); &:hover { color: var(--hot); } } & .blood { color: var(--hot); &:hover { color: #fff; } }
   & ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; padding: 0; list-style: none; } & li + li::before { content: "·"; margin: 0 1ch; color: var(--faint); }
 }
-.mark {
-  padding: 8px; & svg { display: block; } & path { fill: none; stroke: #6d6a65; } & rect { fill: var(--panel); stroke: #6d6a65; } & .hot { fill: var(--red); stroke: var(--red); }
-  & path, & rect { transition: stroke 0.15s; } &:hover :is(path, rect) { stroke: var(--red); }
-}
+.mark { padding: 8px; & img { display: block; image-rendering: pixelated; transition: translate 0.2s; } &:hover img { translate: 0 4px; } }
 
 @media (max-width: 700px) {
   header { flex-direction: column-reverse; padding-top: 16px; }
