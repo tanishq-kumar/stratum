@@ -11,18 +11,44 @@ const built = new Map();
 const stage = new Stage($("#model"), { onview: moved });
 let current, result, links, found;
 
-explore(stage, { ontap: (x, y) => light(stage.at(x, y)) });
+explore(stage, { ontap: (x, y) => choose(stage.at(x, y)) });
 
 const label = (id) => current.graph.names?.get(id) ?? id;
 const steps = (g) => g.nodes.filter((n) => n.width).length;
 
 /** Lights up a box with everything it reads and feeds. */
 function light(n) {
-  if (!n) { stage.trace(new Map(), new Set()); describe(); return; }
+  if (!n) { stage.trace(new Map(), new Set()); $("#here").hidden = true; describe(); return; }
   const { reads = [], feeds = [] } = links.get(n.id) ?? {};
   stage.trace(new Map([...[...reads.map((e) => e.source), ...feeds.map((e) => e.target)].map((id) => [id, 0.5]), [n.id, 1]]), new Set([...reads, ...feeds].map((e) => e.id)));
   const list = (ids) => (ids.length > 4 ? `${count(ids.length)} boxes` : ids.map(label).join(", ") || "nothing");
-  $("#status").textContent = `${label(n.id)} reads ${list(reads.map((e) => e.source))}. feeds ${list(feeds.map((e) => e.target))}.`;
+  const says = `${label(n.id)} reads ${list(reads.map((e) => e.source))}. feeds ${list(feeds.map((e) => e.target))}.`;
+  const many = found?.hits.length ?? 0;
+  $("#status").textContent = many > 1 ? `${count(found.at + 1)} of ${count(many)}. ${says}` : says;
+  // The same next to the graph, with a way to the other boxes, so nobody has to scroll for it.
+  $("#here").hidden = false;
+  $("#here-text").textContent = says;
+  $("#here-step").hidden = many < 2;
+  $("#here-at").textContent = `${count(found.at + 1)} of ${count(many)}`;
+}
+/** Boxes in reading order. */
+const sorted = (hits) => { const axis = narrow.matches ? "y" : "x"; return hits.sort((a, b) => a[axis] - b[axis]); };
+/** Selects a box that was clicked. Next then goes to the other boxes with its name. */
+function choose(n) {
+  if (!n) { found = null; box.value = ""; light(null); return; }
+  const query = label(n.id).toLowerCase();
+  const hits = sorted(result.nodes.filter((o) => !stage.next.groups.has(o.id) && label(o.id).toLowerCase() === query));
+  found = { query, model: current, hits, at: hits.findIndex((o) => o.id === n.id) };
+  box.value = label(n.id);
+  light(n);
+}
+/** Goes to another box of the search. */
+function step(by) {
+  if (!found?.hits.length) return;
+  found.at = (found.at + by + found.hits.length) % found.hits.length;
+  const n = found.hits[found.at];
+  stage.center(n);
+  light(n);
 }
 
 function describe() {
@@ -78,6 +104,7 @@ async function open(id) {
   $("#note").textContent = model.build
     ? `${model.about} drawn from the published design, with one box for each main operation.`
     : "one of the graphs in the README benchmark. it comes from layerd and has no names, so the boxes are numbered.";
+  $("#here").hidden = true;
   describe();
   collect();
   box.value = "";
@@ -85,20 +112,16 @@ async function open(id) {
 
 function find(text) {
   const query = text.trim().toLowerCase();
-  if (!query) { light(null); return; }
+  if (!query) { found = null; light(null); return; }
   if (found?.query !== query || found.model !== current) {
     const exact = names.some((o) => o.name === query);
     const boxes = result.nodes.filter((n) => !stage.next.groups.has(n.id));
     const hits = boxes.filter((n) => (current.graph.names ? (exact ? label(n.id) === query : label(n.id).includes(query)) || (n.parentId && label(n.parentId) === query) : n.id === query));
-    const axis = narrow.matches ? "y" : "x";
-    found = { query, model: current, hits: hits.sort((a, b) => a[axis] - b[axis]), at: -1 };
+    found = { query, model: current, hits: sorted(hits), at: -1 };
   }
   if (!found.hits.length) { light(null); $("#status").textContent = `no box is called "${text.trim()}".`; return; }
-  found.at = (found.at + 1) % found.hits.length;
-  const n = found.hits[found.at];
-  stage.center(n);
-  light(n);
-  $("#status").textContent = `${count(found.at + 1)} of ${count(found.hits.length)}. ${$("#status").textContent}`;
+  step(1);
+  stage.root.scrollIntoView({ block: "nearest" });
 }
 
 // Suggestions: the names in this graph, with how often each one appears.
@@ -176,6 +199,8 @@ try {
   for (const m of MODELS) { built.set(m.id, m.build()); $("#named").append(choice(m, steps(built.get(m.id)))); }
   for (const m of BENCHMARKS) $("#bench").append(choice(m, m.size));
   $("#find").addEventListener("submit", (e) => { e.preventDefault(); toggle(false); find($("#query").value); });
+  $("#before").addEventListener("click", () => step(-1));
+  $("#after").addEventListener("click", () => step(1));
   $("#along").addEventListener("input", (e) => {
     const axis = narrow.matches ? 1 : 0;
     const to = stage.reach()[axis] * (1 - e.target.value / 500);

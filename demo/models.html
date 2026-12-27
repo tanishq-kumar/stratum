@@ -36,6 +36,10 @@
     <p class="try">every box is one operation. <span>click one to see what it reads and feeds.</span></p>
       <div class="stage" id="model" tabindex="0" role="group" aria-label="Model graph. Arrow keys move it, plus and minus zoom.">
         <canvas aria-hidden="true"></canvas><div class="labels"></div>
+        <div class="here" id="here" role="group" aria-label="Selected box" hidden>
+          <p id="here-text"></p>
+          <div id="here-step"><button id="before" type="button" aria-label="Previous box with this name"><i class="icon arrow"></i></button><span id="here-at"></span><button id="after" type="button" aria-label="Next box with this name">next<i class="icon arrow"></i></button></div>
+        </div>
         <div class="tools" role="group" aria-label="Zoom">
           <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
           <span id="level">100%</span>
