@@ -1,0 +1,11 @@
+Package {
+    name: "stratum_wasm"
+    version: "0.1.2"
+    caps: [.Scheduler]
+    ffi: Ffi {
+        symbols: ["stratum_*"]
+    }
+    deps: [
+        Dep { name: "stratum_core", source: .Path { path: "../stratum_core" }, caps: [.Scheduler] },
+    ]
+}
