@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Graphs with very wide layers are laid out faster: 500,000 nodes in 100 layers take 1.0 s instead of 2.3 s.
 - Two nodes with the same id are now an error in Python and JS. Sizes that are negative or not finite come back as 0.
 - Node positions and routes can differ from 0.1.2 for the same graph.
-- `stratum.wasm` grows from 51.2 to 87.6 KiB gzipped, for the new routing, layering, ports and stable order.
+- `stratum.wasm` grows from 51.2 to 89.8 KiB gzipped, for the new routing, layering, ports, self-loops and stable order.
 
 ### Fixed
 
