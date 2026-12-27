@@ -14,7 +14,7 @@ void main() {
   float m = look.x * 2.0 + 6.0;
   vec2 lo, hi;
   if (look.w < 0.5) { lo = min(shape.xy, shape.zw) - m; hi = max(shape.xy, shape.zw) + m; }
-  else { lo = shape.xy - shape.zw - 3.0; hi = shape.xy + shape.zw + 3.0; }
+  else { float far = look.z > 0.0 ? 34.0 : 3.0; lo = shape.xy - shape.zw - far; hi = shape.xy + shape.zw + far; }
   p = mix(lo, hi, corner); s = shape; l = look; a = along;
   gl_Position = vec4(p / size * vec2(2, -2) + vec2(-1, 1), 0, 1);
 }`;
@@ -23,7 +23,12 @@ const FIELD = `#version 300 es
 precision highp float;
 in vec2 p; flat in vec4 s; flat in vec4 l; flat in vec2 a;
 uniform float time;
-out vec4 o; // height of the liquid, how red it is, nothing, flat tone
+out vec4 o; // height of the liquid, how red it is, smoke, flat tone
+float hash(vec2 q) { q = fract(q * vec2(123.34, 456.21)); q += dot(q, q + 45.32); return fract(q.x * q.y); }
+float noise(vec2 q) {
+  vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
+}
 float dome(float d, float r) { float k = 1.0 - clamp(-d / r, 0.0, 1.0); return sqrt(1.0 - k * k) * r; }
 void main() {
   if (l.w < 0.5) {
@@ -49,7 +54,15 @@ void main() {
   if (l.w > 1.5) { o = vec4(0, 0, 0, line * 0.30); return; }
   if (s.w < 4.0) { o = vec4(0, l.y > 0.3 ? 1.0 : 0.0, 0, d < 0.4 ? 0.62 : 0.0); return; }
   float stamp = clamp(l.y * 2.0 - 1.0, 0.0, 1.0);
-  if (d >= 0.0) { o = vec4(0); return; }
+  if (d >= 0.0) {
+    // Smoke rises from a box that waits to be clicked. The box under the pointer gives more.
+    vec2 u = vec2(c.x, c.y + time * 16.0) * 0.085 + s.zw * 0.37;
+    float puff = noise(u) * 0.65 + noise(u * 2.2 + 7.0) * 0.35;
+    float reach = (l.z > 1.5 ? 24.0 : 17.0) * (c.y < 0.0 ? 1.25 : 0.7);
+    float m = l.z > 0.0 ? smoothstep(1.0, 0.0, d / reach) * clamp(puff * 2.0 - 0.35, 0.0, 1.0) : 0.0;
+    o = vec4(0, 0, m * (l.z > 1.5 ? 0.62 : 0.46), 0);
+    return;
+  }
   float edge = clamp(l.y * 2.0, 0.0, 1.0);
   // Light from above leaves a grain in the lower half.
   float grain = 0.17 + 0.14 * pow(clamp((c.y / s.w + 0.7) / 1.7, 0.0, 1.0), 1.5);
@@ -79,6 +92,8 @@ void main() {
   vec4 f = at(q);
   float tone = max(f.a, 0.03);
   if (grid > 0.0 && f.a < 0.03 && all(lessThan(mod(vec2(q.x, size.y - q.y), grid), vec2(2)))) tone = 0.34;
+  float hot = f.g;
+  if (f.r <= 0.0 && f.a < 0.03 && f.b > 0.03) { tone = f.b; hot = 1.0; }
   if (f.r > 0.0) {
     vec2 k = vec2(high(q + vec2(1, 0)) - high(q - vec2(1, 0)), high(q + vec2(0, 1)) - high(q - vec2(0, 1))) * 0.5;
     vec3 m = normalize(vec3(-k * 0.9, 1));
@@ -90,7 +105,7 @@ void main() {
   for (int i = 1; i < 5; i++) if (tone >= STOP[i]) c = i;
   float th = bayer(ivec2(q));
   int n = (tone - STOP[c]) / (STOP[c + 1] - STOP[c]) > th ? c + 1 : c;
-  o = vec4(f.g > th ? red[n] : grey[n], 1);
+  o = vec4(hot > th ? red[n] : grey[n], 1);
 }`;
 
 function program(gl, vs, fs) {

@@ -88,11 +88,13 @@ export function playground(narrow, OPTIONS) {
   const samples = document.querySelectorAll("[data-sample]");
   const chips = document.querySelectorAll("[data-chip]");
   const port = $("#port");
-  const line = $("#link");
+  const menu = $("#menu");
+  const ink = $("#ink-text");
   let graph = null; // null while the 10,000 nodes are on show
   let shown = null;
   let picked = null;
   let over = null;
+  let linking = null; // the box a new wire starts from, after a click on its dot
   let past = [];
   let wait;
 
@@ -119,14 +121,15 @@ export function playground(narrow, OPTIONS) {
   function show(next, previous, say) {
     graph = next;
     picked = next.nodes.includes(picked) ? picked : null;
-    over = null;
+    over = linking = stage.hover = null;
+    stage.down = narrow.matches;
     shown = run(
       next.nodes.map((n) => ({ id: n, width: Math.max(56, n.length * 8 + 24), height: 32 })),
       next.edges.map((e) => ({ id: id(e), source: e[0], target: e[1] })),
       previous,
     );
     stage.show(shown);
-    stage.point({ node: picked });
+    mark();
     if (say) message.textContent = `${say} ${message.textContent}`;
     text.removeAttribute("aria-invalid");
     controls();
@@ -134,7 +137,7 @@ export function playground(narrow, OPTIONS) {
   function big() {
     remember();
     const g = tenThousand(1 + Math.floor(Math.random() * 1e9));
-    graph = shown = picked = over = null;
+    graph = shown = picked = over = linking = stage.hover = null;
     text.value = "";
     text.removeAttribute("aria-invalid");
     stage.show(run(g.nodes, g.edges));
@@ -143,12 +146,28 @@ export function playground(narrow, OPTIONS) {
   function controls() {
     $("#refresh").hidden = !!graph;
     $("#undo").disabled = !past.length;
-    $("#rename").hidden = $("#remove").hidden = !picked;
     $("#own-hint").textContent = !graph ? "drag to move, zoom in to read the numbers."
+      : linking ? `click a smoking box to connect ${linking}.`
       : picked ? `drag the dot on ${picked} to connect it.` : "drag a box in, or drop it on a wire.";
     for (const c of chips) c.disabled = !graph;
     root.classList.toggle("editing", !!graph);
+    paint();
     ports();
+  }
+  /** Colours the text: arrows in red, and the selected box as a stamp. */
+  function paint() {
+    ink.replaceChildren(...text.value.split(/(->|\n)/).flatMap((part) => {
+      if (part === "->") return Object.assign(document.createElement("i"), { textContent: part });
+      const name = part.trim();
+      if (!picked || name !== picked) return part;
+      const at = part.indexOf(name);
+      return [part.slice(0, at), Object.assign(document.createElement("mark"), { textContent: name }), part.slice(at + name.length)];
+    }), "\n");
+    ink.scrollTo(text.scrollLeft, text.scrollTop);
+  }
+  /** Stamps the selected box and lights its wires. */
+  function mark(target = null) {
+    if (graph) stage.point({ node: picked, target, edges: graph.edges.filter((e) => e.includes(picked)).map(id) });
   }
 
   // Editing.
@@ -218,44 +237,82 @@ export function playground(narrow, OPTIONS) {
     root.append(input);
     input.select();
   }
-  function pick(name) { picked = name; stage.point({ node: name }); controls(); }
+  function pick(name) { picked = name; linking = null; stage.drag(); mark(); controls(); }
 
   // Dragging.
 
-  /** A box under the pointer, on its way to a new place. */
+  const node = (name) => stage.next.nodes.get(name);
+  /** The boxes a wire from `from` can go to, smoking. */
+  const targets = (from, hot) => new Map(graph.nodes.filter((n) => n !== from && !has([from, n])).map((n) => [n, n === hot ? 2 : 1]));
+
+  /** A box on its way to a new place: a new one from the tray, or one of the graph. */
   function carry(e, name, { self, drop, tap }) {
     const from = [e.clientX, e.clientY];
+    const box = self ? node(self) : { width: Math.max(56, name.length * 8 + 24), height: 32 };
+    const start = self ? stage.spot(...place(e)) : null;
+    const grip = self ? [start[0] - box.x, start[1] - box.y] : [box.width / 2, box.height / 2];
     let ghost = null;
-    let goal = {};
+    let moving = false;
     const aim = (ev) => {
       const p = place(ev);
       if (!within(p)) return null;
-      const node = stage.at(...p)?.id;
-      const edge = node ? null : stage.wireAt(...p);
+      const to = stage.at(...p)?.id;
+      const edge = to ? null : stage.wireAt(...p);
       const ends = edge && graph.edges.find((o) => id(o) === edge);
-      return { p, node: node === self ? null : node, edge: ends?.includes(self) ? null : edge };
+      return { p, node: to === self ? null : to, edge: ends?.includes(self) ? null : edge };
     };
     follow(e, {
       move(ev) {
-        if (!ghost) {
-          if (Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 6) return;
-          ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: name });
-          document.body.append(ghost);
+        if (!moving) {
+          if (Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 5) return;
+          moving = true;
           root.classList.add("carrying");
+          if (self) { picked = self; paint(); }
+          else {
+            ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: name });
+            document.body.append(ghost);
+          }
         }
-        ghost.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px) translate(-50%, -50%)`;
-        goal = aim(ev) ?? {};
-        stage.point({ node: self, target: goal.node, edge: goal.edge });
+        const [x, y] = stage.spot(...place(ev));
+        const here = { ...box, id: self, x: x - grip[0], y: y - grip[1] };
+        const goal = aim(ev);
+        if (!self && goal?.node) {
+          // A new box waits next to the one it will follow, so both can be read.
+          const t = node(goal.node);
+          Object.assign(here, stage.down ? { x: t.x + t.width / 2 - box.width / 2 + 24, y: t.y + t.height + 26 } : { x: t.x + t.width + 34, y: t.y + t.height / 2 - box.height / 2 + 26 });
+        }
+        const { from: out, to: into } = stage.ends(here);
+        const at = stage.root.getBoundingClientRect();
+        const [gx, gy] = goal?.node ? [at.left + (here.x + box.width / 2) * stage.s + stage.ox, at.top + (here.y + box.height / 2) * stage.s + stage.oy] : [ev.clientX, ev.clientY];
+        if (ghost) ghost.style.transform = `translate(${gx}px, ${gy}px) translate(-50%, -50%) scale(${goal ? stage.s : 1})`;
+        const live = { hold: self ? here : null, links: [] };
+        const smoke = new Map();
+        if (goal?.edge) {
+          const [a, b] = graph.edges.find((o) => id(o) === goal.edge).map(node);
+          live.mute = goal.edge;
+          live.links = [[stage.ends(a).from, into], [out, stage.ends(b).to]];
+        } else if (goal?.node) {
+          smoke.set(goal.node, 2);
+          live.links = self ? [[out, stage.ends(node(goal.node)).to]] : [[stage.ends(node(goal.node)).from, into]];
+        }
+        stage.point({ node: self, target: goal?.node });
+        stage.drag(live, smoke);
+        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? `let go to connect ${self} to ${goal.node}.` : `let go to add it after ${goal.node}.`) : self ? "let go to move it here." : goal ? "let go to add it on its own." : "drag it over the graph.";
+        $("#own-hint").textContent = hint;
+        ports();
       },
       drop(ev) {
-        if (!ghost) { tap(); return; }
-        const g = aim(ev);
-        if (g) drop(g);
+        if (!moving) { tap(); return; }
+        const goal = aim(ev);
+        if (goal) drop({ ...goal, at: [stage.spot(...goal.p)[0] - grip[0], stage.spot(...goal.p)[1] - grip[1]] });
+        else if (self) stage.show(shown);
       },
       end() {
         ghost?.remove();
         root.classList.remove("carrying");
-        if (graph) stage.point({ node: picked });
+        stage.drag();
+        mark();
+        controls();
       },
     });
   }
@@ -264,7 +321,7 @@ export function playground(narrow, OPTIONS) {
     c.addEventListener("pointerdown", (e) => {
       if (e.button || c.disabled) return;
       c.releasePointerCapture?.(e.pointerId);
-      carry(e, kind, { drop: ({ node, edge }) => add(kind, { edge, after: node }), tap: () => {} });
+      carry(e, kind, { drop: ({ node: after, edge }) => add(kind, { edge, after }), tap: () => {} });
     });
     // A click, or Enter on the keyboard, adds the box after the selected one.
     let dragged = false;
@@ -272,15 +329,23 @@ export function playground(narrow, OPTIONS) {
     c.addEventListener("click", () => { if (!dragged) add(kind, { after: picked }); });
   }
   const grab = (e, x, y) => {
-    if (e.target === port) return true;
-    if (!graph || e.button || e.target.closest(".rename")) return !!e.target.closest(".rename");
+    if (e.target === port || e.target.closest(".menu, .rename")) return true;
+    if (!graph || e.button) return false;
     const n = stage.at(x, y);
     if (!n) return false;
+    if (linking && linking !== n.id) {
+      const from = linking;
+      picked = from;
+      linking = null;
+      stage.drag();
+      connect(from, n.id);
+      return true;
+    }
     carry(e, n.id, {
       self: n.id,
       tap: () => pick(picked === n.id ? null : n.id),
-      drop({ p, node, edge }) {
-        if (node) { picked = node; connect(n.id, node); return; }
+      drop({ at, node: to, edge }) {
+        if (to) { picked = n.id; connect(n.id, to); return; }
         if (edge) {
           const [a, b] = graph.edges.find((o) => id(o) === edge);
           picked = n.id;
@@ -288,51 +353,88 @@ export function playground(narrow, OPTIONS) {
           return;
         }
         // The layout takes the new place from `previous`, and moves the rest around it.
-        const [cx, cy] = [(p[0] - stage.ox) / stage.s, (p[1] - stage.oy) / stage.s];
         picked = n.id;
-        edit(graph, { previous: { ...shown, nodes: shown.nodes.map((o) => (o.id === n.id ? { ...o, x: cx - o.width / 2, y: cy - o.height / 2 } : o)) }, say: `${n.id} moved.` });
+        edit(graph, { previous: { ...shown, nodes: shown.nodes.map((o) => (o.id === n.id ? { ...o, x: at[0], y: at[1] } : o)) }, say: `${n.id} moved.` });
       },
     });
     return true;
   };
 
-  /** The dot on the selected box, or the one under the mouse. Drag it to connect. */
+  /** Puts the dot and the menu on the selected box. The dot also shows on the box under the mouse. */
   function ports() {
-    const n = graph && stage.next?.nodes.get(over ?? picked);
-    port.hidden = !n || stage.moving;
-    if (!n) return;
-    const down = narrow.matches;
-    const [x, y] = [n.x + n.width * (down ? 0.5 : 1), n.y + n.height * (down ? 1 : 0.5)];
-    port.dataset.of = n.id;
-    port.style.transform = `translate(${x * stage.s + stage.ox}px, ${y * stage.s + stage.oy}px) translate(-50%, -50%)`;
+    const busy = stage.moving || root.classList.contains("carrying");
+    const n = graph && !busy && stage.next?.nodes.get(linking ?? over ?? picked);
+    port.hidden = !n;
+    if (n) {
+      const [x, y] = stage.ends(n).from;
+      port.dataset.of = n.id;
+      port.style.transform = `translate(${x * stage.s + stage.ox}px, ${y * stage.s + stage.oy}px) translate(-50%, -50%)`;
+    }
+    const m = graph && !busy && !linking && picked && stage.next?.nodes.get(picked);
+    menu.hidden = !m;
+    if (!m) return;
+    // A phone has no room around the boxes, so there the menu sits at the top.
+    if (narrow.matches) { menu.style.transform = "translate(8px, 8px)"; return; }
+    const [w, h] = [menu.offsetWidth, menu.offsetHeight];
+    // Above or below the box, on the side where it covers fewer boxes.
+    const covers = (x, y) => [...stage.next.nodes.values()].filter((n) => {
+      const [l, t] = [n.x * stage.s + stage.ox, n.y * stage.s + stage.oy];
+      return l < x + w && l + n.width * stage.s > x && t < y + h && t + n.height * stage.s > y;
+    }).length + (y < 6 || y + h > stage.h - 6 ? 100 : 0);
+    const above = m.y * stage.s + stage.oy - h - 10;
+    const below = (m.y + m.height) * stage.s + stage.oy + 14;
+    const x = Math.min(Math.max((m.x + m.width / 2) * stage.s + stage.ox - w / 2, 6), stage.w - w - 6);
+    menu.style.transform = `translate(${x}px, ${covers(x, above) <= covers(x, below) ? above : below}px)`;
   }
   stage.onbuild = ports;
   root.addEventListener("pointermove", (e) => {
-    if (!graph || e.buttons || e.pointerType !== "mouse" || e.target === port) return;
-    const n = stage.at(...place(e))?.id ?? null;
-    if (n !== over) { over = n; ports(); }
+    if (!graph || e.buttons || e.pointerType !== "mouse" || e.target === port || e.target.closest(".menu")) return;
+    const p = place(e);
+    const n = stage.at(...p)?.id ?? null;
+    if (n !== over) { over = stage.hover = n; stage.dirty = true; stage.kick(); ports(); }
+    if (linking) loose(linking, p, n);
   });
-  root.addEventListener("pointerleave", () => { over = null; ports(); });
+  root.addEventListener("pointerleave", () => { over = stage.hover = null; stage.dirty = true; stage.kick(); ports(); });
+  /** A wire from a box to the pointer, or to the box under it. */
+  function loose(from, p, to) {
+    const goal = to && to !== from ? to : null;
+    stage.drag({ links: [[stage.ends(node(from)).from, goal ? stage.ends(node(goal)).to : stage.spot(...p)]] }, targets(from, goal));
+    stage.point({ node: from, target: goal });
+  }
   port.addEventListener("pointerdown", (e) => {
     const from = port.dataset.of;
-    const r = port.getBoundingClientRect();
-    const [x0, y0] = place({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
+    const p0 = place(e);
+    let moving = false;
     const goal = (ev) => { const p = place(ev); const n = within(p) ? stage.at(...p)?.id : null; return n === from ? null : n; };
     follow(e, {
       move(ev) {
-        const [x, y] = place(ev);
-        line.hidden = false;
-        line.firstElementChild.setAttribute("d", `M${x0} ${y0}L${x} ${y}`);
-        stage.point({ node: from, target: goal(ev) });
+        const p = place(ev);
+        moving ||= Math.hypot(p[0] - p0[0], p[1] - p0[1]) > 5;
+        if (!moving) return;
+        root.classList.add("carrying");
+        const to = goal(ev);
+        loose(from, p, to);
+        $("#own-hint").textContent = !to ? "drop it on a box, or on empty space for a new step." : has([from, to]) ? `let go to cut the wire to ${to}.` : `let go to connect ${from} to ${to}.`;
+        ports();
       },
       drop(ev) {
+        picked = from;
+        if (!moving) {
+          // A click starts a wire too. The next click on a box ends it.
+          linking = linking === from ? null : from;
+          return;
+        }
         const to = goal(ev);
         const p = place(ev);
-        if (to) { picked = from; connect(from, to); }
-        else if (within(p) && Math.hypot(p[0] - x0, p[1] - y0) > 30 && stage.at(...p)?.id !== from) add("step", { after: from });
-        else pick(from);
+        if (to) connect(from, to);
+        else if (within(p) && stage.at(...p)?.id !== from) add("step", { after: from });
       },
-      end() { line.hidden = true; if (graph) stage.point({ node: picked }); },
+      end() {
+        root.classList.remove("carrying");
+        stage.drag({}, linking ? targets(linking) : undefined);
+        mark();
+        controls();
+      },
     });
   });
 
@@ -352,6 +454,8 @@ export function playground(narrow, OPTIONS) {
 
   $("#remove").addEventListener("click", () => { remove(); root.focus({ preventScroll: true }); });
   $("#rename").addEventListener("click", rename);
+  $("#after").addEventListener("click", () => add("step", { after: picked }));
+  text.addEventListener("scroll", () => ink.scrollTo(text.scrollLeft, text.scrollTop));
   $("#clear").addEventListener("click", () => { if (!graph) { graph = { nodes: [], edges: [] }; } picked = null; edit({ nodes: ["start"], edges: [] }, { previous: undefined }); });
   $("#undo").addEventListener("click", () => {
     const last = past.pop();
@@ -370,6 +474,7 @@ export function playground(narrow, OPTIONS) {
   };
   text.addEventListener("input", () => {
     for (const s of samples) s.checked = false;
+    paint();
     clearTimeout(wait);
     wait = setTimeout(update, 250);
   });

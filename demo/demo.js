@@ -19,7 +19,7 @@ function memory() {
   const ideas = [["source", "e2e"], ["source", "scan"], ["unit", "approve"], ["docs", "approve"]];
   const remember = $("#remember");
   const status = $("#memory-status");
-  let graph, base, shown, added, from, edits;
+  let graph, base, shown, added, from, edits, change;
 
   const run = (g, previous) => {
     const small = narrow.matches;
@@ -38,6 +38,7 @@ function memory() {
     stage.adding = $("#plus").checked && !full();
     shown = run(graph, remember.checked && base ? base : undefined);
     const { pairs, ids } = base ? swapped(base, shown, narrow.matches) : { pairs: 0, ids: new Set() };
+    stage.down = narrow.matches;
     stage.show(shown, { hot: ids, fresh: new Set(added ? [added] : []) });
     hint();
     $("#swapped").textContent = `${pairs} swapped`;
@@ -45,21 +46,69 @@ function memory() {
     status.textContent = !added ? "nothing added yet."
       : pairs ? `adding ${added} made ${pairs === 1 ? "a pair" : `${pairs} pairs`} of boxes trade places.`
       : `${added} is in. every box kept its order.`;
-    $("#code").hidden = !remember.checked;
+    code();
   }
-  function insert(a, b) {
+  /** The code for what was just done, in the colours of this page. */
+  function code() {
+    const small = narrow.matches;
+    const lines = [];
+    if (change) {
+      const { a, b, cut } = change;
+      const edge = (s, t) => `  { id: "${s}>${t}", source: "${s}", target: "${t}" },`;
+      lines.push(["+", `nodes.push({ id: "${added}", width: ${small ? 70 : 88}, height: 32 });`]);
+      if (cut) lines.push(["+", `edges = edges.filter((e) => e.id !== "${cut}");`]);
+      lines.push(["+", "edges.push("], ["+", edge(a, added)], ["+", edge(added, b)], ["+", ");"], ["", ""]);
+    }
+    lines.push(["", "const next = layout(nodes, edges, {"], ["", `  direction: "${small ? "DOWN" : "RIGHT"}",`]);
+    if (remember.checked) lines.push(["", "  previous: last,"]);
+    lines.push(["", "});"]);
+    const token = /("[^"]*")|\b(const|previous: last)\b|\b(layout|push|filter)(?=\()|\b(\d+)\b|([{}()[\],;.:]|=>|!==|=)/g;
+    $("#code").replaceChildren(...lines.map(([mark, line]) => {
+      const row = document.createElement("span");
+      row.className = mark ? "line new" : "line";
+      let at = 0;
+      for (const m of line.matchAll(token)) {
+        const kind = m[1] ? "str" : m[2] === "const" ? "word" : m[2] ? "stamp plain" : m[3] ? "call" : m[4] ? "str" : "dim";
+        row.append(line.slice(at, m.index), Object.assign(document.createElement("span"), { className: kind, textContent: m[0] }));
+        at = m.index + m[0].length;
+      }
+      row.append(line.slice(at), "\n");
+      return row;
+    }));
+  }
+  function insert(a, b, cut) {
+    change = { a, b, cut };
     base = shown;
     added = names[graph.nodes.length - start.nodes.length];
     graph = { nodes: [...graph.nodes, added], edges: [...graph.edges, [a, added], [added, b]] };
     edits++;
     draw();
   }
-  function choose(id) { from = id; stage.pick(id); }
+  /** Boxes that can come after `a`: all but the ones that lead to it. They smoke until one is clicked. */
+  function after(a) {
+    const before = new Set([a]);
+    for (const n of before) for (const [s, t] of graph.edges) if (t === n) before.add(s);
+    return graph.nodes.filter((n) => !before.has(n));
+  }
+  function choose(id) {
+    from = id;
+    stage.pick(id);
+    aim(null);
+  }
+  /** Shows the wire that a click would make. */
+  function aim(p) {
+    if (!from) { stage.drag(); return; }
+    const over = p && stage.at(...p)?.id;
+    const n = stage.next.nodes.get(from);
+    const goal = over && over !== from ? stage.next.nodes.get(over) : null;
+    const smoke = new Map(after(from).map((id) => [id, id === over ? 2 : 1]));
+    stage.drag({ links: p ? [[stage.ends(n).from, goal ? stage.ends(goal).to : stage.spot(...p)]] : [] }, smoke);
+  }
   function pick(id) {
     if (full()) { status.textContent = "that is enough steps. start over to add more."; return; }
     if (from && from !== id) { const a = from; choose(null); insert(a, id); return; }
     choose(from === id ? null : id);
-    if (from) $("#memory-hint").textContent = `from ${from}. now click the box it leads to.`;
+    if (from) $("#memory-hint").textContent = `from ${from}. now click one of the smoking boxes.`;
     else hint();
   }
   // Puts a step on an edge: a > b becomes a > step > b.
@@ -67,11 +116,11 @@ function memory() {
     choose(null);
     const [a, b] = id.split(">");
     graph = { ...graph, edges: graph.edges.filter(([s, t]) => s !== a || t !== b) };
-    insert(a, b);
+    insert(a, b, id);
     stage.tags.get(added)?.focus({ preventScroll: true });
   }
   function reset() {
-    graph = start; base = added = null; edits = 0; choose(null);
+    graph = start; base = added = change = null; edits = 0; choose(null);
     draw();
   }
   $("#add").addEventListener("click", () => { choose(null); insert(...ideas[edits % ideas.length]); });
@@ -79,6 +128,12 @@ function memory() {
   for (const input of document.querySelectorAll("[name=mode]")) input.addEventListener("change", draw);
   $("#plus").addEventListener("change", () => { stage.setAdding($("#plus").checked && !full()); if (!from) hint(); });
   narrow.addEventListener("change", reset);
+  stage.root.addEventListener("pointermove", (e) => {
+    if (!from || e.pointerType !== "mouse") return;
+    const r = stage.root.getBoundingClientRect();
+    aim([e.clientX - r.left, e.clientY - r.top]);
+  });
+  stage.root.addEventListener("pointerleave", () => { if (from) aim(null); });
   stage.root.addEventListener("keydown", (e) => { if (e.key === "Escape" && from) { choose(null); draw(); } });
   reset();
 }

@@ -52,10 +52,7 @@
       <p class="try">a build pipeline. <span id="memory-hint">click two boxes to add a step between them.</span></p>
       <div class="stage" id="memory"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Build pipeline"></div></div>
       <p class="result"><strong id="swapped">0 swapped</strong> <span id="memory-status" role="status"></span></p>
-      <pre><code>const next = layout(nodes, edges, {
-  <i>direction:</i> "RIGHT",<span id="code" hidden>
-  <mark class="stamp plain">previous: last</mark>,</span>
-});</code></pre>
+      <pre class="code"><code id="code"></code></pre>
     </div>
   </section>
 
@@ -95,6 +92,7 @@
     <p class="try">build a graph by hand or as text. <span id="own-hint">drag a box in, or drop it on a wire.</span></p>
     <div class="bench">
       <div class="tray">
+        <span class="cue">drag in</span>
         <div class="chips" role="group" aria-label="Boxes to add">
           <button class="key" type="button" data-chip="input">input</button>
           <button class="key" type="button" data-chip="step">step</button>
@@ -102,19 +100,19 @@
           <button class="key" type="button" data-chip="store">store</button>
           <button class="key" type="button" data-chip="output">output</button>
         </div>
-        <div class="actions">
-          <button id="rename" class="act" type="button" hidden>rename</button>
-          <button id="remove" class="act" type="button" hidden>remove</button>
-        </div>
       </div>
       <div class="text">
         <label for="graph">text</label>
-        <textarea id="graph" placeholder="build -> test" spellcheck="false" autocapitalize="off" aria-describedby="own-status"></textarea>
+        <div class="paper"><pre id="ink-text" aria-hidden="true"></pre><textarea id="graph" placeholder="build -> test" spellcheck="false" autocapitalize="off" aria-describedby="own-status"></textarea></div>
       </div>
       <div class="stage" id="own" tabindex="0" role="group" aria-label="Your graph. Arrow keys move it, plus and minus zoom. The text box edits it.">
         <canvas aria-hidden="true"></canvas><div class="labels"></div>
-        <svg id="link" aria-hidden="true" hidden><path/></svg>
-        <button id="port" type="button" tabindex="-1" aria-label="Drag to connect" hidden></button>
+        <div class="menu" id="menu" role="group" aria-label="Selected box" hidden>
+          <button id="after" type="button">add after</button>
+          <button id="rename" type="button">rename</button>
+          <button id="remove" type="button">remove</button>
+        </div>
+        <button id="port" type="button" tabindex="-1" aria-label="Connect to another box" hidden></button>
         <div class="tools" role="group" aria-label="Zoom">
           <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
           <span id="level">100%</span>

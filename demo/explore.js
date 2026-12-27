@@ -41,7 +41,7 @@ export function explore(stage, { ontap, grab } = {}) {
     const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     stage.zoom(Math.exp(-Math.min(Math.max(step, -120), 120) * (e.ctrlKey ? 0.01 : 0.0025)), ...at(e));
   }, { passive: false });
-  root.addEventListener("dblclick", (e) => { if (!e.target.closest(".tools, .box")) stage.zoom(2.5, ...at(e)); });
+  root.addEventListener("dblclick", (e) => { if (!e.target.closest(".tools, .box, .menu")) stage.zoom(2.5, ...at(e)); });
   root.addEventListener("keydown", (e) => {
     const move = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
     if (e.target !== root || e.ctrlKey || e.metaKey) return;
