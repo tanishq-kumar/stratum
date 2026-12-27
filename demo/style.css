@@ -220,6 +220,7 @@ footer {
   .picker { grid-template-columns: minmax(0, 1fr); & fieldset, & #bench { grid-template-columns: 1fr 1fr; } }
   .row { padding: 0 10px; & small { display: none; } }
   #find { width: 100%; & #query { flex: 1; width: auto; min-width: 0; } }
+  .code .line { width: auto; padding-left: 3ch; text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
   #memory .near::after { content: none; } /* no room next to the + buttons */
   .along output { min-width: 10ch; }
   .here { left: 0; right: 0; top: 0; max-width: none; flex-direction: column; & div { justify-content: space-between; border: 0; border-top: 1px solid var(--line); } }
