@@ -327,7 +327,8 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
     new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
   }
   // The core knows the most bends this graph can need, so one layout pass is always enough.
-  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m, 0));
+  // Ports can add 4 bends to each edge.
+  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m, 0)) + (hasPorts ? 4 * m : 0);
   arena.ensureBends(Math.max(bendCap, 1));
 
   // Allocating may grow WASM memory, so take the buffer only now.

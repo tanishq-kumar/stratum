@@ -75,3 +75,15 @@ pub fn write_label_gaps(
         e = e + 1u64
     }
 }
+
+// Moves the gaps along with the drawing. Edges without a label gap keep 0.
+pub fn shift_label_gaps(m: u64, by: f64, mut lo: [f64], mut hi: [f64]) {
+    let e: u64 = 0u64
+    while e < m {
+        if hi[e] > lo[e] {
+            lo[e] = lo[e] + by
+            hi[e] = hi[e] + by
+        }
+        e = e + 1u64
+    }
+}

@@ -166,30 +166,3 @@ def edge_port_specs(
             sides.append(side)
             offsets.append(offset)
     return (sides, offsets) if any(sides) else None
-
-
-def attach_port_anchors(
-    bends: list[tuple[float, float]],
-    src_port: PositionedPort | None,
-    tgt_port: PositionedPort | None,
-    *,
-    stub_length: float = 12.0,
-) -> tuple[list[tuple[float, float]], tuple[float, float] | None, tuple[float, float] | None]:
-    """Prepend/append clean outward stub bends for explicit source/target ports."""
-    out: list[tuple[float, float]] = []
-    src_pt: tuple[float, float] | None = None
-    tgt_pt: tuple[float, float] | None = None
-
-    if src_port is not None:
-        src_pt = (src_port.x, src_port.y)
-        nx, ny = src_port.side.normal()
-        out.append((src_port.x + nx * stub_length, src_port.y + ny * stub_length))
-
-    out.extend(bends)
-
-    if tgt_port is not None:
-        tgt_pt = (tgt_port.x, tgt_port.y)
-        nx, ny = tgt_port.side.normal()
-        out.append((tgt_port.x + nx * stub_length, tgt_port.y + ny * stub_length))
-
-    return out, src_pt, tgt_pt

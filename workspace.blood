@@ -3,6 +3,7 @@ Workspace {
     members: [
         "packages/stratum_core",
         "packages/ffi",
+        "packages/wasm",
         "packages/cli",
         "benchmarks/native/blood",
     ]

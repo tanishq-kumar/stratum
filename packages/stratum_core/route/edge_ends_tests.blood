@@ -1,0 +1,90 @@
+namespace stratum_core
+
+// Tests for edges with ports, layer constraints and self-loops: every bend stays inside the drawing,
+// every orthogonal line is straight, and a warmed workspace needs no memory.
+
+@budget(max_heap_allocs: 0)
+priv fn run_warmed_ends(
+    mut ws: LayoutWorkspace,
+    w: [f64],
+    src: [u32],
+    tgt: [u32],
+    constraints: [u8],
+    none: [f64],
+    side: [u8],
+    offset: [f64],
+    opts: StratumOptions,
+    mut ox: [f64],
+    mut oy: [f64],
+    mut bs: [u32],
+    mut bl: [u32],
+    mut bx: [f64],
+    mut by: [f64],
+    mut lo: [f64],
+    mut hi: [f64],
+) -> StratumBounds {
+    layout_flat_ex_with_workspace(
+        mut ws, w, w, src, tgt, constraints, none, none, side, offset, none, opts,
+        mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+    )
+}
+
+test "edge ends: ports, constraints and loops keep every edge straight and inside the drawing" {
+    let n: u64 = 5u64
+    let w = Vec.filled<f64>(n, 40.0)
+    // 0 and 1 are FIRST, 4 is LAST. The edges go with and against that, inside a layer and in loops.
+    let src: Vec<u32> = [0u32, 2u32, 4u32, 0u32, 2u32, 3u32, 3u32, 2u32]
+    let tgt: Vec<u32> = [2u32, 1u32, 3u32, 1u32, 2u32, 3u32, 4u32, 3u32]
+    let pins: Vec<u8> = [1u8, 1u8, 0u8, 0u8, 2u8]
+    let none: Vec<f64> = []
+    let m = src.len()
+    let cap = max_bend_count(n, src, tgt) + 4u64 * m
+    let ox = Vec.filled<f64>(n, 0.0)
+    let oy = Vec.filled<f64>(n, 0.0)
+    let bs = Vec.filled<u32>(m, 0u32)
+    let bl = Vec.filled<u32>(m, 0u32)
+    let bx = Vec.filled<f64>(cap, 0.0)
+    let by = Vec.filled<f64>(cap, 0.0)
+    let lo = Vec.filled<f64>(m, 0.0)
+    let hi = Vec.filled<f64>(m, 0.0)
+    let offset = Vec.filled<f64>(2u64 * m, 10.0)
+    let ws = workspace_new()
+    let run: u64 = 0u64
+    while run < 100u64 {
+        let side: Vec<u8> = []
+        let e: u64 = 0u64
+        while e < m {
+            side.push((run / 4u64 % 5u64).to_u8())
+            side.push((run / 20u64 % 5u64).to_u8())
+            e = e + 1u64
+        }
+        let opts = default_options()
+        opts.direction = (run % 4u64).to_u32()
+        opts.padding = 0.0
+        let _ = layout_flat_ex_with_workspace(
+            mut ws, w, w, src, tgt, pins, none, none, side, offset, none, opts,
+            mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+        )
+        let b = run_warmed_ends(
+            mut ws, w, src, tgt, pins, none, side, offset, opts,
+            mut ox, mut oy, mut bs, mut bl, mut bx, mut by, mut lo, mut hi
+        )
+        assert b.status == 0i32
+        assert b.total_bends <= cap
+        e = 0u64
+        while e < m {
+            let k = bs[e].to_u64()
+            let end = k + bl[e].to_u64()
+            assert end > k
+            while k < end {
+                assert bx[k] >= 0.0 && by[k] >= 0.0 && bx[k] <= b.width && by[k] <= b.height
+                if k + 1u64 < end {
+                    assert bx[k] == bx[k + 1u64] || by[k] == by[k + 1u64]
+                }
+                k = k + 1u64
+            }
+            e = e + 1u64
+        }
+        run = run + 1u64
+    }
+}

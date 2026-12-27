@@ -155,6 +155,37 @@ pub fn layout_flat_constrained_with_workspace(
     )
 }
 
+// How far a drawing has to move so that every bend is at least `margin` from its start.
+priv fn room_before(bends: [f64], count: u64, margin: f64) -> f64 {
+    let least = margin
+    let i: u64 = 0u64
+    while i < count && i < bends.len() {
+        if bends[i] < least { least = bends[i] }
+        i = i + 1u64
+    }
+    margin - least
+}
+
+// `size`, or more if a bend is less than `margin` from the end.
+priv fn size_with(bends: [f64], count: u64, margin: f64, size: f64) -> f64 {
+    let most = size
+    let i: u64 = 0u64
+    while i < count && i < bends.len() {
+        if bends[i] + margin > most { most = bends[i] + margin }
+        i = i + 1u64
+    }
+    most
+}
+
+priv fn shift_all(mut values: [f64], count: u64, by: f64) {
+    if by == 0.0 { return }
+    let i: u64 = 0u64
+    while i < count && i < values.len() {
+        values[i] = values[i] + by
+        i = i + 1u64
+    }
+}
+
 // The constrained layout plus optional per-edge inputs. An empty slice leaves its feature off.
 //
 // Edge labels: `label_w` and `label_h` hold one size per edge. The gap between two layers grows
@@ -163,7 +194,8 @@ pub fn layout_flat_constrained_with_workspace(
 // RIGHT/LEFT, y for DOWN/UP). Both are 0 for self-loops and edges within one layer.
 //
 // Ports: `port_side` and `port_offset` hold two entries per edge, the source end first
-// (`ports.blood`). Nodes are then ordered so that edges cross less where they really attach.
+// (`ports.blood`). Nodes are then ordered so that edges cross less where they really attach, and the bends
+// lead from port to port. Ports need room for 4 more bends per edge than `max_bend_count` gives.
 //
 // Previous layout: `previous` holds the middle of each node across the flow (y for RIGHT/LEFT, x for
 // DOWN/UP) in an older layout, or NaN for a new node. Nodes that share a layer then keep their order.
@@ -240,9 +272,9 @@ pub fn layout_flat_ex_with_workspace(
     }
 
     // Build initial CSR -> Phase 1 (cycle breaking) -> Acyclic CSR
-    let valid_m = build_initial_csr(mut ws, n, edge_src, edge_tgt)
-    break_cycles(mut ws, n, m)
-    build_dag_csr(mut ws, n, valid_m, edge_src, edge_tgt)
+    build_initial_csr(mut ws, n, edge_src, edge_tgt)
+    break_cycles(mut ws, n, m, constraints)
+    build_dag_csr(mut ws, n, edge_src, edge_tgt)
 
     // Phase 2: Layering (with optional FIRST/LAST constraints) -> Long-edge dummy splitting -> Flat CSR layer buckets
     let num_layers = assign_layers_constrained(mut ws, n, safe_opts.layering, constraints)
@@ -260,7 +292,11 @@ pub fn layout_flat_ex_with_workspace(
 
     // Phase 4: Coordinate assignment & direction transform (writes real nodes to out_x/y and all ext_n to ws.ext_out_x/y)
     reserve_label_gaps(mut ws, n, num_layers, edge_src, edge_tgt, label_w, label_h, vertical, safe_opts.spacing_between_layers)
+    let has_loops = reserve_loops(mut ws, n, edge_src, edge_tgt, safe_opts.spacing_node_node)
     let canvas = assign_coordinates(mut ws, ext_n, num_layers, safe_opts, mut out_x, mut out_y)
+    if has_loops {
+        release_loops(mut ws, n, safe_opts.spacing_node_node, vertical, mut out_x, mut out_y)
+    }
     prepare_detours(mut ws, n, num_layers)
     if has_labels {
         let total_prim = if vertical { canvas.height } else { canvas.width }
@@ -281,13 +317,30 @@ pub fn layout_flat_ex_with_workspace(
         out_y,
         safe_opts.edge_routing,
         vertical,
-        safe_opts.spacing_between_layers,
+        port_side,
+        port_offset,
         detour_style(safe_opts, canvas),
         mut out_bend_start,
         mut out_bend_len,
         mut out_bend_x,
         mut out_bend_y,
     )
+
+    // Loops, ports and edges inside the first or last layer can lead around the outermost nodes.
+    if has_loops || use_ports || constraints.len() > 0u64 {
+        let margin = if safe_opts.padding < 4.0 { safe_opts.padding } else { 4.0 }
+        let move_x = room_before(out_bend_x, total_bends, margin)
+        let move_y = room_before(out_bend_y, total_bends, margin)
+        shift_all(mut out_x, n, move_x)
+        shift_all(mut out_y, n, move_y)
+        shift_all(mut out_bend_x, total_bends, move_x)
+        shift_all(mut out_bend_y, total_bends, move_y)
+        if has_labels {
+            shift_label_gaps(m, if vertical { move_y } else { move_x }, mut out_label_lo, mut out_label_hi)
+        }
+        canvas.width = size_with(out_bend_x, total_bends, margin, canvas.width + move_x)
+        canvas.height = size_with(out_bend_y, total_bends, margin, canvas.height + move_y)
+    }
 
     StratumBounds {
         width: canvas.width,

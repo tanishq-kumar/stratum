@@ -1,0 +1,269 @@
+namespace stratum_core
+
+// Phase 5: Edge Routing
+// - Self-loops: an arch outside the node (loops.blood).
+// - Parallel & antiparallel multi-edges: detected via existing CSR (zero allocations) and
+//   fanned into distinct perpendicular lanes so edges never overlap.
+// - Long edges: from dummy node to dummy node, or around the nodes for edges without them on graphs over
+//   2,048 nodes (detours.blood).
+// - Edges between neighbouring layers:
+//   - edge_routing == 0: orthogonal, 2 bends in the channel between the layers
+//   - edge_routing == 1: a straight line, or bends in the channel where the line could meet a node
+//   - edge_routing == 2: cubic Bezier splines (2 control points)
+// - Edges within one layer, from layer constraints: through the channel next to it.
+// - Ports: each end starts right at its port (edge_ends.blood).
+
+@derive(Copy)
+priv struct PairSlot {
+    rank: u64
+    total: u64
+}
+
+// Counts parallel (u -> v) and antiparallel (v -> u) edges sharing the same undirected endpoint
+// pair using the existing initial CSR without allocating any scratch memory.
+priv fn find_multi_edge_slot(ws: LayoutWorkspace, u: u64, v: u64, eid: u64) -> PairSlot {
+    let du = ws.out_off[u + 1u64].to_u64() - ws.out_off[u].to_u64()
+    let dv = ws.out_off[v + 1u64].to_u64() - ws.out_off[v].to_u64()
+    // Fast path for single outgoing edge with no reverse edge, or very high-degree hubs.
+    if (du == 1u64 && dv == 0u64) || (du + dv > 64u64) {
+        return PairSlot { rank: 0u64, total: 1u64 }
+    }
+
+    let rank: u64 = 0u64
+    let total: u64 = 0u64
+
+    let idx = ws.out_off[u].to_u64()
+    let end_u = ws.out_off[u + 1u64].to_u64()
+    while idx < end_u {
+        if ws.out_to[idx].to_u64() == v {
+            total = total + 1u64
+            if ws.out_eid[idx].to_u64() < eid {
+                rank = rank + 1u64
+            }
+        }
+        idx = idx + 1u64
+    }
+
+    let jdx = ws.out_off[v].to_u64()
+    let end_v = ws.out_off[v + 1u64].to_u64()
+    while jdx < end_v {
+        if ws.out_to[jdx].to_u64() == u {
+            total = total + 1u64
+            if ws.out_eid[jdx].to_u64() < eid {
+                rank = rank + 1u64
+            }
+        }
+        jdx = jdx + 1u64
+    }
+
+    if total == 0u64 {
+        PairSlot { rank: 0u64, total: 1u64 }
+    } else {
+        PairSlot { rank: rank, total: total }
+    }
+}
+
+pub fn bend_bound(n: u64, loops: u64, plain: u64) -> u64 {
+    let per_edge = plain * max_dummies_per_edge(n)
+    let total = max_dummies_total(n)
+    let dummies = if per_edge < total { per_edge } else { total }
+    // A long edge without dummies needs 4 bends to go around the nodes in between.
+    loops * 4u64 + plain * 4u64 + dummies * 2u64
+}
+
+// Most bends `route_edges` can emit for this graph, known before any layout runs. Callers size
+// the bend buffers with it so one layout pass is always enough. Ports add up to 4 for each edge.
+pub fn max_bend_count(n: u64, edge_src: [u32], edge_tgt: [u32]) -> u64 {
+    let m = if edge_src.len() < edge_tgt.len() { edge_src.len() } else { edge_tgt.len() }
+    let loops: u64 = 0u64
+    let e: u64 = 0u64
+    while e < m {
+        if edge_src[e] == edge_tgt[e] {
+            loops = loops + 1u64
+        }
+        e = e + 1u64
+    }
+    bend_bound(n, loops, m - loops)
+}
+
+// An edge between two nodes of one layer goes through the channel next to it.
+priv fn put_in_layer(
+    ws: LayoutWorkspace,
+    edge: DetourEdge,
+    after: bool,
+    lane: f64,
+    style: DetourStyle,
+    at: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let l = ws.layer[edge.from].to_u64()
+    let p = channel_middle(ws, if after { l + 1u64 } else { l }, style) + lane * 0.1 * style.layer_gap
+    if style.vertical {
+        put_bend(at, edge.from_sec, p, mut out_bend_x, mut out_bend_y)
+        put_bend(at + 1u64, edge.to_sec, p, mut out_bend_x, mut out_bend_y)
+    } else {
+        put_bend(at, p, edge.from_sec, mut out_bend_x, mut out_bend_y)
+        put_bend(at + 1u64, p, edge.to_sec, mut out_bend_x, mut out_bend_y)
+    }
+    2u64
+}
+
+// Writes the control point of a curve at node `a`, `reach` away from it on the way to node `b`.
+priv fn put_control(
+    a: NodeBox,
+    b: NodeBox,
+    port: PortEnd,
+    reach: f64,
+    offset: f64,
+    vertical: bool,
+    at: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) {
+    let x = a.x + a.w * 0.5
+    let y = a.y + a.h * 0.5
+    if port.side == PORT_NORTH || port.side == PORT_SOUTH {
+        x = a.x + port_offset_on(port, a.w, a.h)
+        y = if port.side == PORT_NORTH { a.y - reach } else { a.y + a.h + reach }
+    } else if port.side != PORT_NONE {
+        x = if port.side == PORT_WEST { a.x - reach } else { a.x + a.w + reach }
+        y = a.y + port_offset_on(port, a.w, a.h)
+    } else if vertical {
+        x = x + offset
+        y = if b.y + b.h * 0.5 < y { y - reach } else { y + reach }
+    } else {
+        x = if b.x + b.w * 0.5 < x { x - reach } else { x + reach }
+        y = y + offset
+    }
+    put_bend(at, x, y, mut out_bend_x, mut out_bend_y)
+}
+
+pub fn route_edges(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    ext_n: u64,
+    node_w: [f64],
+    node_h: [f64],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    out_x: [f64],
+    out_y: [f64],
+    edge_routing: u32,
+    vertical: bool,
+    port_side: [u8],
+    port_offset: [f64],
+    detour_style: DetourStyle,
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let m = edge_src.len()
+    let bend_cursor: u64 = 0u64
+
+    reset_fill_u32(mut ws.self_loop_count, n, 0u32)
+
+    let detours = ws.border_min.len() > 0u64
+    let budget = DetourBudget { bends: 0u64, layers: 0u64 }
+    if detours {
+        budget = detour_budget(ws, n)
+    }
+
+    let e: u64 = 0u64
+    while e < m {
+        let u = edge_src[e].to_u64()
+        let v = edge_tgt[e].to_u64()
+        out_bend_start[e] = bend_cursor.to_u32()
+        let from_port = port_end(port_side, port_offset, e, 0u64)
+        let to_port = port_end(port_side, port_offset, e, 1u64)
+
+        if u < n && v < n && u == v {
+            let index = ws.self_loop_count[u].to_u64()
+            ws.self_loop_count[u] = (index + 1u64).to_u32()
+            let node = NodeBox {
+                x: out_x[u],
+                y: out_y[u],
+                w: if vertical { ws.sec_size[u] } else { ws.prim_size[u] },
+                h: if vertical { ws.prim_size[u] } else { ws.sec_size[u] },
+            }
+            let cnt = route_loop(node, index, from_port, to_port, vertical, detour_style.layer_gap, bend_cursor, mut out_bend_x, mut out_bend_y)
+            out_bend_len[e] = cnt.to_u32()
+            bend_cursor = bend_cursor + cnt
+        } else if u < n && v < n {
+            let slot = find_multi_edge_slot(ws, u, v, e)
+            let multi_spacing = 16.0
+            // Parallel edges stay within the height of the smaller node.
+            let smaller = if ws.sec_size[u] < ws.sec_size[v] { ws.sec_size[u] } else { ws.sec_size[v] }
+            if slot.total > 1u64 && multi_spacing * (slot.total - 1u64).to_f64() > smaller * 0.8 {
+                multi_spacing = smaller * 0.8 / (slot.total - 1u64).to_f64()
+            }
+            let multi_off = if slot.total > 1u64 {
+                (slot.rank.to_f64() - (slot.total - 1u64).to_f64() * 0.5) * multi_spacing
+            } else {
+                0.0
+            }
+
+            let dcnt = if ext_n > n { ws.edge_dummy_count[e].to_u64() } else { 0u64 }
+            let no_dummies = detours && ws.edge_dummy_start[e] == NO_DUMMIES
+            let has_port = from_port.side != PORT_NONE || to_port.side != PORT_NONE
+            let edge = DetourEdge {
+                from: u,
+                to: v,
+                lane: if slot.total > 1u64 { slot.rank } else { e },
+                offset: multi_off,
+                from_sec: ws.sec_coord[u] + ws.sec_size[u] * 0.5,
+                to_sec: ws.sec_coord[v] + ws.sec_size[v] * 0.5,
+            }
+            let in_layer = ws.layer[u] == ws.layer[v]
+            let in_channels = dcnt > 0u64
+                || no_dummies
+                || in_layer
+                || edge_routing == 0u32
+                || (edge_routing == 1u32 && (has_port || slot.total > 1u64 || line_leaves_lane(ws, u, v, detour_style)))
+            if in_channels {
+                let lane = (edge.lane % 5u64).to_f64() - 2.0
+                // An edge inside the first layer uses the channel after it, and any other the one in front.
+                let from_after = ws.layer[u] < ws.layer[v] || (in_layer && ws.layer[u] == 0u32)
+                let to_after = if in_layer { from_after } else { !from_after }
+                // A detour spreads parallel edges by itself.
+                let off = if no_dummies { 0.0 } else { multi_off }
+                let start = edge_end(ws, u, from_port, from_after, lane, edge.to_sec, off, detour_style)
+                let finish = edge_end(ws, v, to_port, to_after, lane, edge.from_sec, off, detour_style)
+                edge.from_sec = start.sec
+                edge.to_sec = finish.sec
+
+                put_start(start, bend_cursor, mut out_bend_x, mut out_bend_y)
+                let at = bend_cursor + start.count
+                let cnt = if in_layer {
+                    put_in_layer(ws, edge, from_after, lane, detour_style, at, mut out_bend_x, mut out_bend_y)
+                } else if no_dummies {
+                    route_detour(ws, edge, detour_style, mut budget, at, mut out_bend_x, mut out_bend_y)
+                } else {
+                    let first = if dcnt > 0u64 { ws.edge_dummy_start[e].to_u64() } else { 0u64 }
+                    route_channels(ws, edge, first, dcnt, detour_style, at, mut out_bend_x, mut out_bend_y)
+                }
+                put_finish(finish, at + cnt, mut out_bend_x, mut out_bend_y)
+                cnt = cnt + start.count + finish.count
+                out_bend_len[e] = cnt.to_u32()
+                bend_cursor = bend_cursor + cnt
+            } else if edge_routing == 2u32 {
+                // The curve leaves both nodes along the flow, or straight out of its port.
+                let reach = abs_f64(ws.prim_coord[u] + ws.prim_size[u] * 0.5 - ws.prim_coord[v] - ws.prim_size[v] * 0.5) * 0.4
+                let a = NodeBox { x: out_x[u], y: out_y[u], w: node_w[u], h: node_h[u] }
+                let b = NodeBox { x: out_x[v], y: out_y[v], w: node_w[v], h: node_h[v] }
+                put_control(a, b, from_port, reach, multi_off * 1.5, vertical, bend_cursor, mut out_bend_x, mut out_bend_y)
+                put_control(b, a, to_port, reach, multi_off * 1.5, vertical, bend_cursor + 1u64, mut out_bend_x, mut out_bend_y)
+                out_bend_len[e] = 2u32
+                bend_cursor = bend_cursor + 2u64
+            } else {
+                out_bend_len[e] = 0u32
+            }
+        } else {
+            out_bend_len[e] = 0u32
+        }
+        e = e + 1u64
+    }
+
+    bend_cursor
+}

@@ -1,0 +1,134 @@
+namespace stratum_core
+
+// Where an edge leaves and enters its nodes.
+//
+// An edge without a port starts in the middle of its node and goes straight into the channel next to
+// the layer. A port on the side that faces this channel works the same way, at the place of the port.
+// From the other sides the edge first has to get there, through free space only:
+// - A port on a side along the flow: into the gap beside the node, then along it.
+// - A port on the far side: into the channel behind the layer, then through the gap beside the node.
+
+@derive(Copy)
+pub struct PortEnd {
+    // PORT_NONE or one of the four sides.
+    pub side: u8
+    // In pixels from the left or top corner of the node.
+    pub offset: f64
+}
+
+@derive(Copy)
+pub struct EdgeEnd {
+    // Place across the flow where the edge meets the channel.
+    pub sec: f64
+    // Up to 2 bends between the port and the channel, the one next to the port first.
+    pub count: u64
+    pub x0: f64
+    pub y0: f64
+    pub x1: f64
+    pub y1: f64
+}
+
+// The port at end 0 (source) or 1 (target) of an edge.
+pub fn port_end(port_side: [u8], port_offset: [f64], e: u64, end: u64) -> PortEnd {
+    let i = 2u64 * e + end
+    if i >= port_side.len() || i >= port_offset.len() || port_side[i] > PORT_WEST {
+        return PortEnd { side: PORT_NONE, offset: 0.0 }
+    }
+    PortEnd { side: port_side[i], offset: port_offset[i] }
+}
+
+// Offset of a port, kept on its side of a node of this size.
+pub fn port_offset_on(port: PortEnd, width: f64, height: f64) -> f64 {
+    let size = if port.side == PORT_NORTH || port.side == PORT_SOUTH { width } else { height }
+    if port.offset >= size { size } else if port.offset > 0.0 { port.offset } else { 0.0 }
+}
+
+pub fn put_bend(at: u64, x: f64, y: f64, mut out_bend_x: [f64], mut out_bend_y: [f64]) {
+    if at < out_bend_x.len() && at < out_bend_y.len() {
+        out_bend_x[at] = x
+        out_bend_y[at] = y
+    }
+}
+
+// The middle of the channel in front of layer `k`, along the flow. Channel 0 and the one after the last
+// layer lie outside all layers.
+pub fn channel_middle(ws: LayoutWorkspace, k: u64, style: DetourStyle) -> f64 {
+    let mid = if k == 0u64 {
+        ws.layer_prim_pos[0u64] - style.layer_gap * 0.5
+    } else {
+        ws.layer_prim_pos[k - 1u64] + ws.layer_max_prim[k - 1u64] + ws.layer_gap[k - 1u64] * 0.5
+    }
+    if style.reverse { style.prim_limit - mid } else { mid }
+}
+
+// `after` is true if the edge uses the channel after the layer of `u`, and false for the one in front
+// of it. `goal` is the place across the flow the edge is on its way to.
+pub fn edge_end(
+    ws: LayoutWorkspace,
+    u: u64,
+    port: PortEnd,
+    after: bool,
+    lane: f64,
+    goal: f64,
+    offset: f64,
+    style: DetourStyle,
+) -> EdgeEnd {
+    let start = ws.sec_coord[u]
+    let size = ws.sec_size[u]
+    let middle = start + size * 0.5
+    if port.side == PORT_NONE {
+        return EdgeEnd { sec: middle + offset, count: 0u64, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+    }
+
+    let along = ws.prim_size[u]
+    let at = if style.vertical { port_offset_on(port, size, along) } else { port_offset_on(port, along, size) }
+    // 0.3 to 0.7 of the gap, so the line stays clear of the nodes on both sides.
+    let gap = (lane * 0.1 + 0.5) * style.node_gap
+    let low_side = if style.vertical { PORT_WEST } else { PORT_NORTH }
+    let high_side = if style.vertical { PORT_EAST } else { PORT_SOUTH }
+
+    if port.side == low_side || port.side == high_side {
+        let beside = if port.side == low_side { start - gap } else { start + size + gap }
+        let begin = if style.reverse { style.prim_limit - ws.prim_coord[u] - along } else { ws.prim_coord[u] }
+        let p = begin + at
+        return EdgeEnd {
+            sec: beside,
+            count: 1u64,
+            x0: if style.vertical { beside } else { p },
+            y0: if style.vertical { p } else { beside },
+            x1: 0.0,
+            y1: 0.0,
+        }
+    }
+
+    // The side that faces the next layer: right or bottom, or the other one if the flow is reversed.
+    let ends_flow = if style.vertical { PORT_SOUTH } else { PORT_EAST }
+    let faces_after = (port.side == ends_flow) != style.reverse
+    let sec = start + at
+    if faces_after == after {
+        return EdgeEnd { sec: sec, count: 0u64, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+    }
+    let l = ws.layer[u].to_u64()
+    let behind = channel_middle(ws, if after { l } else { l + 1u64 }, style) + lane * 0.1 * style.layer_gap
+    let beside = if goal < middle { start - gap } else { start + size + gap }
+    EdgeEnd {
+        sec: beside,
+        count: 2u64,
+        x0: if style.vertical { sec } else { behind },
+        y0: if style.vertical { behind } else { sec },
+        x1: if style.vertical { beside } else { behind },
+        y1: if style.vertical { behind } else { beside },
+    }
+}
+
+// Writes the bends of an edge's first end, from the port to the channel.
+pub fn put_start(end: EdgeEnd, at: u64, mut out_bend_x: [f64], mut out_bend_y: [f64]) {
+    if end.count > 0u64 { put_bend(at, end.x0, end.y0, mut out_bend_x, mut out_bend_y) }
+    if end.count > 1u64 { put_bend(at + 1u64, end.x1, end.y1, mut out_bend_x, mut out_bend_y) }
+}
+
+// Writes the bends of an edge's last end, from the channel to the port.
+pub fn put_finish(end: EdgeEnd, at: u64, mut out_bend_x: [f64], mut out_bend_y: [f64]) {
+    if end.count > 1u64 { put_bend(at, end.x1, end.y1, mut out_bend_x, mut out_bend_y) }
+    if end.count > 0u64 { put_bend(at + end.count - 1u64, end.x0, end.y0, mut out_bend_x, mut out_bend_y) }
+}

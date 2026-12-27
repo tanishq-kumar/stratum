@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 import pytest
 import stratum
 from stratum import PortSide, PortSpec
@@ -127,3 +129,40 @@ def test_ports_and_labels_together() -> None:
     s, a, b = stratum.layout(nodes, edges, direction="RIGHT")["nodes"]
     assert b["y"] < a["y"]
     assert a["x"] - (s["x"] + 60.0) >= 200.0
+
+
+@pytest.mark.parametrize("direction", ["RIGHT", "LEFT", "DOWN", "UP"])
+@pytest.mark.parametrize("source", ["NORTH", "SOUTH", "EAST", "WEST"])
+@pytest.mark.parametrize("target", ["NORTH", "SOUTH", "EAST", "WEST"])
+def test_orthogonal_edges_lead_straight_from_port_to_port(
+    direction: str, source: str, target: str
+) -> None:
+    ports = [{"id": s, "side": s} for s in ("NORTH", "SOUTH", "EAST", "WEST")]
+    nodes = [{"id": i, "width": 80.0, "height": 40.0, "ports": ports} for i in "abc"]
+    edges = [
+        {"source": s, "target": t, "source_port": source, "target_port": target}
+        for s, t in ("ab", "ac", "ca", "bb")
+    ]
+    out = stratum.layout(nodes, edges, direction=direction, padding=0.0)
+    for edge in out["edges"]:
+        points = [edge["source_point"], *edge["bends"], edge["target_point"]]
+        assert all(0 <= x <= out["width"] and 0 <= y <= out["height"] for x, y in points)
+        for (ax, ay), (bx, by) in itertools.pairwise(points):
+            assert ax == bx or ay == by
+            for n in out["nodes"]:
+                assert (
+                    max(ax, bx) <= n["x"] + 0.01
+                    or min(ax, bx) >= n["x"] + n["width"] - 0.01
+                    or max(ay, by) <= n["y"] + 0.01
+                    or min(ay, by) >= n["y"] + n["height"] - 0.01
+                )
+
+
+def test_bad_node_input() -> None:
+    twice = [{"id": "a"}, {"id": "a"}]
+    with pytest.raises(ValueError, match="duplicate node id: 'a'"):
+        stratum.layout(twice, [])
+    with pytest.raises(ValueError, match="duplicate node id: 'a'"):
+        stratum.layout_compound(twice, [])
+    node = stratum.layout([{"id": "a", "width": float("nan"), "height": -5.0}], [])["nodes"][0]
+    assert (node["width"], node["height"]) == (0.0, 0.0)

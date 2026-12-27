@@ -54,8 +54,8 @@ build-wasm:
       exit 1
     fi
     mkdir -p packages/js/wasm
-    BLOOD_WASM_LD="$WASM_LD" blood build stratum_ffi --target wasm32-unknown-unknown --emit cdylib --opt z --lto full -o packages/js/wasm/stratum.wasm
-    BLOOD_WASM_LD="$WASM_LD" blood build stratum_ffi --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full -o packages/js/wasm/stratum.fast.wasm
+    BLOOD_WASM_LD="$WASM_LD" blood build stratum_wasm --target wasm32-unknown-unknown --emit cdylib --opt z --lto full -o packages/js/wasm/stratum.wasm
+    BLOOD_WASM_LD="$WASM_LD" blood build stratum_wasm --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full -o packages/js/wasm/stratum.fast.wasm
     ls -lh packages/js/wasm/stratum*.wasm
 
 # Run JS/TS WASM test suite (Node / Bun)
