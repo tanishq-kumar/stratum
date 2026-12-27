@@ -17,9 +17,10 @@ function memory() {
   };
   const names = ["fuzz", "audit", "smoke", "canary", "sign", "backup", "review", "tag"];
   const ideas = [["source", "e2e"], ["source", "scan"], ["unit", "approve"], ["docs", "approve"]];
+  const used = new Set();
   const remember = $("#remember");
   const status = $("#memory-status");
-  let graph, base, shown, added, from, edits, change;
+  let graph, base, shown, added, from, change;
 
   const run = (g, previous) => {
     const small = narrow.matches;
@@ -32,21 +33,32 @@ function memory() {
   const stage = new Stage($("#memory"), { onpick: pick, onadd: split });
 
   const full = () => graph.nodes.length >= start.nodes.length + names.length;
-  const hint = () => { $("#memory-hint").textContent = $("#plus").checked ? "click a + to add a step on that wire." : "click two boxes to add a step between them."; };
+  const hint = (swaps) => { $("#memory-hint").textContent = swaps ? "now click with previous for the same step without the swaps." : $("#plus").checked ? "click a + to add a step on that wire." : "click two boxes to add a step between them."; };
   function draw() {
     $("#add").disabled = full();
     $("#reset").disabled = !change;
     stage.adding = $("#plus").checked && !full();
-    shown = run(graph, remember.checked && base ? base : undefined);
-    const { pairs, ids } = base ? swapped(base, shown, narrow.matches) : { pairs: 0, ids: new Set() };
+    // Both ways, so the page can say what the other one would do with the same step.
+    const ways = [undefined, base].map((previous) => run(graph, previous));
+    const swaps = ways.map((r) => (base ? swapped(base, r, narrow.matches) : { pairs: 0, ids: new Set() }));
+    const way = remember.checked ? 1 : 0;
+    shown = ways[way];
+    const { pairs, ids } = swaps[way];
+    const other = swaps[1 - way].pairs;
+    ["#n-scratch", "#n-previous"].forEach((id, i) => {
+      $(id).hidden = !base;
+      $(id).textContent = swaps[i].pairs;
+      $(id).classList.toggle("some", swaps[i].pairs > 0);
+    });
     stage.down = narrow.matches;
     stage.show(shown, { hot: ids, fresh: new Set(added ? [added] : []) });
-    hint();
+    hint(!way && pairs > other);
     $("#swapped").textContent = `${pairs} swapped`;
     $("#swapped").classList.toggle("stamp", pairs > 0);
     status.textContent = !added ? "nothing added yet."
-      : pairs ? `adding ${added} made ${pairs === 1 ? "a pair" : `${pairs} pairs`} of boxes trade places.`
-      : `${added} is in. every box kept its order.`;
+      : pairs ? `adding ${added} made ${pairs === 1 ? "a pair" : `${pairs} pairs`} of boxes trade places. with previous: ${other}.`
+      : other ? `${added} is in. every box kept its order. from scratch: ${other} swapped.`
+      : `${added} is in. this one swaps nothing either way.`;
     code();
   }
   /** The code for what was just done, in the colours of this page. */
@@ -82,7 +94,7 @@ function memory() {
     base = shown;
     added = names[graph.nodes.length - start.nodes.length];
     graph = { nodes: [...graph.nodes, added], edges: [...graph.edges, [a, added], [added, b]] };
-    edits++;
+    used.add(`${a}>${b}`);
     draw();
   }
   /** Boxes that can come after `a`: all but the ones that lead to it. They smoke until one is clicked. */
@@ -119,10 +131,18 @@ function memory() {
     stage.tags.get(added)?.focus({ preventScroll: true });
   }
   function reset() {
-    graph = start; base = added = change = null; edits = 0; choose(null);
+    graph = start; base = added = change = null; used.clear(); choose(null);
     draw();
   }
-  $("#add").addEventListener("click", () => { choose(null); insert(...ideas[edits % ideas.length]); });
+  /** A step that shows the difference: the next one that swaps boxes when laid out from scratch. */
+  function idea() {
+    const pairs = [...ideas, ...start.nodes.flatMap((a) => after(a).filter((b) => start.nodes.includes(b)).map((b) => [a, b]))];
+    const fresh = pairs.filter(([a, b]) => !used.has(`${a}>${b}`));
+    const name = names[graph.nodes.length - start.nodes.length];
+    const swaps = ([a, b]) => swapped(shown, run({ nodes: [...graph.nodes, name], edges: [...graph.edges, [a, name], [name, b]] }), narrow.matches).pairs;
+    return fresh.find((p) => swaps(p) > 0) ?? fresh[0];
+  }
+  $("#add").addEventListener("click", () => { choose(null); insert(...idea()); });
   $("#reset").addEventListener("click", reset);
   for (const input of document.querySelectorAll("[name=mode]")) input.addEventListener("change", draw);
   $("#plus").addEventListener("change", () => { stage.setAdding($("#plus").checked && !full()); if (!from) hint(); });

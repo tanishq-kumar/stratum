@@ -36,12 +36,13 @@
       <h2 id="h-memory">Stable edits</h2>
       <p>a new step can make boxes you already know trade places.</p>
       <p>pass the last layout as <code>previous</code> and they keep their order.</p>
+      <p>you can click 126 pairs of boxes at the start. from scratch, 35 of them swap boxes. with <code>previous</code>, none do.</p>
     </div>
     <div class="body">
       <div class="head">
         <fieldset class="tabs"><legend class="unseen">Layout</legend>
-          <label><input type="radio" name="mode" checked>from scratch</label>
-          <label><input type="radio" name="mode" id="remember">with previous</label>
+          <label><input type="radio" name="mode" checked>from scratch<b id="n-scratch" hidden></b></label>
+          <label><input type="radio" name="mode" id="remember">with previous<b id="n-previous" hidden></b></label>
         </fieldset>
         <div class="actions" role="group" aria-label="Edit the pipeline">
           <button id="add" type="button"><i class="icon plus"></i>add a step</button>
