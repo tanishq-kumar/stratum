@@ -8,7 +8,7 @@ from typing import Any
 
 from stratum._native import run_layout_flat
 from stratum._nodes import check_unique_ids, node_size
-from stratum.labels import EdgeLabel, label_size, label_text, place_edge_labels
+from stratum.labels import EdgeLabel, cover_labels, label_size, label_text, place_edge_labels
 from stratum.options import (
     Direction,
     EdgeRouting,
@@ -313,18 +313,11 @@ def layout(
         ]
         placed_labels = place_edge_labels(labels, node_boxes, vertical=vertical)
         for edge_out, placed in zip(labeled_edges, placed_labels, strict=True):
-            edge_out["label_position"] = {
-                "x": placed.x,
-                "y": placed.y,
-                "width": placed.width,
-                "height": placed.height,
-                "cx": placed.cx,
-                "cy": placed.cy,
-            }
+            edge_out["label_position"] = placed.as_dict()
         padding = effective_opts.padding
         if not (math.isfinite(padding) and padding >= 0.0):
             padding = 12.0
-        total_w, total_h = _cover_labels(
+        total_w, total_h = cover_labels(
             positioned_nodes,
             positioned_edges,
             (total_w, total_h),
@@ -340,50 +333,3 @@ def layout(
         "width": total_w,
         "height": total_h,
     }
-
-
-def _cover_labels(
-    nodes: list[dict[str, Any]],
-    edges: list[dict[str, Any]],
-    size: tuple[float, float],
-    offset: tuple[float, float],
-    padding: float,
-    *,
-    may_shift: bool,
-) -> tuple[float, float]:
-    """Return the canvas size that holds every label with ``padding`` around it.
-
-    A label closer than ``padding`` to the left or top edge moves the whole result, in place.
-    """
-    boxes = [e["label_position"] for e in edges if "label_position" in e]
-    ox, oy = offset
-    dx = dy = 0.0
-    if may_shift:
-        dx = max(0.0, padding - (min(b["x"] for b in boxes) - ox))
-        dy = max(0.0, padding - (min(b["y"] for b in boxes) - oy))
-
-    if dx or dy:
-
-        def move(point: tuple[float, float]) -> tuple[float, float]:
-            return point[0] + dx, point[1] + dy
-
-        for node in nodes:
-            node["x"] += dx
-            node["y"] += dy
-            for port in node.get("ports", ()):
-                port["x"] += dx
-                port["y"] += dy
-        for edge in edges:
-            edge["bends"] = [move(p) for p in edge["bends"]]
-            for key in ("source_point", "target_point"):
-                if key in edge:
-                    edge[key] = move(edge[key])
-        for box in boxes:
-            box["x"] += dx
-            box["y"] += dy
-            box["cx"] += dx
-            box["cy"] += dy
-
-    right = max(b["x"] + b["width"] for b in boxes) - ox
-    bottom = max(b["y"] + b["height"] for b in boxes) - oy
-    return max(size[0] + dx, right + padding), max(size[1] + dy, bottom + padding)

@@ -147,6 +147,12 @@ export interface CompoundRoutedBufferLayoutResult extends CompoundBufferLayoutRe
   bendX: Float64Array;
   bendY: Float64Array;
   totalBends: number;
+  /**
+   * Set when label sizes are given, four values per edge: the gap between two layers that holds the
+   * label, on the flow axis, and the range of its container across the flow. The range is 0..0 at the
+   * top level, and all four are 0 for an edge without such a gap.
+   */
+  labelRoom?: Float64Array;
 }
 
 export interface CompoundLayoutOptions extends LayoutOptions {
@@ -198,7 +204,11 @@ export function layoutCompoundRoutedBuffers(
   parentIdx: Int32Array,
   edgeSrc: Uint32Array,
   edgeTgt: Uint32Array,
-  options?: CompoundLayoutOptions
+  options?: CompoundLayoutOptions & {
+    /** One label size per edge; layer gaps and containers grow to fit them. */
+    labelWidths?: Float64Array | null;
+    labelHeights?: Float64Array | null;
+  }
 ): CompoundRoutedBufferLayoutResult;
 
 export function layout(

@@ -495,6 +495,11 @@ export function layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeT
 /**
  * `layoutCompoundBuffers` plus a route for every edge, as `bendStart`/`bendLen`/`bendX`/`bendY`.
  * An orthogonal route starts and ends on the borders of its two nodes.
+ *
+ * With `labelWidths` and `labelHeights`, one size per edge, the layout makes room for edge labels.
+ * `labelRoom` then has four values per edge: the gap between two layers that holds the label, on the
+ * flow axis, and the range of its container across the flow. The range is 0..0 at the top level, and
+ * all four are 0 for an edge without such a gap.
  */
 export function layoutCompoundRoutedBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options = {}) {
   return runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, true);
@@ -507,6 +512,12 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
     if (heights.length !== n) throw new Error(`widths (${n}) and heights (${heights.length}) mismatch`);
     if (parentIdx.length !== n) throw new Error(`widths (${n}) and parentIdx (${parentIdx.length}) mismatch`);
     if (edgeTgt.length !== m) throw new Error(`edgeSrc (${m}) and edgeTgt (${edgeTgt.length}) mismatch`);
+  }
+  const labelWidths = routed ? options.labelWidths ?? null : null;
+  const labelHeights = routed ? options.labelHeights ?? null : null;
+  const hasLabels = labelWidths != null || labelHeights != null;
+  if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
+    throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
   }
   if (n === 0) {
     const empty = {
@@ -555,7 +566,10 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       new Uint32Array(buf, pSrc, m).set(edgeSrc);
       new Uint32Array(buf, pTgt, m).set(edgeTgt);
     }
-    const bendArgs = [];
+    const labelArgs = [];
+    const outArgs = [];
+    const labelCount = hasLabels ? m : 0;
+    let pLw = 0, pLh = 0, pRoom = 0;
     let bendCap = 0;
     let pBs = 0, pBl = 0, pBx = 0, pBy = 0;
     if (routed) {
@@ -564,15 +578,23 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       pBl = alloc(m, 4);
       pBx = alloc(bendCap, 8);
       pBy = alloc(bendCap, 8);
-      bendArgs.push(pBs, m, pBl, m, pBx, bendCap, pBy, bendCap);
+      pLw = alloc(labelCount, 8);
+      pLh = alloc(labelCount, 8);
+      pRoom = alloc(4 * labelCount, 8);
+      labelArgs.push(pLw, labelCount, pLh, labelCount);
+      outArgs.push(pBs, m, pBl, m, pBx, bendCap, pBy, bendCap, pRoom, 4 * labelCount);
     }
 
     // Allocating may grow WASM memory, so take the buffer again.
     buf = exports.memory.buffer;
     new Float64Array(buf, pW, n).set(widths);
     new Float64Array(buf, pH, n).set(heights);
+    if (labelCount > 0) {
+      new Float64Array(buf, pLw, m).set(labelWidths);
+      new Float64Array(buf, pLh, m).set(labelHeights);
+    }
 
-    const name = routed ? "stratum_layout_compound_routed_wasm" : "stratum_layout_compound_wasm";
+    const name = routed ? "stratum_layout_compound_ex_wasm" : "stratum_layout_compound_wasm";
     const status = exports[name](
       pW,
       n,
@@ -594,6 +616,7 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL"),
       Number(options.groupPadding ?? options.group_padding ?? 24.0),
       Number(options.groupHeaderHeight ?? options.group_header_height ?? 28.0),
+      ...labelArgs,
       pOx,
       n,
       pOy,
@@ -602,7 +625,7 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       n,
       pOh,
       n,
-      ...bendArgs,
+      ...outArgs,
       pMetrics,
       3,
     );
@@ -630,6 +653,7 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
     res.bendX = new Float64Array(outBuf, pBx, totalBends).slice();
     res.bendY = new Float64Array(outBuf, pBy, totalBends).slice();
     res.totalBends = totalBends;
+    if (labelCount > 0) res.labelRoom = new Float64Array(outBuf, pRoom, 4 * m).slice();
     return res;
   } finally {
     for (const [ptr, bytes] of blocks) exports.blood_free(ptr, bytes);

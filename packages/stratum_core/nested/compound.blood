@@ -142,6 +142,8 @@ priv fn place_level(
     edge_src: [u32],
     edge_tgt: [u32],
     grouped: bool,
+    label_w: [f64],
+    label_h: [f64],
     opts: StratumOptions,
 ) -> StratumBounds {
     let target = if g == n { -1i32 } else { g.to_i32() }
@@ -160,6 +162,10 @@ priv fn place_level(
 
     cs.ch_src.clear()
     cs.ch_tgt.clear()
+    cs.ch_edge.clear()
+    cs.ch_label_w.clear()
+    cs.ch_label_h.clear()
+    let has_labels = label_w.len() > 0u64
     let k = if grouped { cs.level_edge_off[g].to_u64() } else { 0u64 }
     let k_end = if grouped { cs.level_edge_off[g + 1u64].to_u64() } else { edge_src.len() }
     while k < k_end {
@@ -175,6 +181,11 @@ priv fn place_level(
                 if liu >= 0i32 && liv >= 0i32 {
                     cs.ch_src.push(liu.to_u32())
                     cs.ch_tgt.push(liv.to_u32())
+                    if has_labels {
+                        cs.ch_edge.push(e.to_u32())
+                        cs.ch_label_w.push(label_w[e])
+                        cs.ch_label_h.push(label_h[e])
+                    }
                 }
             }
         }
@@ -187,14 +198,43 @@ priv fn place_level(
     reset_fill_u32(mut cs.ch_bend_len, cs.ch_src.len(), 0u32)
     reset_fill_f64(mut cs.ch_bend_x, 1u64, 0.0)
     reset_fill_f64(mut cs.ch_bend_y, 1u64, 0.0)
-    layout_flat_with_workspace(
-        mut ws, cs.ch_w, cs.ch_h, cs.ch_src, cs.ch_tgt, opts,
+    reset_fill_f64(mut cs.ch_label_lo, cs.ch_edge.len(), 0.0)
+    reset_fill_f64(mut cs.ch_label_hi, cs.ch_edge.len(), 0.0)
+    let no_constraints: Vec<u8> = Vec.new<u8>()
+    let no_port_side: Vec<u8> = Vec.new<u8>()
+    let no_port_offset: Vec<f64> = Vec.new<f64>()
+    let no_previous: Vec<f64> = Vec.new<f64>()
+    layout_flat_ex_with_workspace(
+        mut ws, cs.ch_w, cs.ch_h, cs.ch_src, cs.ch_tgt, no_constraints, cs.ch_label_w, cs.ch_label_h,
+        no_port_side, no_port_offset, no_previous, opts,
         mut cs.ch_x, mut cs.ch_y, mut cs.ch_bend_start, mut cs.ch_bend_len, mut cs.ch_bend_x, mut cs.ch_bend_y,
+        mut cs.ch_label_lo, mut cs.ch_label_hi,
     )
+}
+
+// Writes where the labels of the level that was just laid out may go. `flow` is where its layers
+// start inside the container, and `from`..`to` its extent across the flow.
+priv fn write_label_room(cs: CompoundScratch, flow: f64, from: f64, to: f64, mut out_label_room: [f64]) {
+    let k: u64 = 0u64
+    while k < cs.ch_edge.len() {
+        if cs.ch_label_hi[k] > cs.ch_label_lo[k] {
+            let at = 4u64 * cs.ch_edge[k].to_u64()
+            out_label_room[at] = cs.ch_label_lo[k] + flow
+            out_label_room[at + 1u64] = cs.ch_label_hi[k] + flow
+            out_label_room[at + 2u64] = from
+            out_label_room[at + 3u64] = to
+        }
+        k = k + 1u64
+    }
 }
 
 // Sizes and positions every container and node. `keep_layers` also records the layers of each
 // container for the edge router. That needs well-formed parent pointers.
+//
+// `label_w` and `label_h` hold one label size per edge, or are empty. `out_label_room` then gets four
+// values per edge: the gap between two layers that holds the label, on the flow axis, and the range of
+// its container across the flow. That range is 0..0 at the top level, where labels may go anywhere.
+// All four are 0 for an edge without such a gap: a self-loop, or an edge to a container around it.
 pub fn place_compound(
     mut ws: LayoutWorkspace,
     mut cs: CompoundScratch,
@@ -206,11 +246,14 @@ pub fn place_compound(
     opts: StratumOptions,
     group_padding: f64,
     group_header_height: f64,
+    label_w: [f64],
+    label_h: [f64],
     keep_layers: bool,
     mut out_x: [f64],
     mut out_y: [f64],
     mut out_w: [f64],
     mut out_h: [f64],
+    mut out_label_room: [f64],
 ) -> StratumBounds {
     let n = node_w.len()
     let max_depth = compound_depths(parent_idx, mut cs.depth)
@@ -264,6 +307,8 @@ pub fn place_compound(
         reset_level_layers(mut cs, n)
     }
     let reverse = opts.direction == 1u32 || opts.direction == 3u32
+    let vertical = opts.direction == 2u32 || opts.direction == 3u32
+    let has_labels = label_w.len() > 0u64
 
     let sub_opts = opts
     sub_opts.padding = 0.0
@@ -274,17 +319,35 @@ pub fn place_compound(
         let g: u64 = 0u64
         while g < n {
             if cs.is_container[g] == 1u8 && cs.depth[g] == d_cur {
-                let cb = place_level(mut ws, mut cs, g, n, parent_idx, edge_src, edge_tgt, grouped, sub_opts)
+                let cb = place_level(mut ws, mut cs, g, n, parent_idx, edge_src, edge_tgt, grouped, label_w, label_h, sub_opts)
                 if keep_layers {
                     record_level_layers(ws, mut cs, g, reverse)
+                }
+                // A container wider than its children for the sake of its labels keeps them in the middle.
+                let add_x: f64 = 0.0
+                let add_y: f64 = 0.0
+                if has_labels {
+                    let cn = cs.child_off[g + 1u64].to_u64() - cs.child_off[g].to_u64()
+                    let row = widest_label_row(mut ws, cn, cs.ch_src, cs.ch_tgt, cs.ch_label_w, cs.ch_label_h, vertical)
+                    let more = high(row - (if vertical { cb.width } else { cb.height }), 0.0)
+                    if vertical {
+                        add_x = more * 0.5
+                        cb.width = cb.width + more
+                        write_label_room(cs, group_padding + group_header_height, group_padding, group_padding + cb.width, mut out_label_room)
+                    } else {
+                        add_y = more * 0.5
+                        cb.height = cb.height + more
+                        let top = group_padding + group_header_height
+                        write_label_room(cs, group_padding, top, top + cb.height, mut out_label_room)
+                    }
                 }
                 let k = cs.child_off[g].to_u64()
                 let first = k
                 let k_end = cs.child_off[g + 1u64].to_u64()
                 while k < k_end {
                     let cid = cs.child_nodes[k].to_u64()
-                    cs.rel_x[cid] = cs.ch_x[k - first] + group_padding
-                    cs.rel_y[cid] = cs.ch_y[k - first] + group_padding + group_header_height
+                    cs.rel_x[cid] = cs.ch_x[k - first] + group_padding + add_x
+                    cs.rel_y[cid] = cs.ch_y[k - first] + group_padding + group_header_height + add_y
                     cs.local_idx[cid] = -1i32
                     k = k + 1u64
                 }
@@ -302,9 +365,12 @@ pub fn place_compound(
         d_cur = d_cur - 1u32
     }
 
-    let rb = place_level(mut ws, mut cs, n, n, parent_idx, edge_src, edge_tgt, grouped, opts)
+    let rb = place_level(mut ws, mut cs, n, n, parent_idx, edge_src, edge_tgt, grouped, label_w, label_h, opts)
     if keep_layers {
         record_level_layers(ws, mut cs, n, reverse)
+    }
+    if has_labels {
+        write_label_room(cs, 0.0, 0.0, 0.0, mut out_label_room)
     }
     let rk = cs.child_off[n].to_u64()
     let root_first = rk
@@ -335,6 +401,21 @@ pub fn place_compound(
         out_w[i] = cs.eff_w[i]
         out_h[i] = cs.eff_h[i]
         i = i + 1u64
+    }
+
+    let e: u64 = 0u64
+    while has_labels && e < edge_src.len() {
+        let at = 4u64 * e
+        if out_label_room[at + 1u64] > out_label_room[at] && cs.edge_level[e].to_u64() < n {
+            let g = cs.edge_level[e].to_u64()
+            let flow = if vertical { out_y[g] } else { out_x[g] }
+            let across = if vertical { out_x[g] } else { out_y[g] }
+            out_label_room[at] = out_label_room[at] + flow
+            out_label_room[at + 1u64] = out_label_room[at + 1u64] + flow
+            out_label_room[at + 2u64] = out_label_room[at + 2u64] + across
+            out_label_room[at + 3u64] = out_label_room[at + 3u64] + across
+        }
+        e = e + 1u64
     }
 
     StratumBounds {
@@ -368,8 +449,11 @@ pub fn layout_compound_flat(
     }
     let ws = workspace_new()
     let cs = compound_scratch_new()
+    let no_labels: Vec<f64> = Vec.new<f64>()
+    let no_room: Vec<f64> = Vec.new<f64>()
     place_compound(
-        mut ws, mut cs, node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height, false,
-        mut out_x, mut out_y, mut out_w, mut out_h,
+        mut ws, mut cs, node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height,
+        no_labels, no_labels, false,
+        mut out_x, mut out_y, mut out_w, mut out_h, mut no_room,
     )
 }

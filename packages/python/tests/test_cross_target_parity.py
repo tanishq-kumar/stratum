@@ -159,6 +159,10 @@ def test_python_and_wasm_route_nested_graphs_the_same_way() -> None:
     cases = []
     for i in range(80):
         nodes, edges = random_nested_graph(rng, 2 + i % 3)
+        if i % 2:
+            for edge in edges:
+                if rng.random() < 0.6:
+                    edge["label"] = "x" * rng.randint(0, 20)
         options = {
             "direction": ["RIGHT", "LEFT", "DOWN", "UP"][i % 4],
             "nodePlacement": rng.choice(["simple", "brandes_koepf"]),
@@ -210,3 +214,7 @@ def test_python_and_wasm_route_nested_graphs_the_same_way() -> None:
                 assert (pp is None) == (wp is None)
                 if pp is not None:
                     assert pp == pytest.approx(wp, abs=1e-9)
+            label, wasm_label = pe.get("label_position"), we.get("labelPosition")
+            assert (label is None) == (wasm_label is None)
+            if label is not None:
+                assert label == pytest.approx(wasm_label, abs=1e-9)

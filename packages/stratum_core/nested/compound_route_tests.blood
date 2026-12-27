@@ -384,3 +384,96 @@ test "compound routes: a crowded container with long edges stays inside the bend
     assert c.bounds.total_bends <= c.bx.len()
     assert route_fault(c) == 0u64
 }
+
+// A graph with two containers, three edges inside the first one and one edge between them.
+priv fn labeled_case() -> RoutedCase {
+    let w = Vec.filled<f64>(9u64, 30.0)
+    let h = Vec.filled<f64>(9u64, 20.0)
+    let parent = Vec.new<i32>()
+    parent.push(-1i32)
+    parent.push(-1i32)
+    let i: u64 = 0u64
+    while i < 7u64 {
+        parent.push(if i < 6u64 { 0i32 } else { 1i32 })
+        i = i + 1u64
+    }
+    let src = Vec.new<u32>()
+    let tgt = Vec.new<u32>()
+    i = 0u64
+    while i < 3u64 {
+        src.push((2u64 + i).to_u32())
+        tgt.push((5u64 + i).to_u32())
+        i = i + 1u64
+    }
+    src.push(7u32)
+    tgt.push(8u32)
+    routed_case(w, h, parent, src, tgt)
+}
+
+priv fn run_labeled(mut ws: LayoutWorkspace, mut c: RoutedCase, opts: StratumOptions, label_w: Vec<f64>, label_h: Vec<f64>, mut room: Vec<f64>) {
+    c.bounds = layout_compound_ex_with_workspace(
+        mut ws, c.w, c.h, c.parent, c.src, c.tgt, opts, 24.0, 28.0, label_w, label_h,
+        mut c.x, mut c.y, mut c.ow, mut c.oh, mut c.bs, mut c.bl, mut c.bx, mut c.by, mut room,
+    )
+}
+
+@budget(max_heap_allocs: 0)
+priv fn run_labeled_zero_alloc(mut ws: LayoutWorkspace, mut c: RoutedCase, opts: StratumOptions, label_w: Vec<f64>, label_h: Vec<f64>, mut room: Vec<f64>) {
+    run_labeled(mut ws, mut c, opts, label_w, label_h, mut room)
+}
+
+test "compound labels: gaps and containers grow to hold them, without heap allocations" {
+    let direction: u32 = 0u32
+    while direction < 4u32 {
+        let vertical = direction >= 2u32
+        let ws = workspace_new()
+        let c = labeled_case()
+        let label_w = Vec.filled<f64>(4u64, 90.0)
+        let label_h = Vec.filled<f64>(4u64, 50.0)
+        let room = Vec.filled<f64>(16u64, 7.0)
+        let opts = default_options()
+        opts.direction = direction
+        run_labeled(mut ws, mut c, opts, label_w, label_h, mut room)
+        run_labeled_zero_alloc(mut ws, mut c, opts, label_w, label_h, mut room)
+        assert c.bounds.status == 0i32
+        assert route_fault(c) == 0u64
+
+        let along = if vertical { 50.0 } else { 90.0 }
+        let across = if vertical { 90.0 } else { 50.0 }
+        let e: u64 = 0u64
+        while e < 4u64 {
+            let lo = room[4u64 * e]
+            let hi = room[4u64 * e + 1u64]
+            assert hi - lo >= along + 8.0 - 1e-9
+            // No child of the container is in the gap, nor the other container.
+            let x: u64 = 0u64
+            while x < 9u64 {
+                let from = if vertical { c.y[x] } else { c.x[x] }
+                let to = from + (if vertical { c.oh[x] } else { c.ow[x] })
+                assert to <= lo + 1e-9 || from >= hi - 1e-9 || (x == 0u64 && e < 3u64)
+                x = x + 1u64
+            }
+            e = e + 1u64
+        }
+        // Three labels side by side fit in the first container. The top level has no range.
+        let from = if vertical { c.x[0u64] } else { c.y[0u64] }
+        let size = if vertical { c.ow[0u64] } else { c.oh[0u64] }
+        assert room[3u64] - room[2u64] >= 3.0 * across + 4.0 - 1e-9
+        assert room[2u64] >= from && room[3u64] <= from + size
+        assert room[14u64] == 0.0 && room[15u64] == 0.0
+        direction = direction + 1u32
+    }
+}
+
+test "compound labels: wrong label lengths are refused" {
+    let ws = workspace_new()
+    let c = labeled_case()
+    let short = Vec.filled<f64>(3u64, 10.0)
+    let full = Vec.filled<f64>(4u64, 10.0)
+    let room = Vec.filled<f64>(16u64, 0.0)
+    run_labeled(mut ws, mut c, default_options(), short, full, mut room)
+    assert c.bounds.status == -3i32
+    let small = Vec.filled<f64>(15u64, 0.0)
+    run_labeled(mut ws, mut c, default_options(), full, full, mut small)
+    assert c.bounds.status == -3i32
+}

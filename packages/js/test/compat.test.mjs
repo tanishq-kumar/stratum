@@ -392,4 +392,22 @@ describe("stratum-layout/dagre (dagre-compatible entrypoint)", () => {
     assert.equal(points[0].y, g.node("c1").y + 15);
     assert.equal(points.at(-1).y, g.node("c2").y - 15);
   });
+
+  it("gives edge labels a place in graphs with parents", async () => {
+    await dagre.initStratum();
+    const g = new dagre.graphlib.Graph({ compound: true });
+    g.setGraph({ rankdir: "TB" });
+    g.setNode("group", {});
+    for (const id of ["c1", "c2"]) {
+      g.setNode(id, { width: 80, height: 30 });
+      g.setParent(id, "group");
+    }
+    g.setEdge("c1", "c2", { width: 200, height: 40 });
+    dagre.layout(g);
+
+    const [top, bottom, group, label] = [g.node("c1"), g.node("c2"), g.node("group"), g.edge("c1", "c2")];
+    assert.ok(label.y - 20 > top.y + 15 && label.y + 20 < bottom.y - 15);
+    assert.ok(group.width >= 200);
+    assert.equal(label.x, top.x);
+  });
 });

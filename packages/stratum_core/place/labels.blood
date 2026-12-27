@@ -5,6 +5,8 @@ namespace stratum_core
 
 // Clear space kept on each side of a label, along the flow direction.
 const LABEL_GAP_MARGIN: f64 = 4.0
+// Clear space between two labels in the same gap, as in the Python and JS label placement.
+const LABEL_MARGIN: f64 = 2.0
 
 // Index of the layer in front of the gap that holds edge (u, v)'s label. A self-loop, an edge
 // within one layer or an edge with a bad endpoint has none.
@@ -86,4 +88,36 @@ pub fn shift_label_gaps(m: u64, by: f64, mut lo: [f64], mut hi: [f64]) {
         }
         e = e + 1u64
     }
+}
+
+// Room across the flow for the labels of the fullest gap, side by side. Call it after the layout:
+// it reuses `ws.layer_gap`.
+pub fn widest_label_row(
+    mut ws: LayoutWorkspace,
+    n: u64,
+    edge_src: [u32],
+    edge_tgt: [u32],
+    label_w: [f64],
+    label_h: [f64],
+    vertical: bool,
+) -> f64 {
+    let num_layers = ws.layer_gap.len()
+    reset_fill_f64(mut ws.layer_gap, num_layers, 0.0)
+    let widest: f64 = 0.0
+    let e: u64 = 0u64
+    while e < label_w.len() {
+        let w = sanitize_non_neg(label_w[e], 0.0)
+        let h = sanitize_non_neg(label_h[e], 0.0)
+        if w > 0.0 && h > 0.0 {
+            if label_gap(ws, n, edge_src[e].to_u64(), edge_tgt[e].to_u64()) is .Some(g) {
+                let before = if ws.layer_gap[g] > 0.0 { ws.layer_gap[g] + LABEL_MARGIN } else { 0.0 }
+                ws.layer_gap[g] = before + (if vertical { w } else { h })
+                if ws.layer_gap[g] > widest {
+                    widest = ws.layer_gap[g]
+                }
+            }
+        }
+        e = e + 1u64
+    }
+    widest
 }

@@ -269,10 +269,11 @@ export function elkLayout(graph, options = {}) {
         return { x, y, width: n.width, height: n.height };
       };
       let points = borderPath(re, box(sn), box(tn));
+      let origin = [0, 0];
       if (containers) {
         const holder = containers.find(re.source, re.target);
-        const [cx, cy] = holder === null ? [0, 0] : containers.origin(holder);
-        points = points.map(([x, y]) => [x - cx, y - cy]);
+        if (holder !== null) origin = containers.origin(holder);
+        points = points.map(([x, y]) => [x - origin[0], y - origin[1]]);
         edge.container = holder ?? out.id;
       }
       const all = points.map(([x, y]) => ({ x, y }));
@@ -281,7 +282,7 @@ export function elkLayout(graph, options = {}) {
       edge.sections = [section];
       if (re.labelPosition) {
         const { x, y, width, height } = re.labelPosition;
-        Object.assign(edge.labels[0], { x, y, width, height });
+        Object.assign(edge.labels[0], { x: x - origin[0], y: y - origin[1], width, height });
       }
     }
   }

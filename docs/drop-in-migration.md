@@ -15,8 +15,8 @@ Stratum has compatible APIs for common graphs, not a full copy of `elkjs` or `da
 | Your app | Does changing the import work? |
 |---|---|
 | Lays out a flat graph and reads `x` and `y` | Yes |
-| Also draws edge points and edge labels, in a flat graph | Yes |
-| Has containers or subgraphs | Boxes and edges work. Edge labels and ports get no position yet |
+| Also draws edge points and edge labels | Yes |
+| Has containers or subgraphs | Boxes, edges and edge labels work. Ports get no position yet |
 | Sets `minlen`, `weight` or `labelpos` in `dagre` | It runs, but they are ignored |
 | Edits or searches the graph with `dagre`'s `Graph` methods | Only with the methods listed below |
 | Uses an ELK algorithm other than `layered`, or `cytoscape-elk` | No |
@@ -65,9 +65,9 @@ const laidOut = await elk.layout({
 
 ### Differences to know
 - Stratum implements the **layered (Sugiyama)** algorithm (`elk.algorithm = "layered"`). Non-layered ELK algorithms (`force`, `stress`, `radial`, `mrtree`) are not supported.
-- Containers are always laid out together with their children, as with ELK's `INCLUDE_CHILDREN`. Points in `edge.sections` are relative to the innermost container that holds both ends, and `edge.container` names it.
+- Containers are always laid out together with their children, as with ELK's `INCLUDE_CHILDREN`. Points in `edge.sections` are relative to the innermost container that holds both ends, and so are edge labels. `edge.container` names it.
 - `layout()` returns a new graph and leaves yours as it is. elkjs writes into the graph you pass in, so code that reads positions from its input, such as `cytoscape-elk`, has to read the result instead.
-- In graphs with containers, ports and edge labels get no position yet, and `POLYLINE` and `SPLINES` edges can cross other nodes.
+- In graphs with containers, ports get no position yet, and `POLYLINE` and `SPLINES` edges can cross other nodes.
 - With `POLYLINE` and `SPLINES`, an edge can start or end on any side of a node.
 - Only the first label of an edge is placed. `elk.padding` uses its largest side for all four, and fixed port positions are ignored.
 - A node without a size is 100 x 40. It is 0 x 0 in elkjs.
@@ -107,7 +107,6 @@ dagre.layout(g);
 - Without a `ranker`, layers come from the longest path, which is faster. `dagre` uses `network-simplex`: set it to get the same method.
 - `minlen` and `weight` on edges are ignored, and so are `edgesep`, `align` and `acyclicer`.
 - Edge labels are placed on their line where there is room. `labelpos` and `labeloffset` are ignored.
-- In graphs with parents (`setParent`), edge labels get no room and no position yet.
 - Edges have mostly right-angled bends, and edges on the same side of a node meet in one point. dagre gives points for a curve, and spreads them.
 - `Graph` has the methods listed above. Others, such as `removeEdge`, `hasEdge`, `successors`, `predecessors`, `inEdges`, `outEdges` and `setPath`, are missing, and so is `graphlib.alg`.
 

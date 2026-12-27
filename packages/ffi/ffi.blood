@@ -274,6 +274,41 @@ pub fn stratum_layout_compound_routed(
     )
 }
 
+// `stratum_layout_compound_routed` with room for edge labels. `label_w` and `label_h` hold one size per edge,
+// or are both empty. `out_label_room` receives four values per edge: the start and end of the layer gap
+// that holds the label, on the flow axis, and the range of its container across the flow. The range is
+// 0..0 at the top level, and all four are 0 when no gap holds the label. Status -3 means a wrong length.
+@export("stratum_layout_compound_ex")
+pub fn stratum_layout_compound_ex(
+    node_w: [f64],
+    node_h: [f64],
+    parent_idx: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    opts: stratum_core.StratumOptions,
+    group_padding: f64,
+    group_header_height: f64,
+    label_w: [f64],
+    label_h: [f64],
+    mut out_x: [f64],
+    mut out_y: [f64],
+    mut out_w: [f64],
+    mut out_h: [f64],
+    mut out_bend_start: [u32],
+    mut out_bend_len: [u32],
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+    mut out_label_room: [f64],
+) -> stratum_core.StratumBounds {
+    let ws = stratum_core.workspace_new()
+    stratum_core.layout_compound_ex_with_workspace(
+        mut ws, node_w, node_h, parent_idx, edge_src, edge_tgt, opts, group_padding, group_header_height,
+        label_w, label_h,
+        mut out_x, mut out_y, mut out_w, mut out_h,
+        mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y, mut out_label_room,
+    )
+}
+
 @export("stratum_layout_compound_routed_wasm")
 pub fn stratum_layout_compound_routed_wasm(
     node_w: [f64],

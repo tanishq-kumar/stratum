@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Edge labels in graphs with containers, in Python, JS, `reactFlow()`, `stratum-layout/dagre` and `stratum-layout/elk`. Layer gaps and containers grow to hold them, and labels cover no node, container or other label. The C library has `stratum_layout_compound_ex` for this.
+
+### Fixed
+
+- A label that fits exactly between two others stays there. A rounding error could move it far from its line.
+
 ### Changed
 
 - Built with Blood 0.0.25. Layouts stay the same.

@@ -251,10 +251,12 @@ def elk_json(
                 tn["y"] + tn["height"] * 0.5,
             )
             bends = re.get("bends") or []
+            cx = cy = 0.0
             if containers is not None:
                 # Routes are absolute here, while node positions are relative to their parent.
                 holder = containers.find(src_id, tgt_id)
-                cx, cy = containers.origin(holder) if holder is not None else (0.0, 0.0)
+                if holder is not None:
+                    cx, cy = containers.origin(holder)
                 if "source_point" not in re:
                     sx, sy = containers.origin(src_id)
                     tx, ty = containers.origin(tgt_id)
@@ -274,8 +276,8 @@ def elk_json(
             edge["sections"] = [section]
             if "label_position" in re and edge.get("labels"):
                 lp = re["label_position"]
-                edge["labels"][0]["x"] = lp["x"]
-                edge["labels"][0]["y"] = lp["y"]
+                edge["labels"][0]["x"] = lp["x"] - cx
+                edge["labels"][0]["y"] = lp["y"] - cy
                 edge["labels"][0]["width"] = lp["width"]
                 edge["labels"][0]["height"] = lp["height"]
 

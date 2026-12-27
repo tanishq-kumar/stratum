@@ -13,9 +13,13 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 # Clear space kept between a label and a node or another label.
 _MARGIN = 2.0
+
+# Blocked places that overlap by less than this only touch: it is a rounding error.
+_TOUCH = 1e-9
 
 # Estimated size of label text in a box: per character, per line, and around them.
 _CHAR_WIDTH = 7.2
@@ -24,6 +28,7 @@ _LINE_BREAK = re.compile(r"\r\n|\r|\n")
 
 _Point = tuple[float, float]
 _Segment = tuple[float, float, float, float]
+_Box = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +41,17 @@ class EdgeLabelBox:
     height: float
     cx: float
     cy: float
+
+    def as_dict(self) -> dict[str, float]:
+        """Return the box in the form used in layout results."""
+        return {
+            "x": self.x,
+            "y": self.y,
+            "width": self.width,
+            "height": self.height,
+            "cx": self.cx,
+            "cy": self.cy,
+        }
 
 
 def _dimension(value: object, fallback: float) -> float:
@@ -146,7 +162,7 @@ def _nearest_free(start: float, blocked: list[tuple[float, float]]) -> float:
     blocked.sort()
     merged: list[tuple[float, float]] = []
     for lo, hi in blocked:
-        if merged and lo < merged[-1][1]:
+        if merged and lo < merged[-1][1] - _TOUCH:
             merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
         else:
             merged.append((lo, hi))
@@ -236,18 +252,28 @@ def place_edge_label(
 
 @dataclass(frozen=True, slots=True)
 class EdgeLabel:
-    """A label to place on the line of its edge. See ``place_edge_label``."""
+    """A label to place on the line of its edge. See ``place_edge_label``.
+
+    The last two fields are for graphs with containers. ``across`` bounds, across the flow, the
+    container that the gap belongs to. ``nodes`` replaces the nodes the label has to stay clear
+    of, because the containers around an edge are not in its way. Labels can share one such list.
+    """
 
     polyline: Sequence[tuple[float, float]]
     width: float
     height: float
     gap: tuple[float, float] | None
+    across: tuple[float, float] | None = None
+    nodes: Sequence[_Box] | None = None
 
 
-def _spread(labels: Sequence[tuple[float, float]]) -> list[float]:
+def _spread(
+    labels: Sequence[tuple[float, float]], across: tuple[float, float] | None = None
+) -> list[float]:
     """Centers for ``(wanted center, size)`` labels in a row, in the order of what they want.
 
     They keep ``_MARGIN`` apart and move as little as possible: labels that touch share the shift.
+    With ``across`` they stay inside that range, if it has room for all of them.
     """
     order = sorted(range(len(labels)), key=lambda i: labels[i][0])
     offsets: list[float] = []
@@ -265,11 +291,16 @@ def _spread(labels: Sequence[tuple[float, float]]) -> list[float]:
             total = last_total + total
             count += last_count
         blocks.append((total, count))
+    least, most = -math.inf, math.inf
+    if across is not None:
+        least = across[0] + labels[order[0]][1] * 0.5
+        most = across[1] - labels[order[-1]][1] * 0.5 - offsets[-1]
     centers = [0.0] * len(labels)
     k = 0
     for total, count in blocks:
+        shift = max(min(total / count, most), least)
         for _ in range(count):
-            centers[order[k]] = total / count + offsets[k]
+            centers[order[k]] = shift + offsets[k]
             k += 1
     return centers
 
@@ -285,8 +316,16 @@ def place_edge_labels(
     Labels in the same gap are placed together, in the order of their lines, so that the labels
     of two edges side by side do not change sides. The others come after them.
     """
-    obstacles = list(nodes)
     placed: dict[int, EdgeLabelBox] = {}
+    boxes: list[_Box] = []
+    # For every list of nodes: the same nodes, followed by the labels placed so far.
+    around: dict[int, tuple[list[_Box], int]] = {}
+
+    def obstacles_of(own: Sequence[_Box]) -> list[_Box]:
+        known, seen = around.get(id(own)) or (list(own), 0)
+        known.extend(boxes[seen:])
+        around[id(own)] = (known, len(boxes))
+        return known
 
     def place(i: int, across: float | None) -> None:
         label = labels[i]
@@ -294,18 +333,18 @@ def place_edge_labels(
             label.polyline,
             label.width,
             label.height,
-            obstacles,
+            obstacles_of(nodes if label.nodes is None else label.nodes),
             vertical=vertical,
             gap=label.gap,
             across=across,
         )
-        obstacles.append((box.x, box.y, box.width, box.height))
+        boxes.append((box.x, box.y, box.width, box.height))
         placed[i] = box
 
-    gaps: dict[tuple[float, float], list[int]] = {}
+    gaps: dict[tuple[Any, Any], list[int]] = {}
     for i, label in enumerate(labels):
         if label.gap is not None:
-            gaps.setdefault(label.gap, []).append(i)
+            gaps.setdefault((label.gap, label.across), []).append(i)
     for members in gaps.values():
         wishes = []
         for i in members:
@@ -314,9 +353,56 @@ def place_edge_labels(
                 label.polyline, label.width, label.height, (), vertical=vertical, gap=label.gap
             )
             wishes.append((box.cx, label.width) if vertical else (box.cy, label.height))
-        for i, center in zip(members, _spread(wishes), strict=True):
+        for i, center in zip(members, _spread(wishes, labels[members[0]].across), strict=True):
             place(i, center)
     for i, label in enumerate(labels):
         if label.gap is None:
             place(i, None)
     return [placed[i] for i in range(len(labels))]
+
+
+def cover_labels(
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    size: tuple[float, float],
+    offset: tuple[float, float],
+    padding: float,
+    *,
+    may_shift: bool = True,
+) -> tuple[float, float]:
+    """Return the canvas size that holds every label with ``padding`` around it.
+
+    A label closer than ``padding`` to the left or top edge moves the whole result, in place.
+    """
+    boxes = [e["label_position"] for e in edges if "label_position" in e]
+    ox, oy = offset
+    dx = dy = 0.0
+    if may_shift:
+        dx = max(0.0, padding - (min(b["x"] for b in boxes) - ox))
+        dy = max(0.0, padding - (min(b["y"] for b in boxes) - oy))
+
+    if dx or dy:
+
+        def move(point: tuple[float, float]) -> tuple[float, float]:
+            return point[0] + dx, point[1] + dy
+
+        for node in nodes:
+            node["x"] += dx
+            node["y"] += dy
+            for port in node.get("ports", ()):
+                port["x"] += dx
+                port["y"] += dy
+        for edge in edges:
+            edge["bends"] = [move(p) for p in edge["bends"]]
+            for key in ("source_point", "target_point"):
+                if key in edge:
+                    edge[key] = move(edge[key])
+        for box in boxes:
+            box["x"] += dx
+            box["y"] += dy
+            box["cx"] += dx
+            box["cy"] += dy
+
+    right = max(b["x"] + b["width"] for b in boxes) - ox
+    bottom = max(b["y"] + b["height"] for b in boxes) - oy
+    return max(size[0] + dx, right + padding), max(size[1] + dy, bottom + padding)
