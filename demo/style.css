@@ -1,0 +1,89 @@
+@font-face { font-family: "Montserrat"; font-weight: 900; src: url(fonts/montserrat-black.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Montserrat"; font-weight: 700; src: url(fonts/montserrat-bold.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url(fonts/geist-mono.woff2) format("woff2"); font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  /* The six inks of the film. */
+  --black: #080607; --dark: #34040e; --deep: #7a0a1c; --red: #dc1f3a; --pink: #ff687a; --bone: #f6eee2;
+  --edge: clamp(16px, 4vw, 56px);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--black); scrollbar-color: var(--deep) var(--black); }
+body { color: var(--bone); font: 16px/1.55 "Geist Mono", ui-monospace, monospace; }
+::selection { background: var(--red); color: var(--black); }
+:focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
+a { color: var(--pink); text-underline-offset: 0.2em; }
+
+header { display: flex; justify-content: space-between; align-items: center; padding: 18px var(--edge); }
+.brand { color: var(--bone); font: 900 20px "Montserrat", sans-serif; text-decoration: none; }
+#problem { margin: 24px var(--edge); max-width: 60ch; }
+
+section { padding-block: 20px 88px; }
+.intro { padding: 0 var(--edge) 26px; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px 48px; align-items: end; }
+.intro p { max-width: 46ch; }
+h1, h2 { font: 900 clamp(34px, 5.6vw, 76px)/1.02 "Montserrat", sans-serif; letter-spacing: -0.03em; text-wrap: balance; }
+h2 { font-size: clamp(30px, 4.2vw, 56px); }
+em { font-style: normal; color: var(--red); }
+
+.stage { position: relative; height: clamp(360px, 52vh, 560px); overflow: hidden; contain: strict; }
+.stage canvas { display: block; image-rendering: pixelated; }
+.labels { position: absolute; inset: 0; }
+.labels > * { position: absolute; left: 0; top: 0; display: grid; place-items: center; white-space: nowrap; }
+.box { font-family: "Montserrat", sans-serif; font-weight: 700; color: var(--black); background: none; border: 0; padding: 0; border-radius: 999px; }
+button.box { cursor: pointer; }
+.group { place-items: start; padding: 0.4em 0.8em; color: var(--pink); }
+#own, #memory { min-width: 0; }
+
+.bar { padding: 22px var(--edge) 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 32px; align-items: center; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border: 0; padding: 0; }
+.status { min-height: 1.55em; grid-column: 1; }
+.count { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: baseline; gap: 14px; }
+.count strong { font: 900 clamp(44px, 6vw, 80px)/1 "Montserrat", sans-serif; font-variant-numeric: tabular-nums; }
+.count span { color: var(--pink); }
+
+button:not(.box) {
+  min-height: 44px; padding: 0 20px; border: 2px solid var(--red); border-radius: 999px; cursor: pointer;
+  background: var(--red); color: var(--black); font: 700 16px "Montserrat", sans-serif;
+  &:hover { background: var(--pink); border-color: var(--pink); }
+  &:active { translate: 0 1px; }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  &.quiet { background: none; color: var(--bone); border-color: var(--deep); }
+  &.quiet:hover { border-color: var(--pink); }
+}
+.switch { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.switch input {
+  appearance: none; width: 52px; height: 28px; border-radius: 99px; border: 2px solid var(--pink); cursor: pointer;
+  background: radial-gradient(circle at center, var(--pink) 8px, transparent 8.5px) -12px 0 / 100% 100% no-repeat;
+  &:checked { background-color: var(--red); background-image: radial-gradient(circle at center, var(--bone) 8px, transparent 8.5px); background-position: 12px 0; }
+  @media (prefers-reduced-motion: no-preference) { transition: background-position 0.18s ease-out; }
+  @media (forced-colors: active) { appearance: auto; }
+}
+legend { float: left; margin-right: 4px; color: var(--pink); }
+.choice {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 2px solid var(--deep); border-radius: 999px; cursor: pointer; position: relative;
+  & input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+  &:hover { border-color: var(--pink); }
+  &:has(:checked) { background: var(--red); border-color: var(--red); color: var(--black); }
+  &:has(:focus-visible) { outline: 3px solid var(--bone); outline-offset: 3px; }
+}
+
+.own { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); }
+.editor { display: flex; flex-direction: column; gap: 12px; padding: 0 28px 0 var(--edge); }
+textarea {
+  flex: 1; min-height: 200px; resize: none; padding: 14px 16px; border: 2px solid var(--deep); border-radius: 14px;
+  background: var(--black); color: var(--bone); font: inherit; caret-color: var(--red);
+  &[aria-invalid] { border-color: var(--pink); border-style: dashed; }
+}
+footer { padding: 8px var(--edge) 56px; display: flex; flex-wrap: wrap; gap: 12px 40px; align-items: baseline; }
+footer code { font: inherit; color: var(--pink); }
+
+@media (max-width: 700px) {
+  .intro, .bar, .own { grid-template-columns: minmax(0, 1fr); }
+  .count { grid-column: 1; grid-row: auto; }
+  #memory { height: 620px; }
+  .scroll { overflow-x: auto; }
+  .stage.wide { width: 860px; height: 420px; }
+  .editor { padding-inline: var(--edge); margin-bottom: 20px; }
+  footer a { overflow-wrap: anywhere; }
+}

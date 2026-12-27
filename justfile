@@ -144,3 +144,7 @@ bench-suite: build-release
 
 # Full CI verification
 ci: fmt-check lint typecheck build test
+
+# Open the web demo at http://127.0.0.1:8137/demo/ (needs the WASM files, see build-wasm)
+demo:
+    python3 -m http.server 8137 --bind 127.0.0.1
