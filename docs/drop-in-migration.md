@@ -1,10 +1,27 @@
-# Drop-In Migration Guide (`elkjs`, `dagre`, React Flow)
+# Migration Guide (`elkjs`, `dagre`, React Flow)
 
 `stratum-layout` ships two optional, zero-dependency compatibility entrypoints (`stratum-layout/elk` and `stratum-layout/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `56.8 KiB` gzipped Blood WebAssembly core.
 
 ```bash
 npm install stratum-layout
 ```
+
+---
+
+## Does it fit your app?
+
+Stratum has compatible APIs for common graphs, not a full copy of `elkjs` or `dagre`. It is a different engine, so the drawing will not be identical.
+
+| Your app | Does changing the import work? |
+|---|---|
+| Lays out a flat graph and reads `x` and `y` | Yes |
+| Also draws edge points and edge labels, in a flat graph | Yes |
+| Has containers or subgraphs | Boxes and edges work. Edge labels and ports get no position yet |
+| Sets `minlen`, `weight` or `labelpos` in `dagre` | It runs, but they are ignored |
+| Edits or searches the graph with `dagre`'s `Graph` methods | Only with the methods listed below |
+| Uses an ELK algorithm other than `layered`, or `cytoscape-elk` | No |
+
+Each section below ends with the differences to know. If something else breaks, please [open an issue](https://github.com/tanishq-kumar/stratum/issues).
 
 ---
 
@@ -87,6 +104,7 @@ dagre.layout(g);
 - Handles 10k–100k+ node graphs without stack overflows.
 
 ### Differences to know
+- Without a `ranker`, layers come from the longest path, which is faster. `dagre` uses `network-simplex`: set it to get the same method.
 - `minlen` and `weight` on edges are ignored, and so are `edgesep`, `align` and `acyclicer`.
 - Edge labels are placed on their line where there is room. `labelpos` and `labeloffset` are ignored.
 - In graphs with parents (`setParent`), edge labels get no room and no position yet.
