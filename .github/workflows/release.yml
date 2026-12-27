@@ -223,6 +223,20 @@ jobs:
           ls -l "$name"
           if [[ "${{ matrix.os }}" == linux-x86_64 ]]; then cp packages/js/wasm/*.wasm release/; fi
 
+      # The other systems are tested on a clean machine, in the job below. macOS machines are often
+      # hard to get, so this one does both.
+      - name: Test the wheel and the CLI on macOS
+        if: matrix.os == 'macos-arm64'
+        run: |
+          just test-wheel-pythons dist/*.whl
+          cd "$(mktemp -d)"
+          tar xzf "$GITHUB_WORKSPACE/release/stratum-macos-arm64.tar.gz"
+          cd stratum-macos-arm64
+          ./stratum version
+          echo '{"nodes":[{"id":"a"},{"id":"b"}],"edges":[{"source":"a","target":"b"}]}' > graph.json
+          ./stratum layout graph.json -o out.json
+          grep -q '"b"' out.json
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheel-${{ matrix.os }}
@@ -250,7 +264,6 @@ jobs:
         include:
           - { os: linux-x86_64, runner: ubuntu-latest }
           - { os: linux-arm64, runner: ubuntu-24.04-arm }
-          - { os: macos-arm64, runner: macos-latest }
           - { os: windows-x86_64, runner: windows-latest }
           - { os: windows-arm64, runner: windows-11-arm, arch: -windows-aarch64 }
     steps:
