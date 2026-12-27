@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 ### Added
 
 - Edges between nested containers get full orthogonal routes, around unrelated nodes and containers, in Python and JS ([#1](https://github.com/tanishq-kumar/stratum/issues/1)).

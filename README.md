@@ -206,7 +206,7 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 ### 4. Blood Package (`stratum_core`)
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.1.2 --path packages/stratum_core --caps Scheduler
+blood pkg add github:tanishq-kumar/stratum@v0.2.0 --path packages/stratum_core --caps Scheduler
 ```
 
 `Scheduler` is for running separate parts of a graph in parallel.
@@ -226,11 +226,11 @@ For working on Stratum itself. Needs [Blood](https://github.com/anomalyco/blood)
 ```bash
 just doctor       # Verify Blood, Clang, uv, Python
 just setup        # Sync Python dev environment
-just ci           # Format, lint, mypy --strict, build cdylib, Blood tests (29) + Python tests (44)
+just ci           # Format, lint, mypy --strict, build cdylib, Blood tests + Python tests
 just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone native Blood CLI -> build/bin/stratum
 just build-wasm   # Build stratum.wasm (56.8 KiB gz) + stratum.fast.wasm (69.4 KiB gz)
-just test-js      # Run JS/TS WASM test suite (18 tests in Node)
+just test-js      # Run JS/TS WASM test suite in Node
 ```
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
