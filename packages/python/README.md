@@ -1,0 +1,91 @@
+<p align="center"><img src="https://raw.githubusercontent.com/tanishq-kumar/stratum/v0.2.0/docs/media/logo.gif" width="800" alt="Stratum"></p>
+
+# strtm
+
+Fast layered graph layout for Python, written in [Blood](https://github.com/anomalyco/blood). It has no Python dependencies.
+
+**[See the live demo](https://tanishq-kumar.github.io/stratum/)**: edit graphs and watch them lay out in your browser.
+
+```bash
+pip install strtm
+```
+
+The package is called `strtm`, and you import it as `stratum`:
+
+```python
+import stratum
+
+out = stratum.layout(
+    [
+        {"id": "a", "width": 120, "height": 40},
+        {"id": "b", "width": 120, "height": 40},
+    ],
+    [{"source": "a", "target": "b"}],
+    direction="RIGHT",
+)
+out["nodes"]  # each node with its x and y
+out["edges"]  # each edge with its bends
+```
+
+Edges go around the nodes in between.
+
+## Labels, ports and small edits
+
+```python
+first = stratum.layout(
+    [
+        {"id": "a", "width": 120, "height": 40, "ports": [{"id": "out", "side": "EAST"}]},
+        {"id": "b", "width": 120, "height": 40},
+    ],
+    [{"source": "a", "target": "b", "source_port": "out", "label": "yes"}],
+    direction="RIGHT",
+)
+
+# After an edit, pass the last result so the other nodes keep their order
+nodes = [{"id": id, "width": 120, "height": 40} for id in "abc"]
+edges = [{"source": "a", "target": "b"}, {"source": "a", "target": "c"}]
+second = stratum.layout(nodes, edges, direction="RIGHT", previous=first)
+```
+
+- **Labels** get their own space between layers.
+- **Ports** set where an edge attaches, and help decide the order of nodes.
+- **Constraints**: `"layer_constraint": "FIRST"` or `"LAST"` pins a node to the first or last layer.
+
+These, and `previous`, only work in flat graphs so far. With containers they are ignored.
+
+## Large graphs
+
+`layout_buffers()` takes typed arrays and skips the dictionaries:
+
+```python
+from array import array
+
+result = stratum.layout_buffers(
+    array("d", [100.0] * 10_000),  # widths
+    array("d", [40.0] * 10_000),  # heights
+    array("I", range(9_999)),  # edge sources
+    array("I", range(1, 10_000)),  # edge targets
+)
+```
+
+## Works with
+
+| From | Use |
+|---|---|
+| React Flow | `react_flow(nodes, edges)` |
+| JSON Canvas (Obsidian) | `json_canvas(canvas)` |
+| ELK JSON | `elk_json(graph)` |
+| Graphviz DOT | `dot_layout(text)`, `to_dot(nodes, edges)` |
+| NetworkX | `from_networkx(graph)` |
+| ONNX | `from_onnx(model_or_path)` |
+| PyTorch FX | `from_pytorch_fx(graph_module)` |
+| Mermaid | `to_mermaid(nodes, edges)` |
+| SVG | `to_svg(out, theme="blood")`, or `"dark"` and `"light"` |
+
+`layout_compound()` lays out nested graphs, with routes for edges between containers.
+
+## Requirements
+
+Python 3.11 or newer, on Linux (x86-64, arm64), macOS 15 or newer (Apple silicon) or Windows (x86-64, arm64).
+
+Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)
