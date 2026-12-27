@@ -95,8 +95,8 @@ export class Stage {
     this.dirty = true;
   }
 
-  /** Shows a layout. `fresh` nodes are stamped, `hot` nodes get a red border, and `cut` edges are drawn in blood. */
-  show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), names = null, flat = false, animate = true } = {}) {
+  /** Shows a layout. With `box`, the part of the graph to fit, the view stays put if it is already that part. `fresh` nodes are stamped, `hot` nodes get a red border, and `cut` edges are drawn in blood. */
+  show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), names = null, flat = false, animate = true, box = null } = {}) {
     const nodes = byId(result);
     const big = flat || result.nodes.length > 400;
     const groups = parents(result);
@@ -110,15 +110,16 @@ export class Stage {
       edges.set(e.id, { source: e.source, target: e.target, path: big ? path : round(path, 9), even: big ? null : even(path), cut: cut.has(e.id) ? 1 : 0 });
     }
     const heat = new Map([...[...hot].map((id) => [id, 0.5]), ...[...fresh].map((id) => [id, 1])]);
-    const next = { nodes, edges, groups, heat, big, names, box: [x0, y0, x1, y1] };
+    const next = { nodes, edges, groups, heat, big, names, box: box ?? [x0, y0, x1, y1] };
     if (big) next.flat = this.flatten(next);
     const still = !animate || calm.matches || big || !this.next || this.next.big;
     this.from = still ? null : this.now;
+    const stay = box && this.next?.box === box;
     this.next = next;
     this.start = null;
     this.moving = !still;
     this.dirty = true;
-    this.view = { z: 1, x: 0, y: 0 };
+    if (!stay) this.view = { z: 1, x: 0, y: 0 };
     this.live = {};
     this.smoke = new Map();
     this.tag();

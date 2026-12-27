@@ -68,6 +68,61 @@ function tenThousand(seed) {
   }
   return { nodes, edges: [...edges.values()] };
 }
+/** Keeps every box where it is, or where `at` puts it, and draws the wires again only where a box moved. */
+function hold({ nodes, edges }, last, at, down, view) {
+  const old = new Map(last.nodes.map((n) => [n.id, n]));
+  const put = new Map();
+  let box = last.box;
+  for (const id of nodes) {
+    const size = { width: Math.max(56, id.length * 8 + 24), height: 32 };
+    if (old.has(id)) put.set(id, { ...old.get(id), ...size, ...at[id] });
+    else if (at[id]) put.set(id, { id, ...size, ...at[id] });
+  }
+  for (const id of nodes) {
+    if (put.has(id)) continue;
+    // A new box without a place goes after the box that leads to it, where there is room.
+    const n = { id, width: Math.max(56, id.length * 8 + 24), height: 32 };
+    const from = put.get(edges.find((e) => e[1] === id && put.has(e[0]))?.[0]);
+    const to = put.get(edges.find((e) => e[0] === id && put.has(e[1]))?.[1]);
+    const near = from ?? to;
+    const side = from ? 1 : -1;
+    [n.x, n.y] = !near ? [box[0], box[3] + 24]
+      : down ? [near.x + (near.width - n.width) / 2, near.y + side * 64] : [side > 0 ? near.x + near.width + 44 : near.x - n.width - 44, near.y];
+    const hit = () => [...put.values()].some((o) => n.x < o.x + o.width + 10 && o.x < n.x + n.width + 10 && n.y < o.y + o.height + 10 && o.y < n.y + n.height + 10);
+    while (hit()) n[down ? "x" : "y"] += 12;
+    put.set(id, n);
+    // Out of sight: fit everything again.
+    if (n.x < view[0] || n.y < view[1] || n.x + n.width > view[2] || n.y + n.height > view[3]) {
+      const all = [...put.values()];
+      const most = (f) => Math.max(...all.map(f));
+      box = [-most((o) => -o.x), -most((o) => -o.y), most((o) => o.x + o.width), most((o) => o.y + o.height)];
+    }
+  }
+  const same = (id) => { const [a, b] = [old.get(id), put.get(id)]; return a && a.x === b.x && a.y === b.y && a.width === b.width; };
+  const wires = new Map(last.edges.map((e) => [e.id, e]));
+  return {
+    byHand: true, box, nodes: [...put.values()],
+    edges: edges.map(([a, b]) => {
+      const kept = wires.get(`${a}>${b}`);
+      return kept && same(a) && same(b) ? kept : { id: `${a}>${b}`, source: a, target: b, ...elbow(put.get(a), put.get(b), down) };
+    }),
+  };
+}
+/** A wire with square corners from one box to another. It goes around both when the second is behind the first. */
+function elbow(a, b, down) {
+  const turn = (n) => (down ? { x: n.y, y: n.x, w: n.height, h: n.width } : { x: n.x, y: n.y, w: n.width, h: n.height });
+  const [s, t] = [turn(a), turn(b)];
+  const [x0, y0, x1, y1] = [s.x + s.w, s.y + s.h / 2, t.x, t.y + t.h / 2];
+  let bends;
+  if (x1 - x0 >= 20) bends = Math.abs(y1 - y0) < 1 ? [] : [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1]];
+  else {
+    const apart = t.y > s.y + s.h + 12 ? (s.y + s.h + t.y) / 2 : s.y > t.y + t.h + 12 ? (t.y + t.h + s.y) / 2 : Math.max(s.y + s.h, t.y + t.h) + 14;
+    bends = [[x0 + 14, y0], [x0 + 14, apart], [x1 - 14, apart], [x1 - 14, y1]];
+  }
+  const back = ([x, y]) => (down ? [y, x] : [x, y]);
+  return { sourcePoint: back([x0, y0]), bends: bends.map(back), targetPoint: back([x1, y1]) };
+}
+
 /** Follows one pointer until it is let go. */
 function follow(e, { move, drop, end }) {
   const mine = (f) => (ev) => { if (ev.pointerId === e.pointerId) f(ev); };
@@ -90,6 +145,8 @@ export function playground(narrow, OPTIONS) {
   const port = $("#port");
   const menu = $("#menu");
   const ink = $("#ink-text");
+  const free = $("#free"); // on: boxes stay where they are put
+  const tidy = $("#tidy");
   let graph = null; // null while the 10,000 nodes are on show
   let shown = null;
   let picked = null;
@@ -117,18 +174,23 @@ export function playground(narrow, OPTIONS) {
     message.textContent = `${plural(nodes.length, "node")}, ${plural(edges.length, "edge")}. average of ${plural(runs, "run")} in this browser.`;
     return r;
   }
-  /** Shows a graph. Boxes keep their order from `previous`, the last layout. */
-  function show(next, previous, say) {
+  /** Shows a graph. Boxes keep their order from `previous`, the last layout. In free mode they keep their places. */
+  function show(next, previous, say, { at = {}, relayout = !free.checked } = {}) {
     graph = next;
     picked = next.nodes.includes(picked) ? picked : null;
     over = linking = stage.hover = null;
     stage.down = narrow.matches;
-    shown = run(
+    if (previous && !relayout) {
+      shown = hold(next, previous, at, stage.down, [...stage.spot(0, 0), ...stage.spot(stage.w, stage.h)]);
+      $("#ms").textContent = "by hand";
+      message.textContent = `${plural(next.nodes.length, "node")}, ${plural(next.edges.length, "edge")}. press auto layout to tidy up.`;
+    } else shown = run(
       next.nodes.map((n) => ({ id: n, width: Math.max(56, n.length * 8 + 24), height: 32 })),
       next.edges.map((e) => ({ id: id(e), source: e[0], target: e[1] })),
       previous,
     );
-    stage.show(shown);
+    stage.show(shown, { box: shown.box });
+    shown.box = stage.next.box;
     mark();
     if (say) message.textContent = `${say} ${message.textContent}`;
     text.removeAttribute("aria-invalid");
@@ -146,9 +208,12 @@ export function playground(narrow, OPTIONS) {
   function controls() {
     $("#refresh").hidden = !!graph;
     $("#undo").disabled = !past.length;
+    free.disabled = !graph;
+    tidy.hidden = !free.checked || !graph;
+    tidy.disabled = !shown?.byHand;
     $("#own-hint").textContent = !graph ? "drag to move, zoom in to read the numbers."
       : linking ? `click a smoking box to connect ${linking}.`
-      : picked ? `drag the dot on ${picked} to connect it.` : "drag a box in, or drop it on a wire.";
+      : picked ? `drag the dot on ${picked} to connect it.` : free.checked ? "boxes stay where you put them." : "drag a box in, or drop it on a wire.";
     for (const c of chips) c.disabled = !graph;
     root.classList.toggle("editing", !!graph);
     paint();
@@ -173,11 +238,11 @@ export function playground(narrow, OPTIONS) {
   // Editing.
 
   const remember = () => { if (graph) past = [...past.slice(-49), { graph, shown, text: text.value }]; };
-  function edit(next, { previous = shown, say } = {}) {
+  function edit(next, { previous = shown, say, at, relayout } = {}) {
     remember();
     for (const s of samples) s.checked = false;
     text.value = write(next);
-    show(next, previous, say);
+    show(next, previous, say, { at, relayout });
   }
   function fresh(name) {
     let out = name;
@@ -187,14 +252,15 @@ export function playground(narrow, OPTIONS) {
   const has = (e) => graph.edges.some((o) => id(o) === id(e));
   const link = (edges, ...more) => [...edges, ...more.filter((e) => e[0] !== e[1] && !edges.some((o) => id(o) === id(e)))];
   /** Adds a new box on an edge, after a box, or on its own. */
-  function add(kind, { edge, after }) {
+  function add(kind, { edge, after, at: spot }) {
     const name = fresh(kind);
+    const at = spot ? { [name]: { x: spot[0], y: spot[1] } } : {};
     const nodes = [...graph.nodes, name];
     picked = name;
     if (edge) {
       const [a, b] = graph.edges.find((e) => id(e) === edge);
-      edit({ nodes, edges: link(graph.edges.filter((e) => id(e) !== edge), [a, name], [name, b]) }, { say: `${name} is between ${a} and ${b}.` });
-    } else edit({ nodes, edges: after ? link(graph.edges, [after, name]) : graph.edges }, { say: after ? `${name} is after ${after}.` : `${name} is in.` });
+      edit({ nodes, edges: link(graph.edges.filter((e) => id(e) !== edge), [a, name], [name, b]) }, { at, say: `${name} is between ${a} and ${b}.` });
+    } else edit({ nodes, edges: after ? link(graph.edges, [after, name]) : graph.edges }, { at, say: after ? `${name} is after ${after}.` : `${name} is in.` });
   }
   function connect(a, b) {
     if (a === b) return;
@@ -230,7 +296,7 @@ export function playground(narrow, OPTIONS) {
       if (graph.nodes.includes(to)) { message.textContent = `there is already a box called ${to}.`; return; }
       const swap = (s) => (s === from ? to : s);
       picked = to;
-      edit({ nodes: graph.nodes.map(swap), edges: graph.edges.map((e) => e.map(swap)) }, { previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })) }, say: `${from} is now ${to}.` });
+      edit({ nodes: graph.nodes.map(swap), edges: graph.edges.map((e) => e.map(swap)) }, { previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })), edges: shown.edges.map((o) => ({ ...o, id: id([swap(o.source), swap(o.target)]), source: swap(o.source), target: swap(o.target) })) }, say: `${from} is now ${to}.` });
     };
     input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") close(true); if (e.key === "Escape") close(false); });
     input.addEventListener("blur", () => close(true));
@@ -256,6 +322,7 @@ export function playground(narrow, OPTIONS) {
     const aim = (ev) => {
       const p = place(ev);
       if (!within(p)) return null;
+      if (self && free.checked) return { p, node: null, edge: null }; // here a drag only moves
       const to = stage.at(...p)?.id;
       const edge = to ? null : stage.wireAt(...p);
       const ends = edge && graph.edges.find((o) => id(o) === edge);
@@ -297,7 +364,7 @@ export function playground(narrow, OPTIONS) {
         }
         stage.point({ node: self, target: goal?.node });
         stage.drag(live, smoke);
-        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? `let go to connect ${self} to ${goal.node}.` : `let go to add it after ${goal.node}.`) : self ? "let go to move it here." : goal ? "let go to add it on its own." : "drag it over the graph.";
+        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? `let go to connect ${self} to ${goal.node}.` : `let go to add it after ${goal.node}.`) : self ? (free.checked ? "let go to leave it here." : "let go to move it here.") : goal ? "let go to add it on its own." : "drag it over the graph.";
         $("#own-hint").textContent = hint;
         ports();
       },
@@ -305,7 +372,7 @@ export function playground(narrow, OPTIONS) {
         if (!moving) { tap(); return; }
         const goal = aim(ev);
         if (goal) drop({ ...goal, at: [stage.spot(...goal.p)[0] - grip[0], stage.spot(...goal.p)[1] - grip[1]] });
-        else if (self) stage.show(shown);
+        else if (self) stage.show(shown, { box: shown.box });
       },
       end() {
         ghost?.remove();
@@ -321,7 +388,7 @@ export function playground(narrow, OPTIONS) {
     c.addEventListener("pointerdown", (e) => {
       if (e.button || c.disabled) return;
       c.releasePointerCapture?.(e.pointerId);
-      carry(e, kind, { drop: ({ node: after, edge }) => add(kind, { edge, after }), tap: () => {} });
+      carry(e, kind, { drop: ({ node: after, edge, at }) => add(kind, { edge, after, at: after ? null : at }), tap: () => {} });
     });
     // A click, or Enter on the keyboard, adds the box after the selected one.
     let dragged = false;
@@ -354,6 +421,7 @@ export function playground(narrow, OPTIONS) {
         }
         // The layout takes the new place from `previous`, and moves the rest around it.
         picked = n.id;
+        if (free.checked) { edit(graph, { at: { [n.id]: { x: at[0], y: at[1] } }, say: `${n.id} stays there.` }); return; }
         edit(graph, { previous: { ...shown, nodes: shown.nodes.map((o) => (o.id === n.id ? { ...o, x: at[0], y: at[1] } : o)) }, say: `${n.id} moved.` });
       },
     });
@@ -374,7 +442,7 @@ export function playground(narrow, OPTIONS) {
     menu.hidden = !m;
     if (!m) return;
     // A phone has no room around the boxes, so there the menu sits at the top.
-    if (narrow.matches) { menu.style.transform = "translate(8px, 8px)"; return; }
+    if (narrow.matches && m.y * stage.s + stage.oy > 44) { menu.style.transform = "translate(8px, 8px)"; return; }
     const [w, h] = [menu.offsetWidth, menu.offsetHeight];
     // Above or below the box, on the side where it covers fewer boxes.
     const covers = (x, y) => [...stage.next.nodes.values()].filter((n) => {
@@ -427,7 +495,7 @@ export function playground(narrow, OPTIONS) {
         const to = goal(ev);
         const p = place(ev);
         if (to) connect(from, to);
-        else if (within(p) && stage.at(...p)?.id !== from) add("step", { after: from });
+        else if (within(p) && stage.at(...p)?.id !== from) add("step", { after: from, at: stage.spot(p[0] - (stage.down ? 28 * stage.s : 0), p[1] - (stage.down ? 0 : 16 * stage.s)) });
       },
       end() {
         root.classList.remove("carrying");
@@ -465,6 +533,12 @@ export function playground(narrow, OPTIONS) {
     show(last.graph, last.shown);
   });
   $("#refresh").addEventListener("click", big);
+  tidy.addEventListener("click", () => edit(graph, { relayout: true, say: "tidied up." }));
+  free.addEventListener("change", () => {
+    // Leaving free mode puts every box back in the layout.
+    if (!free.checked && shown?.byHand) edit(graph, { say: "tidied up." });
+    else controls();
+  });
   const update = () => {
     let next;
     try { next = read(text.value); }
