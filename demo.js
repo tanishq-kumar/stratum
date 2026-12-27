@@ -1,6 +1,7 @@
 import { initStratum, layout, layoutCompound } from "./packages/js/src/index.mjs";
 import { cutEdges, swapped } from "./geometry.js";
 import { playground } from "./playground.js";
+import { drip } from "./logo.js";
 import { Stage } from "./stage.js";
 
 const $ = (s) => document.querySelector(s);
@@ -214,3 +215,4 @@ try {
   console.error(e);
   $("#problem").hidden = false;
 }
+drip();
