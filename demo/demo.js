@@ -1,4 +1,5 @@
 import { initStratum, layout, layoutCompound } from "../packages/js/src/index.mjs";
+import { explore } from "./explore.js";
 import { cutEdges, swapped } from "./geometry.js";
 import { Stage } from "./stage.js";
 
@@ -83,23 +84,33 @@ function memory() {
 // 2. The same shop, laid out by both versions.
 async function wires() {
   const stage = new Stage($("#wires"), { wire: 1.7 });
-  const old = await (await fetch(new URL("shop-v0.1.2.json", import.meta.url))).json();
-  const holds = new Set(old.nodes.map((n) => n.parent_id).filter(Boolean));
-  const now = layoutCompound(
-    old.nodes.map((n) => ({ id: n.id, parentId: n.parent_id, ...(holds.has(n.id) ? {} : { width: n.width, height: n.height }) })),
-    old.edges.map(({ id, source, target }) => ({ id, source, target })),
-    { ...OPTIONS, spacingBetweenLayers: 20 },
-  );
-  now.nodes.forEach((n) => { n.parentId ??= old.nodes.find((o) => o.id === n.id).parent_id; });
-  const draw = () => {
-    const r = $("#v-old").checked ? old : now;
+  // Phones get the shop from top to bottom. Both v0.1.2 layouts are saved results of that version.
+  const load = async (small) => {
+    const old = await (await fetch(new URL(small ? "shop-v0.1.2-down.json" : "shop-v0.1.2.json", import.meta.url))).json();
+    const holds = new Set(old.nodes.map((n) => n.parent_id).filter(Boolean));
+    const now = layoutCompound(
+      old.nodes.map((n) => ({ id: n.id, parentId: n.parent_id, ...(holds.has(n.id) ? {} : { width: n.width, height: n.height }) })),
+      old.edges.map(({ id, source, target }) => ({ id, source, target })),
+      { ...OPTIONS, spacingBetweenLayers: 20, ...(small ? { direction: "DOWN", spacingNodeNode: 8 } : {}) },
+    );
+    now.nodes.forEach((n) => { n.parentId ??= old.nodes.find((o) => o.id === n.id).parent_id; });
+    return { old, now };
+  };
+  const sizes = new Map();
+  const draw = async () => {
+    const small = narrow.matches;
+    if (!sizes.has(small)) sizes.set(small, await load(small));
+    if (small !== narrow.matches) return;
+    const r = sizes.get(small)[$("#v-old").checked ? "old" : "now"];
     const cut = cutEdges(r);
+    stage.type = small ? 13 : 15;
     stage.show(r, { cut });
     $("#cut").textContent = cut.size;
     $("#cut-label").textContent = `of ${r.edges.length} wires cut through a box`;
   };
+  narrow.addEventListener("change", draw);
   for (const input of document.querySelectorAll("[name=version]")) input.addEventListener("change", draw);
-  draw();
+  await draw();
 }
 
 // 3. Any graph.
@@ -147,63 +158,8 @@ function tenThousand(seed) {
   }
   return { nodes, edges: [...edges.values()] };
 }
-/** Zoom and drag with a mouse, a finger, or the keyboard. */
-function explore(stage) {
-  const { root } = stage;
-  const points = new Map();
-  let active = false; // the wheel scrolls the page until the graph has been used
-  const at = (e) => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  root.addEventListener("pointerdown", (e) => {
-    if (e.target.closest(".tools")) { active = true; return; }
-    active = true;
-    root.setPointerCapture(e.pointerId);
-    points.set(e.pointerId, at(e));
-    root.classList.add("dragging");
-  });
-  root.addEventListener("pointermove", (e) => {
-    const old = points.get(e.pointerId);
-    if (!old) return;
-    const now = at(e);
-    const other = [...points].find(([id]) => id !== e.pointerId)?.[1];
-    if (other) {
-      const far = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
-      stage.zoom(far(now) / far(old), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
-    } else stage.pan(now[0] - old[0], now[1] - old[1]);
-    points.set(e.pointerId, now);
-  });
-  for (const type of ["pointerup", "pointercancel"]) {
-    root.addEventListener(type, (e) => { points.delete(e.pointerId); if (!points.size) root.classList.remove("dragging"); });
-  }
-  root.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !points.size) active = false; });
-  root.addEventListener("wheel", (e) => {
-    const out = e.deltaY > 0;
-    if (!(active || e.ctrlKey || e.metaKey) || (out && stage.view.z === 1 && !e.ctrlKey)) return;
-    e.preventDefault();
-    const step = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    stage.zoom(Math.exp(-Math.min(Math.max(step, -120), 120) * (e.ctrlKey ? 0.01 : 0.0025)), ...at(e));
-  }, { passive: false });
-  root.addEventListener("dblclick", (e) => { if (!e.target.closest(".tools")) stage.zoom(2.5, ...at(e)); });
-  root.addEventListener("keydown", (e) => {
-    const move = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
-    if (e.target !== root || e.ctrlKey || e.metaKey) return;
-    if (move && stage.view.z > 1) stage.pan(...move);
-    else if (e.key === "+" || e.key === "=") stage.zoom(1.5);
-    else if (e.key === "-") stage.zoom(1 / 1.5);
-    else if (e.key === "0") stage.look(1, 0, 0);
-    else return;
-    e.preventDefault();
-  });
-  $("#zoom-in").addEventListener("click", () => stage.zoom(1.8));
-  $("#zoom-out").addEventListener("click", () => stage.zoom(1 / 1.8));
-  $("#fit").addEventListener("click", () => { stage.look(1, 0, 0); root.focus({ preventScroll: true }); });
-}
 function own() {
-  const stage = new Stage($("#own"), {
-    onview: ({ z }) => {
-      $("#fit").hidden = z === 1;
-      stage?.root.classList.toggle("zoomed", z > 1);
-    },
-  });
+  const stage = new Stage($("#own"));
   explore(stage);
   const text = $("#graph");
   const message = $("#own-status");

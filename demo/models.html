@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model graphs, laid out by Stratum</title>
+<meta name="description" content="Look inside GPT-2, Llama 3, Mixtral, ResNet-50 and more. Stratum lays each one out in your browser.">
+<meta name="theme-color" content="#080607">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="models.js"></script>
+</head>
+<body class="viewer">
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="logo.png" media="(prefers-reduced-motion: reduce)"><img src="../docs/media/logo.gif" width="800" height="200" alt="Stratum"></picture></a>
+  <nav aria-label="Pages">
+    <a href="index.html">Demo</a>
+    <a href="models.html" aria-current="page">Model graphs</a>
+    <a href="https://github.com/tanishq-kumar/stratum">GitHub</a>
+  </nav>
+</header>
+<main>
+  <p id="problem" hidden>This page could not start. It needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
+  <section aria-labelledby="h-models">
+    <div class="intro">
+      <h1 id="h-models">Model graphs</h1>
+      <p>Click a box to light up what it reads and what it feeds. Zoom in for the names.</p>
+    </div>
+    <div class="own">
+      <div class="editor">
+        <fieldset class="list" id="named"><legend>Models</legend></fieldset>
+        <fieldset class="list" id="bench"><legend>Benchmark graphs</legend></fieldset>
+      </div>
+      <div class="stage" id="model" tabindex="0" role="group" aria-label="Model graph. Arrow keys move it, plus and minus zoom.">
+        <canvas aria-hidden="true"></canvas><div class="labels"></div>
+        <div class="tools">
+          <button id="fit" class="quiet" type="button" hidden>Show all</button>
+          <button id="zoom-out" class="quiet round" type="button" aria-label="Zoom out">&minus;</button>
+          <button id="zoom-in" class="quiet round" type="button" aria-label="Zoom in">+</button>
+        </div>
+      </div>
+    </div>
+    <div class="bar">
+      <div class="controls">
+        <form id="find" role="search"><label for="query">Find a box</label> <input id="query" type="search" autocomplete="off" spellcheck="false"> <button class="quiet" type="submit">Next</button></form>
+        <label class="along">Move along <input id="along" type="range" min="0" max="1000" value="0"> <output id="where"></output></label>
+      </div>
+      <p class="count"><strong id="ms">0</strong> <span>ms to lay out</span></p>
+      <p class="status" id="status" role="status"></p>
+      <p class="note" id="note"></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <pre><code>npm install stratum-layout</code></pre>
+  <p>Open source, written in Blood. <a href="https://github.com/tanishq-kumar/stratum">github.com/tanishq-kumar/stratum</a></p>
+</footer>
+</body>
+</html>

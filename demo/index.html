@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stratum demo: graph layout that remembers</title>
-<meta name="description" content="Add a node and watch the rest keep their order. Try the Stratum graph layout engine in your browser.">
+<title>Stratum demo</title>
+<meta name="description" content="Add a step to a graph, compare two versions, or lay out your own. Try the Stratum graph layout engine in your browser.">
 <meta name="theme-color" content="#080607">
 <link rel="preload" href="fonts/montserrat-black.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -12,15 +12,20 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="https://github.com/tanishq-kumar/stratum">STRATUM</a>
+  <a class="brand" href="index.html"><picture><source srcset="logo.png" media="(prefers-reduced-motion: reduce)"><img src="../docs/media/logo.gif" width="800" height="200" alt="Stratum"></picture></a>
+  <nav aria-label="Pages">
+    <a href="index.html" aria-current="page">Demo</a>
+    <a href="models.html">Model graphs</a>
+    <a href="https://github.com/tanishq-kumar/stratum">GitHub</a>
+  </nav>
 </header>
 <main>
   <p id="problem" hidden>The demo could not start. It needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
 
   <section aria-labelledby="h-memory">
     <div class="intro">
-      <h1 id="h-memory">Add a step.<br><em>Keep your map.</em></h1>
-      <p>Most layout engines start from zero after every edit, so boxes you already know jump around. Stratum can remember the last layout.</p>
+      <h1 id="h-memory">Add a box without shuffling the rest</h1>
+      <p>Add a step to this pipeline and some boxes trade places. Turn on "Remember the last layout" and they stay in order.</p>
     </div>
     <div class="stage" id="memory"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Build pipeline"></div></div>
     <div class="bar">
@@ -37,10 +42,10 @@
 
   <section aria-labelledby="h-wires">
     <div class="intro">
-      <h2 id="h-wires">Wires go around <em>your boxes.</em></h2>
+      <h2 id="h-wires">Wires stay out of the boxes</h2>
       <p>A web shop with services inside groups inside groups. White wires cut through a box they do not belong to.</p>
     </div>
-    <div class="scroll" tabindex="0" role="region" aria-label="Web shop graph"><div class="stage wide" id="wires"><canvas aria-hidden="true"></canvas><div class="labels"></div></div></div>
+    <div class="stage" id="wires"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Web shop"></div></div>
     <div class="bar">
       <fieldset class="controls">
         <legend>Version</legend>
@@ -54,7 +59,7 @@
 
   <section aria-labelledby="h-own">
     <div class="intro">
-      <h2 id="h-own">Now try <em>your own.</em></h2>
+      <h2 id="h-own">Lay out your own graph</h2>
       <p>One line for each path. Nothing leaves your browser.</p>
     </div>
     <div class="own">

@@ -52,6 +52,7 @@ export class Stage {
     this.view = { z: 1, x: 0, y: 0 };
     this.wire = wire;
     this.pool = pool;
+    this.type = 15; // size of the names in the boxes
     this.time = 4;
     this.now = null;
     this.data = new Float32Array(FLOATS * 1024);
@@ -78,9 +79,9 @@ export class Stage {
   }
 
   /** Shows a layout. `hot` nodes and edges are drawn in bone, `fresh` nodes get a ring. */
-  show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), animate = true } = {}) {
+  show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), names = null, flat = false, animate = true } = {}) {
     const nodes = byId(result);
-    const big = result.nodes.length > 400;
+    const big = flat || result.nodes.length > 400;
     const groups = parents(result);
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     const grow = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
@@ -91,19 +92,8 @@ export class Stage {
       for (const p of path) grow(...p);
       edges.set(e.id, { path: big ? path : round(path, 9), even: big ? null : even(path), cut: cut.has(e.id) ? 1 : 0 });
     }
-    const next = { nodes, edges, groups, hot, fresh, big, box: [x0, y0, x1, y1] };
-    if (big) {
-      const boxes = result.nodes.flatMap((n) => [n.x + n.width / 2, n.y + n.height / 2, n.width / 2, n.height / 2]);
-      const wires = [];
-      for (const { path } of edges.values()) {
-        let at = 0;
-        for (let i = 1; i < path.length; i++) {
-          wires.push(...path[i - 1], ...path[i], at, i + 1 === path.length ? 1 : 0);
-          at += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-        }
-      }
-      next.flat = { boxes: Float32Array.from(boxes), wires: Float32Array.from(wires) };
-    }
+    const next = { nodes, edges, groups, hot, fresh, big, names, box: [x0, y0, x1, y1] };
+    if (big) next.flat = this.flatten(next);
     const still = !animate || calm.matches || big || !this.next || this.next.big;
     this.from = still ? null : this.now;
     this.next = next;
@@ -115,6 +105,46 @@ export class Stage {
     this.spots();
     this.onview?.(this.view);
     this.kick();
+  }
+
+  /** A big graph as plain numbers. `hot` nodes and `lit` edges are drawn in bone. */
+  flatten({ nodes, edges, groups }, hot = new Set(), lit = new Set()) {
+    const boxes = [];
+    for (const n of nodes.values()) boxes.push(n.x + n.width / 2, n.y + n.height / 2, n.width / 2, n.height / 2, groups.has(n.id) ? 2 : 1, hot.has(n.id) ? 1 : 0);
+    const wires = [];
+    for (const [id, { path }] of edges) {
+      const heat = lit.has(id) ? 1 : 0;
+      let at = 0;
+      for (let i = 1; i < path.length; i++) {
+        wires.push(...path[i - 1], ...path[i], at, i + 1 === path.length ? 1 : 0, heat);
+        at += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+      }
+    }
+    return { boxes: Float32Array.from(boxes), wires: Float32Array.from(wires) };
+  }
+
+  /** Marks nodes and edges of a big graph. */
+  trace(hot, lit) {
+    this.next.flat = this.flatten(this.next, hot, lit);
+    this.dirty = true;
+    this.kick();
+  }
+
+  /** The node drawn at a place of the stage. */
+  at(px, py) {
+    const [x, y] = [(px - this.ox) / this.s, (py - this.oy) / this.s];
+    for (const n of this.next.nodes.values()) {
+      if (x >= n.x && x <= n.x + n.width && y >= n.y && y <= n.y + n.height && !this.next.groups.has(n.id)) return n;
+    }
+    return null;
+  }
+
+  /** Puts a node in the middle, close enough to read it. */
+  center(n) {
+    const { box } = this.next;
+    const z = Math.min(Math.max(this.view.z, 0.9 / this.fit, 1), this.most);
+    const s = this.fit * z;
+    this.look(z, ((box[0] + box[2]) / 2 - n.x - n.width / 2) * s, ((box[1] + box[3]) / 2 - n.y - n.height / 2) * s);
   }
 
   /** Real buttons over the drawn boxes, so the graph works with a keyboard and a screen reader. */
@@ -183,10 +213,42 @@ export class Stage {
     this.look(z, (v.x - x + this.w / 2) * f + x - this.w / 2, (v.y - y + this.h / 2) * f + y - this.h / 2);
   }
 
+  /** Moves to the nearest node when the view shows none. */
+  land() {
+    const { view: v, w, h } = this;
+    const [x0, y0, x1, y1] = this.next.box;
+    const s = this.fit * v.z;
+    let best = null;
+    for (const n of this.next.nodes.values()) {
+      if (this.next.groups.has(n.id)) continue;
+      const dx = (n.x + n.width / 2 - (x0 + x1) / 2) * s + v.x;
+      const dy = (n.y + n.height / 2 - (y0 + y1) / 2) * s + v.y;
+      if (Math.abs(dx) < w / 2 && Math.abs(dy) < h / 2) return;
+      const far = Math.hypot(dx, dy);
+      if (!best || far < best.far) best = { far, dx, dy };
+    }
+    if (best) this.pan(-best.dx, -best.dy);
+  }
+
   pan(dx, dy) { this.look(this.view.z, this.view.x + dx, this.view.y + dy); }
 
+  get pad() { return this.w < 600 ? 14 : 36; }
+
+  /** The scale that shows the whole graph. */
+  get fit() {
+    const [x0, y0, x1, y1] = this.next?.box ?? [0, 0, 1, 1];
+    return Math.min((this.w - 2 * this.pad) / (x1 - x0), (this.h - 2 * this.pad) / (y1 - y0), 1.3);
+  }
+
+  /** How far the view can move to each side at a zoom. */
+  reach(z = this.view.z) {
+    const [x0, y0, x1, y1] = this.next.box;
+    const s = this.fit * z;
+    return [Math.max(0, ((x1 - x0) * s + 2 * this.pad - this.w) / 2), Math.max(0, ((y1 - y0) * s + 2 * this.pad - this.h) / 2)];
+  }
+
   look(z, x, y) {
-    const [mx, my] = [((z - 1) * this.w) / 2, ((z - 1) * this.h) / 2];
+    const [mx, my] = this.reach(z);
     this.view = { z, x: Math.min(Math.max(x, -mx), mx), y: Math.min(Math.max(y, -my), my) };
     this.dirty = true;
     this.onview?.(this.view);
@@ -204,12 +266,12 @@ export class Stage {
         let el = this.tags.get(n.id);
         if (!el) {
           el = document.createElement("span");
-          el.className = "box";
-          el.textContent = n.id;
+          el.className = this.next.groups.has(n.id) ? "group" : "box";
+          el.textContent = this.next.names?.get(n.id) ?? n.id;
           this.labels.append(el);
           this.tags.set(n.id, el);
         }
-        Object.assign(el.style, { transform: `translate(${x}px, ${y}px)`, width: `${n.width * s}px`, height: `${n.height * s}px`, fontSize: `${15 * s}px` });
+        Object.assign(el.style, { transform: `translate(${x}px, ${y}px)`, width: `${n.width * s}px`, height: `${n.height * s}px`, fontSize: `${(this.next.groups.has(n.id) ? 13 : 15) * s}px` });
       }
     }
     for (const [id, el] of this.tags) if (!seen.has(id)) { el.remove(); this.tags.delete(id); }
@@ -247,13 +309,13 @@ export class Stage {
     this.dirty = false;
     const { next, from, dot } = this;
     const box = from && t < 1 ? next.box.map((v, i) => mix(from.box[i], v, t)) : next.box;
-    const pad = this.w < 600 ? 14 : 36;
+    const { pad } = this;
     const [bw, bh] = [box[2] - box[0], box[3] - box[1]];
     const v = this.view;
-    this.fit = Math.min((this.w - 2 * pad) / bw, (this.h - 2 * pad) / bh, 1.3);
-    const s = this.fit * v.z;
+    const s = Math.min((this.w - 2 * pad) / bw, (this.h - 2 * pad) / bh, 1.3) * v.z;
     const ox = (this.w - bw * s) / 2 - box[0] * s + v.x;
     const oy = (this.h - bh * s) / 2 - box[1] * s + v.y;
+    Object.assign(this, { s, ox, oy });
     // Shapes outside the view are left out.
     const [vw, vh] = [this.w / dot + 30, this.h / dot + 30];
     const X = (x) => (x * s + ox) / dot;
@@ -274,14 +336,18 @@ export class Stage {
       const { flat } = next;
       const [r, pulse] = [Math.max(this.wire * k, 0.55), near ? 0.55 : 0];
       const [fx, fy] = [ox / dot, oy / dot];
-      for (let i = 0; i < flat.boxes.length; i += 4) {
+      for (let i = 0; i < flat.boxes.length; i += 6) {
         const hh = flat.boxes[i + 3] * k;
-        put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, Math.max(hh * 0.86, 0.8), 0, near ? 3 : 0, 1, 0, 0);
+        const group = flat.boxes[i + 4] === 2;
+        put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, group ? Math.min(10 * k, hh) : Math.max(hh * 0.86, 0.8), flat.boxes[i + 5], near && !group ? 3 : 0, flat.boxes[i + 4], 0, 0);
       }
-      for (let i = 0; i < flat.wires.length; i += 6) {
+      for (let i = 0; i < flat.wires.length; i += 7) {
+        const heat = flat.wires[i + 6];
+        const lift = heat ? 24 * k : 0;
+        const w = heat ? Math.max(r * 1.25, 1) : r;
         const [x, y] = [flat.wires[i + 2] * k + fx, flat.wires[i + 3] * k + fy];
-        put(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, r, 0, 0, 0, flat.wires[i + 4] * k, pulse);
-        if (near && flat.wires[i + 5]) put(x, y, x, y, r * 1.9, 0, 0, 0, 0, 0);
+        put(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, w, heat, lift, 0, flat.wires[i + 4] * k, pulse);
+        if (near && flat.wires[i + 5]) put(x, y, x, y, w * 1.9, heat, lift, 0, 0, 0);
       }
       this.now = null;
       this.liquid.upload(this.data, c);
@@ -309,7 +375,7 @@ export class Stage {
         el.style.transform = `translate(${m.x * s + ox}px, ${m.y * s + oy}px)`;
         el.style.width = `${m.width * s}px`;
         el.style.height = `${m.height * s}px`;
-        el.style.fontSize = `${(group ? 13 : 15) * s}px`;
+        el.style.fontSize = `${(group ? 13 : this.type) * s}px`;
         el.style.opacity = grow;
       }
     }
