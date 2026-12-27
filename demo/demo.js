@@ -86,7 +86,7 @@ function memory() {
 
 // 2. The same shop, laid out by both versions.
 async function wires() {
-  const stage = new Stage($("#wires"), { drops: false });
+  const stage = new Stage($("#wires"));
   // Phones get the shop from top to bottom. Both v0.1.2 layouts are saved results of that version.
   const load = async (small) => {
     const old = await (await fetch(new URL(small ? "shop-v0.1.2-down.json" : "shop-v0.1.2.json", import.meta.url))).json();
@@ -107,6 +107,7 @@ async function wires() {
     const r = sizes.get(small)[$("#v-old").checked ? "old" : "now"];
     const cut = cutEdges(r);
     stage.type = small ? 14 : 15;
+    stage.drops = !cut.size; // with bad wires on show, only those move
     stage.show(r, { cut });
     $("#cut").textContent = `${cut.size} of ${r.edges.length}`;
     $("#cut").classList.toggle("stamp", cut.size > 0);
