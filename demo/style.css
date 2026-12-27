@@ -30,7 +30,8 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 a { color: var(--hot); text-decoration: none; &:hover { color: var(--ink); } }
 
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 0 32px; padding-top: 40px; }
-#theme { padding: 6px; margin: -2px -6px 0 -6px; border: 0; background: none; & i { display: block; background-position: -140px 0; } &:hover i { translate: 0 -2px; } }
+#theme { padding: 6px; margin: -2px -6px 0 -6px; border: 0; background: none; & i { display: block; background-position: -180px 0; } &:hover i { translate: 0 -2px; } }
+[data-theme="blood"] #theme i { background-position: -140px 0; }
 [data-theme="light"] #theme i { background-position: -160px 0; }
 .brand { display: block; margin-left: -11px; & img { display: block; width: 400px; max-width: 100%; height: auto; } }
 :root:not([data-theme="light"]) .brand .still, [data-theme="light"] .brand picture { display: none; }
@@ -98,6 +99,13 @@ pre { margin-top: 1.6em; color: var(--text); font: inherit; overflow-x: auto; & 
 button.box { cursor: pointer; &:hover:not(.stamped) { color: var(--ink); } &[aria-pressed="true"] { color: var(--ground) !important; font-weight: 700; } }
 #memory .near::after { content: "swapped"; position: absolute; top: 100%; font-size: 11px; font-weight: 400; line-height: 18px; color: var(--hot); }
 .group { place-items: start !important; padding: 0.35em 0.7em; line-height: 1.2; color: var(--faint); }
+
+/* The blood theme: the graphs are liquid, the rest of the page stays dark. */
+[data-theme="blood"] {
+  & .box { color: var(--ground); font-weight: 700; &:is(button):hover, &.near { color: var(--ground); } }
+  & .group { color: #ff687a; }
+  & #memory .near::after { padding: 0 4px; background: var(--ground); }
+}
 
 /* Buttons and boxes share one look: a dark key with a thin border. */
 .key, .add { border: 1px solid var(--line); border-radius: 2px; background: var(--panel) var(--p-dither) bottom / 8px 40px repeat-x; color: var(--text); }

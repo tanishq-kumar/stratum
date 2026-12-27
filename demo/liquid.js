@@ -1,3 +1,5 @@
+import { BLOOD_FIELD, BLOOD_INKS, POOL } from "./blood.js";
+
 // Draws a graph in light and dark, then screens it into inks: grey for the graph, and blood for what matters.
 const GREY = [[10, 10, 10], [19, 18, 17], [52, 50, 48], [108, 104, 99], [180, 176, 168], [242, 240, 234]];
 const RED = [[10, 10, 10], [52, 4, 14], [122, 10, 28], [220, 31, 58], [255, 104, 122], [246, 238, 226]];
@@ -8,7 +10,7 @@ const CRIMSON = [[110, 6, 26], [130, 8, 30], [160, 10, 36], [200, 16, 46], [240,
 const HAZE = [[247, 245, 240], [248, 217, 217], [233, 138, 148], [200, 16, 46], [200, 16, 46], [200, 16, 46]];
 const INK = { dark: { grey: GREY, red: RED, flat: RED }, light: { grey: PAPER, red: CRIMSON, flat: HAZE } };
 
-const QUAD = `#version 300 es
+const quad = (wire, box) => `#version 300 es
 precision highp float;
 layout(location=0) in vec2 corner;
 layout(location=1) in vec4 shape;   // wire: both ends. box: middle and half size
@@ -17,10 +19,10 @@ layout(location=3) in vec2 along;   // length of the path up to this wire, and i
 uniform vec2 size;
 out vec2 p; flat out vec4 s; flat out vec4 l; flat out vec2 a;
 void main() {
-  float m = look.x * 2.0 + 6.0;
+  float m = look.x * 2.0 + ${wire};
   vec2 lo, hi;
   if (look.w < 0.5) { lo = min(shape.xy, shape.zw) - m; hi = max(shape.xy, shape.zw) + m; }
-  else { float far = look.z > 0.0 ? 34.0 : 3.0; lo = shape.xy - shape.zw - far; hi = shape.xy + shape.zw + far; }
+  else { float far = ${box}; lo = shape.xy - shape.zw - far; hi = shape.xy + shape.zw + far; }
   p = mix(lo, hi, corner); s = shape; l = look; a = along;
   gl_Position = vec4(p / size * vec2(2, -2) + vec2(-1, 1), 0, 1);
 }`;
@@ -143,11 +145,15 @@ export class Liquid {
 
   setup() {
     const gl = this.gl;
-    this.shapes = program(gl, QUAD, FIELD);
+    this.shapes = program(gl, quad("6.0", "look.z > 0.0 ? 34.0 : 3.0"), FIELD);
+    this.bloodShapes = program(gl, quad("16.0", "18.0"), BLOOD_FIELD);
+    this.bloodScreen = program(gl, FULL, BLOOD_INKS);
     this.screen = program(gl, FULL, INKS);
     const at = (p, ...names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.u1 = at(this.shapes, "size", "time");
     this.u2 = at(this.screen, "size", "grey", "red", "flatred", "grid");
+    this.u3 = at(this.bloodShapes, "size", "time");
+    this.u4 = at(this.bloodScreen, "size", "time", "ink");
     const corner = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corner);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -188,18 +194,28 @@ export class Liquid {
   draw(time, grid = 0, theme = "dark") {
     const gl = this.gl;
     if (gl.isContextLost()) return;
+    const blood = theme === "blood";
     gl.viewport(0, 0, this.w, this.h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(this.shapes);
-    gl.uniform2f(this.u1.size, this.w, this.h);
-    gl.uniform1f(this.u1.time, time);
+    const u = blood ? this.u3 : this.u1;
+    gl.useProgram(blood ? this.bloodShapes : this.shapes);
+    gl.uniform2f(u.size, this.w, this.h);
+    gl.uniform1f(u.time, time);
     gl.enable(gl.BLEND);
     gl.blendEquation(gl.MAX);
     if (this.count) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (blood) {
+      gl.useProgram(this.bloodScreen);
+      gl.uniform2f(this.u4.size, this.w, this.h);
+      gl.uniform1f(this.u4.time, time);
+      gl.uniform3fv(this.u4.ink, POOL.flat().map((v) => v / 255));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      return;
+    }
     gl.useProgram(this.screen);
     gl.uniform2f(this.u2.size, this.w, this.h);
     gl.uniform1f(this.u2.grid, grid);

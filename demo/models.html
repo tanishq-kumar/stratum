@@ -6,7 +6,7 @@
 <title>Model graphs, laid out by Stratum</title>
 <meta name="description" content="Look inside GPT-2, Llama 3, Mixtral, ResNet-50 and more. Stratum lays each one out in your browser.">
 <meta name="theme-color" content="#0a0a0a">
-<script>try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
 <script type="module" src="theme.js"></script>
 <link rel="preload" href="fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">

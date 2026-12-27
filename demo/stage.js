@@ -2,6 +2,7 @@ import { byId, edgePath, parents } from "./geometry.js";
 import { FLOATS, Liquid } from "./liquid.js";
 
 const STEPS = 36;
+const theme = () => document.documentElement.dataset.theme ?? "dark";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -374,7 +375,7 @@ export class Stage {
       this.build(ease(t));
     } else if (this.dirty) this.build(1);
     this.root.classList.toggle("moving", this.moving);
-    this.liquid.draw(this.time, Math.round(this.grid / this.dot), document.documentElement.dataset.theme === "light" ? "light" : "dark");
+    this.liquid.draw(this.time, Math.round(this.grid / this.dot), theme());
     if (this.moving || !calm.matches) this.kick();
     else this.last = null;
   }
@@ -405,8 +406,16 @@ export class Stage {
       m[o] = a; m[o + 1] = b; m[o + 2] = c1; m[o + 3] = d; m[o + 4] = r; m[o + 5] = heat; m[o + 6] = lift; m[o + 7] = kind; m[o + 8] = at; m[o + 9] = pulse;
     };
     const near = !next.big || k > 0.4;
+    // In the blood theme boxes are drops, wires are streams, and lit wires run over the boxes.
+    const blood = theme() === "blood";
+    const drop = (cx, cy, hw, hh, heat, ring) => {
+      put(cx, cy, hw, hh, Math.max(hh * 0.86, 0.8), heat, near ? 3 : 0, 1, 0, 0);
+      if (ring) put(cx, cy, hw + 7 * k, hh + 7 * k, hh, 0, 0, 2, 0, 0);
+    };
+    const over = (heat) => (blood && heat > 0.5 ? 24 * k : 0);
     // An arrow head at the end of a wire.
-    const tip = (ax, ay, x, y, heat) => {
+    const tip = (ax, ay, x, y, heat, r0) => {
+      if (blood) { put(x, y, x, y, r0 * 1.9, heat, over(heat), 0, 0, 0); return; }
       const d = Math.hypot(x - ax, y - ay) || 1;
       const [u, v] = [((x - ax) / d) * 5, ((y - ay) / d) * 5];
       const r = heat > 0.5 ? 1.3 : 0.6;
@@ -421,14 +430,15 @@ export class Stage {
       for (let i = 0; i < flat.boxes.length; i += 6) {
         const hh = flat.boxes[i + 3] * k;
         const group = flat.boxes[i + 4] === 2;
+        if (blood && !group) { drop(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, flat.boxes[i + 5], hh > 7 && flat.boxes[i + 5] === 0.5); continue; }
         put(flat.boxes[i] * k + fx, flat.boxes[i + 1] * k + fy, flat.boxes[i + 2] * k, hh, Math.min(2, hh), flat.boxes[i + 5], hh > 7 && flat.boxes[i + 5] === 0.5 ? 1 : 0, flat.boxes[i + 4], 0, 0);
       }
       for (let i = 0; i < flat.wires.length; i += 7) {
         const heat = flat.wires[i + 6];
-        const w = heat ? r : 0.5;
+        const w = blood ? Math.max(this.wire * k, 0.55) * (heat ? 1.6 : 1) : heat ? r : 0.5;
         const [x, y] = [flat.wires[i + 2] * k + fx, flat.wires[i + 3] * k + fy];
-        put(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, w, heat, 0, 0, flat.wires[i + 4] * k, heat ? pulse : 0);
-        if (near && flat.wires[i + 5]) tip(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, heat);
+        put(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, w, heat, over(heat), 0, flat.wires[i + 4] * k, blood ? (near ? 0.55 : 0) : heat ? pulse : 0);
+        if (near && flat.wires[i + 5]) tip(flat.wires[i] * k + fx, flat.wires[i + 1] * k + fy, x, y, heat, w);
       }
       this.now = null;
       this.liquid.upload(this.data, c);
@@ -451,7 +461,8 @@ export class Stage {
       now.nodes.set(n.id, m);
       const [cx, cy, hw, hh] = [X(m.x + m.width / 2), Y(m.y + m.height / 2), (m.width / 2) * k * grow, (m.height / 2) * k * grow];
       const group = next.groups.has(n.id);
-      if (group) put(cx, cy, hw, hh, Math.min(3, hh), 0, 0, 2, 0, 0);
+      if (group) put(cx, cy, hw, hh, Math.min(blood ? 10 * k : 3, hh), 0, 0, 2, 0, 0);
+      else if (blood) drop(cx, cy, hw, hh, m.heat, this.smoke.get(n.id) || next.heat.get(n.id) === 0.5);
       else put(cx, cy, hw, hh, Math.min(2, hh), m.heat, this.smoke.get(n.id) ?? 0, 1, 0, 0);
       const el = this.tags.get(n.id);
       if (el) {
@@ -470,18 +481,18 @@ export class Stage {
       const pulled = a && [e.source, e.target].includes(this.live.hold.id) ? curve(this.ends(a).from, this.ends(b).to, this.down) : null;
       const path = pulled ?? (o ? e.even.map((p, i) => [mix(o.even[i][0], p[0], t), mix(o.even[i][1], p[1], t)]) : e.path);
       const heat = pulled ? (this.live.mute ? 0 : 1) : id === this.lit || this.bright?.has(id) ? 1 : o ? mix(o.cut, e.cut, t) : e.cut;
-      const r = heat > 0.5 ? wire : 0.5;
-      const pulse = this.drops || heat > 0.5 ? Math.min(k * 1.2, 1) * (from && t < 1 && !o ? t : 1) : 0;
+      const r = blood ? wire * (from && t < 1 && !o ? t : 1) * (1 + heat * 0.25) : heat > 0.5 ? wire : 0.5;
+      const pulse = blood ? 0.55 : this.drops || heat > 0.5 ? Math.min(k * 1.2, 1) * (from && t < 1 && !o ? t : 1) : 0;
       now.edges.set(id, { even: pulled ?? (o ? path : e.even), cut: heat });
       if (id === this.live.mute) continue;
       let at = 0;
       for (let i = 1; i < path.length; i++) {
         const [a, b] = [path[i - 1], path[i]];
-        put(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), r, heat, 0, 0, at, pulse);
+        put(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), r, heat, over(heat), 0, at, pulse);
         at += Math.hypot(b[0] - a[0], b[1] - a[1]) * k;
       }
       const [[ax, ay], [x, y]] = path.slice(-2);
-      tip(X(ax), Y(ay), X(x), Y(y), heat);
+      tip(X(ax), Y(ay), X(x), Y(y), heat, r);
     }
     this.now = now;
     for (const [p, q] of this.live.links ?? []) {
@@ -489,11 +500,11 @@ export class Stage {
       let at = 0;
       for (let i = 1; i < path.length; i++) {
         const [a, b] = [path[i - 1], path[i]];
-        put(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), wire, 1, 0, 0, at, 1);
+        put(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), wire, 1, over(1), 0, at, blood ? 0.55 : 1);
         at += Math.hypot(b[0] - a[0], b[1] - a[1]) * k;
       }
       const [[ax, ay], [x, y]] = path.slice(-2);
-      tip(X(ax), Y(ay), X(x), Y(y), 1);
+      tip(X(ax), Y(ay), X(x), Y(y), 1, wire);
     }
     for (const p of this.plus ?? []) p.el.style.transform = `translate(${p.x * s + ox}px, ${p.y * s + oy}px)`;
     this.liquid.upload(this.data, c);
