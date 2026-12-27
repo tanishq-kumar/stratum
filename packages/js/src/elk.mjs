@@ -8,6 +8,7 @@
  */
 
 import { initStratum, layout, layoutCompound } from "./index.mjs";
+import { borderPath } from "./borders.mjs";
 
 function getOpt(opts, shortKey, longKey) {
   if (!opts) return undefined;
@@ -179,11 +180,22 @@ function edgeContainers(flatNodes, posById) {
   return { origin, find };
 }
 
+/** Copies the parts of a graph that the layout writes to. Anything else an app keeps in it is shared. */
+function copyGraph(node) {
+  const out = { ...node };
+  if (Array.isArray(node.children)) out.children = node.children.map(copyGraph);
+  if (Array.isArray(node.ports)) out.ports = node.ports.map((p) => ({ ...p }));
+  if (Array.isArray(node.edges)) {
+    out.edges = node.edges.map((e) => (Array.isArray(e.labels) ? { ...e, labels: e.labels.map((l) => ({ ...l })) } : { ...e }));
+  }
+  return out;
+}
+
 /**
  * Synchronous ELK JSON layout (requires `await initStratum()` beforehand).
  */
 export function elkLayout(graph, options = {}) {
-  const out = structuredClone(graph);
+  const out = copyGraph(graph);
   const defaultW = options.defaultWidth ?? 100;
   const defaultH = options.defaultHeight ?? 40;
   const flatNodes = [];
@@ -250,31 +262,22 @@ export function elkLayout(graph, options = {}) {
       if (!re) continue;
       const sn = posById.get(re.source);
       const tn = posById.get(re.target);
-      let sp = re.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
-      let tp = re.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
-      let bends = re.bends ?? [];
+      // Routes are absolute here, while node positions are relative to their parent.
+      const box = (n) => {
+        if (!containers) return n;
+        const [x, y] = containers.origin(n.id);
+        return { x, y, width: n.width, height: n.height };
+      };
+      let points = borderPath(re, box(sn), box(tn));
       if (containers) {
-        // Routes are absolute here, while node positions are relative to their parent.
         const holder = containers.find(re.source, re.target);
         const [cx, cy] = holder === null ? [0, 0] : containers.origin(holder);
-        const center = (node) => {
-          const [x, y] = containers.origin(node.id);
-          return [x + node.width * 0.5, y + node.height * 0.5];
-        };
-        const local = ([x, y]) => [x - cx, y - cy];
-        sp = local(re.sourcePoint ?? center(sn));
-        tp = local(re.targetPoint ?? center(tn));
-        bends = bends.map(local);
+        points = points.map(([x, y]) => [x - cx, y - cy]);
         edge.container = holder ?? out.id;
       }
-      const section = {
-        id: `${eid}_s0`,
-        startPoint: { x: sp[0], y: sp[1] },
-        endPoint: { x: tp[0], y: tp[1] },
-      };
-      if (bends.length > 0) {
-        section.bendPoints = bends.map(([x, y]) => ({ x, y }));
-      }
+      const all = points.map(([x, y]) => ({ x, y }));
+      const section = { id: `${eid}_s0`, startPoint: all[0], endPoint: all[all.length - 1] };
+      if (all.length > 2) section.bendPoints = all.slice(1, -1);
       edge.sections = [section];
       if (re.labelPosition) {
         const { x, y, width, height } = re.labelPosition;

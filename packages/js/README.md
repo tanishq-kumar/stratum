@@ -53,6 +53,6 @@ These, and `previous`, only work in flat graphs so far. With containers they are
 - `layoutCompound()` lays out nested graphs, with routes for edges between containers.
 - `stratum-layout/elk` and `stratum-layout/dagre` follow the `elkjs` and `dagre` APIs.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
-- `initStratum({ variant: "fast" })` loads a faster build: 69.4 KiB gzipped, instead of 56.8 KiB.
+- `initStratum({ variant: "fast" })` loads a faster build: 66 KiB gzipped, instead of 56.8 KiB.
 
 Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)

@@ -44,11 +44,16 @@ const laidOut = await elk.layout({
   - `layered.nodePlacement.strategy` (`BRANDES_KOEPF`, `SIMPLE`)
   - `layered.thoroughness`
 - **Ports & sections**: Resolves port-ID `sources`/`targets`, sets relative `port.x`/`port.y`, and emits `edge.sections` (`startPoint`, `bendPoints`, `endPoint`).
-- **Compound containers**: Recursively lays out nested `children` with relative coordinates, and routes edges across container borders around unrelated nodes and containers.
+- **Compound containers**: Recursively lays out nested `children` with relative coordinates, and routes edges across container borders around unrelated nodes and containers (with `ORTHOGONAL` routing).
 
 ### Differences to know
 - Stratum implements the **layered (Sugiyama)** algorithm (`elk.algorithm = "layered"`). Non-layered ELK algorithms (`force`, `stress`, `radial`, `mrtree`) are not supported.
 - Containers are always laid out together with their children, as with ELK's `INCLUDE_CHILDREN`. Points in `edge.sections` are relative to the innermost container that holds both ends, and `edge.container` names it.
+- `layout()` returns a new graph and leaves yours as it is. elkjs writes into the graph you pass in, so code that reads positions from its input, such as `cytoscape-elk`, has to read the result instead.
+- In graphs with containers, ports and edge labels get no position yet, and `POLYLINE` and `SPLINES` edges can cross other nodes.
+- With `POLYLINE` and `SPLINES`, an edge can start or end on any side of a node.
+- Only the first label of an edge is placed. `elk.padding` uses its largest side for all four, and fixed port positions are ignored.
+- A node without a size is 100 x 40. It is 0 x 0 in elkjs.
 
 ---
 
@@ -71,14 +76,22 @@ g.setEdge("a", "b");
 
 dagre.layout(g);
 // g.node("a") -> { width: 120, height: 44, x: <centerX>, y: <centerY> }
-// g.edge("a", "b").points -> [{ x, y }, ...]
+// g.edge("a", "b").points -> [{ x, y }, ...], from border to border
 ```
 
 ### What works out of the box
 - Clean-room `graphlib.Graph` (`directed`, `multigraph`, `compound`, `setGraph`, `setNode`, `node`, `hasNode`, `removeNode`, `nodes`, `nodeCount`, `setEdge`, `edge`, `edges`, `edgeCount`, `setParent`, `parent`, `children`).
 - Exact dagre coordinate convention: **`node.x` and `node.y` are center-origin**, so existing React Flow snippets doing `x: node.x - width / 2` keep working unchanged.
 - `rankdir` (`TB`, `BT`, `LR`, `RL`), `nodesep`, `ranksep`, `marginx`, `marginy`, and `ranker` (`network-simplex`, `longest-path`).
+- Edge labels: an edge label with a `width` or `height` gets room between the layers, and the center of the label in `x` and `y`.
 - Handles 10k–100k+ node graphs without stack overflows.
+
+### Differences to know
+- `minlen` and `weight` on edges are ignored, and so are `edgesep`, `align` and `acyclicer`.
+- Edge labels are placed on their line where there is room. `labelpos` and `labeloffset` are ignored.
+- In graphs with parents (`setParent`), edge labels get no room and no position yet.
+- Edges have mostly right-angled bends, and edges on the same side of a node meet in one point. dagre gives points for a curve, and spreads them.
+- `Graph` has the methods listed above. Others, such as `removeEdge`, `hasEdge`, `successors`, `predecessors`, `inEdges`, `outEdges` and `setPath`, are missing, and so is `graphlib.alg`.
 
 ---
 

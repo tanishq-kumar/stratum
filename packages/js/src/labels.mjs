@@ -129,9 +129,10 @@ function slide(origin, size, axis, obstacles) {
  * line that crosses it. A label that collides moves across the flow to the nearest free place,
  * so it stays in its gap. Without a gap it goes to the middle of the line and may move along
  * either axis, whichever is shorter. A self-loop (a line that ends where it starts) moves
- * across the flow only, which is away from its node.
+ * across the flow only, which is away from its node. `across` replaces where the label starts
+ * across the flow.
  */
-export function placeEdgeLabel(polyline, width, height, obstacles, { vertical = false, gap = null } = {}) {
+export function placeEdgeLabel(polyline, width, height, obstacles, { vertical = false, gap = null, across = null } = {}) {
   const flow = vertical ? 1 : 0;
   const cross = 1 - flow;
   const points = polyline.length > 0 ? polyline : [[0, 0]];
@@ -146,6 +147,7 @@ export function placeEdgeLabel(polyline, width, height, obstacles, { vertical = 
   const size = [width, height];
   const center = [middle[0], middle[1]];
   if (gap) center[flow] = (gap[0] + gap[1]) * 0.5;
+  if (across !== null) center[cross] = across;
   const flowStart = center[flow] - size[flow] * 0.5;
   const crossStart = center[cross] - size[cross] * 0.5;
 
@@ -165,6 +167,75 @@ export function placeEdgeLabel(polyline, width, height, obstacles, { vertical = 
   }
   const [x, y] = origin;
   return { x, y, width, height, cx: center[0], cy: center[1] };
+}
+
+/**
+ * Centers for `[wanted center, size]` labels in a row, in the order of what they want. They keep
+ * `MARGIN` apart and move as little as possible: labels that touch share the shift.
+ */
+function spread(labels) {
+  const order = labels.map((_, i) => i).sort((a, b) => labels[a][0] - labels[b][0] || a - b);
+  const offsets = [];
+  const blocks = []; // [sum of shifted wishes, count]
+  let offset = 0.0;
+  for (let k = 0; k < order.length; k++) {
+    const [want, size] = labels[order[k]];
+    if (k > 0) offset += (labels[order[k - 1]][1] + size) * 0.5 + MARGIN;
+    offsets.push(offset);
+    let sum = want - offset;
+    let count = 1;
+    while (blocks.length > 0) {
+      const [lastSum, lastCount] = blocks[blocks.length - 1];
+      if (lastSum / lastCount <= sum / count) break;
+      blocks.pop();
+      sum = lastSum + sum;
+      count += lastCount;
+    }
+    blocks.push([sum, count]);
+  }
+  const centers = new Array(labels.length);
+  let k = 0;
+  for (const [sum, count] of blocks) {
+    for (const end = k + count; k < end; k++) centers[order[k]] = sum / count + offsets[k];
+  }
+  return centers;
+}
+
+/**
+ * Place the labels of a graph. Each one is `{ polyline, width, height, gap }`, as for
+ * `placeEdgeLabel`. Labels in the same gap are placed together, in the order of their lines, so
+ * that the labels of two edges side by side do not change sides. The others come after them.
+ */
+export function placeEdgeLabels(labels, nodes, { vertical = false } = {}) {
+  const obstacles = [...nodes];
+  const placed = new Array(labels.length);
+  const place = (i, across) => {
+    const { polyline, width, height, gap } = labels[i];
+    const box = placeEdgeLabel(polyline, width, height, obstacles, { vertical, gap, across });
+    obstacles.push([box.x, box.y, box.width, box.height]);
+    placed[i] = box;
+  };
+
+  const gaps = new Map();
+  labels.forEach(({ gap }, i) => {
+    if (!gap) return;
+    const key = `${gap[0]} ${gap[1]}`;
+    if (gaps.has(key)) gaps.get(key).push(i);
+    else gaps.set(key, [i]);
+  });
+  for (const members of gaps.values()) {
+    const wishes = members.map((i) => {
+      const { polyline, width, height, gap } = labels[i];
+      const box = placeEdgeLabel(polyline, width, height, [], { vertical, gap });
+      return vertical ? [box.cx, width] : [box.cy, height];
+    });
+    const centers = spread(wishes);
+    members.forEach((i, k) => place(i, centers[k]));
+  }
+  labels.forEach(({ gap }, i) => {
+    if (!gap) place(i, null);
+  });
+  return placed;
 }
 
 /**

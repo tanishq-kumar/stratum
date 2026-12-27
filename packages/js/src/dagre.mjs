@@ -16,6 +16,7 @@
  */
 
 import { initStratum, layout as stratumLayout, layoutCompound } from "./index.mjs";
+import { borderPath } from "./borders.mjs";
 
 const RANKDIR_MAP = {
   TB: "DOWN",
@@ -159,6 +160,9 @@ export class Graph {
     if (!this._nodes.has(src)) this.setNode(src);
     if (!this._nodes.has(tgt)) this.setNode(tgt);
     const k = edgeKey(src, tgt, edgeName);
+    // Without a new label, an edge that is already there keeps the one it has.
+    const hasValue = typeof v === "object" && v !== null ? w !== undefined : arguments.length > 2;
+    if (!hasValue && this._edges.has(k)) return this;
     const obj = edgeName !== undefined ? { v: src, w: tgt, name: edgeName } : { v: src, w: tgt };
     this._edgeObjs.set(k, obj);
     this._edges.set(k, val);
@@ -185,7 +189,8 @@ export const graphlib = { Graph };
 
 /**
  * Lay out a dagre-compatible `Graph` in place using Stratum's Blood WASM engine.
- * Writes center-origin `x`, `y` onto each node label and `points` onto each edge label.
+ * Writes center-origin `x`, `y` onto each node label and `points` onto each edge label. An edge
+ * label with a `width` or `height` gets room between the layers, and a center-origin `x`, `y`.
  */
 export function layout(g, opts = {}) {
   const nodeIds = g.nodes();
@@ -221,11 +226,15 @@ export function layout(g, opts = {}) {
   });
 
   const edgeObjs = g.edges();
-  const genericEdges = edgeObjs.map((e, idx) => ({
-    id: `e${idx}`,
-    source: e.v,
-    target: e.w,
-  }));
+  const genericEdges = edgeObjs.map((e, idx) => {
+    const lbl = g.edge(e) ?? {};
+    const entry = { id: `e${idx}`, source: e.v, target: e.w };
+    if (lbl.width > 0 || lbl.height > 0) {
+      entry.labelWidth = Number(lbl.width ?? 0);
+      entry.labelHeight = Number(lbl.height ?? 0);
+    }
+    return entry;
+  });
 
   const stratumOpts = {
     direction,
@@ -258,14 +267,17 @@ export function layout(g, opts = {}) {
     const sn = posById.get(e.v);
     const tn = posById.get(e.w);
     const lbl = g.edge(e) ?? {};
-    const [sx, sy] = re?.sourcePoint ?? [sn.x + sn.width * 0.5, sn.y + sn.height * 0.5];
-    const [tx, ty] = re?.targetPoint ?? [tn.x + tn.width * 0.5, tn.y + tn.height * 0.5];
-    const pts = [{ x: sx, y: sy }];
-    if (re && re.bends) {
-      for (const [bx, by] of re.bends) pts.push({ x: bx, y: by });
+    const points = borderPath(re, sn, tn).map((p) => ({ x: p[0], y: p[1] }));
+    // dagre gives three points or more, and renderers such as dagre-d3 count on the inner ones.
+    if (points.length === 2) {
+      const [a, b] = points;
+      points.splice(1, 0, { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 });
     }
-    pts.push({ x: tx, y: ty });
-    lbl.points = pts;
+    lbl.points = points;
+    if (re.labelPosition) {
+      lbl.x = re.labelPosition.cx;
+      lbl.y = re.labelPosition.cy;
+    }
     g.setEdge(e, lbl);
   }
 

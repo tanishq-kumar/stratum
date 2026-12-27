@@ -51,6 +51,25 @@ describe("edge labels", () => {
     }
   }
 
+  it("keeps the labels of two-way edges on the side of their own line", () => {
+    const { nodes, edges, options } = CASES.find((c) => c.name.startsWith("two-way"));
+    const res = layout(nodes, edges, { ...options, direction: "DOWN" });
+    const label = Object.fromEntries(res.edges.map((e) => [e.id, e.labelPosition]));
+    // Where each line passes the middle of its label's height.
+    const line = Object.fromEntries(
+      res.edges.map((e) => {
+        const at = new Map(res.nodes.map((n) => [n.id, [n.x + n.width / 2, n.y + n.height / 2]]));
+        const points = [at.get(e.source), ...e.bends, at.get(e.target)];
+        const y = label[e.id].cy;
+        const i = points.findIndex((p, k) => k > 0 && (p[1] - y) * (points[k - 1][1] - y) <= 0);
+        const [[x0, y0], [x1, y1]] = [points[i - 1], points[i]];
+        return [e.id, x0 + ((x1 - x0) * (y - y0)) / (y1 - y0)];
+      }),
+    );
+    assert.equal(label.success.cx < label.refresh.cx, line.success < line.refresh);
+    assert.equal(label.failure.cx < label.retry.cx, line.failure < line.retry);
+  });
+
   it("widens the gap and reports it from layoutBuffers", () => {
     const w = new Float64Array([100, 100]);
     const h = new Float64Array([40, 40]);
