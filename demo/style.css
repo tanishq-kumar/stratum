@@ -34,7 +34,7 @@ nav { display: flex; gap: 24px; & a { color: var(--faint); padding: 4px 0; } & a
 }
 .command {
   display: flex; gap: 4ch; max-width: 100%; padding: 16px 22px; border: 0; background: var(--panel); text-align: left; margin-top: -12px;
-  & code { font: inherit; overflow-wrap: anywhere; } & span { color: var(--faint); } &:hover span { color: #fff; }
+  & code { font: inherit; overflow-wrap: anywhere; min-width: 0; } & span { color: var(--faint); } &:hover span { color: #fff; }
 }
 
 .tabs { display: flex; flex-wrap: wrap; gap: 4px 1.5em; }
