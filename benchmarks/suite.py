@@ -390,7 +390,7 @@ def main() -> None:
         f"- **Same methods everywhere**: {SAME_METHODS}. These are py-layerd's defaults. "
         "The fast settings column is Stratum's own default (longest path, simple placement), "
         "which does less work and is not used for any speedup.",
-        "- **Stratum build**: Blood `0.0.23` (`--opt 3`, `cdylib`)",
+        "- **Stratum build**: Blood `0.0.25` (`--opt 3`, `cdylib`)",
         f"- **py-layerd comparator**: `{'available (Rust --release)' if has_py_layerd else 'not built'}`",
         "",
     ]

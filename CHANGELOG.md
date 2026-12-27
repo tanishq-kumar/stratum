@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Built with Blood 0.0.25. Layouts stay the same.
+
 ## [0.2.1] - 2026-12-28
 
 ### Fixed
