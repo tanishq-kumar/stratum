@@ -293,7 +293,7 @@ export function elkLayout(graph, options = {}) {
 }
 
 /**
- * Drop-in ELK-compatible class that auto-initializes Stratum WASM on first `layout()` call.
+ * ELK-compatible class that auto-initializes Stratum WASM on first `layout()` call.
  */
 export class ELK {
   constructor(options = {}) {

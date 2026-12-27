@@ -51,7 +51,7 @@ These, and `previous`, only work in flat graphs so far. With containers they are
 
 - `reactFlow()` lays out React Flow nodes and edges, with containers through `parentId`.
 - `layoutCompound()` lays out nested graphs, with routes for edges between containers.
-- `stratum-layout/elk` and `stratum-layout/dagre` follow the `elkjs` and `dagre` APIs.
+- `stratum-layout/elk` and `stratum-layout/dagre` are compatible with the `elkjs` and `dagre` APIs for common graphs. The [migration guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md) shows what works and what does not yet.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
 - `initStratum({ variant: "fast" })` loads a faster build: 66 KiB gzipped, instead of 56.8 KiB.
 

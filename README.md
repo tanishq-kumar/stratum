@@ -22,7 +22,7 @@ A tangle goes in. Layers come out.
 
 ## Quickstart
 
-### 1. JavaScript / TypeScript (React Flow, `elkjs` & `dagre` Drop-In, Obsidian Canvas)
+### 1. JavaScript / TypeScript (React Flow, `elkjs` & `dagre` Compatible APIs, Obsidian Canvas)
 
 <a href="https://www.npmjs.com/package/stratum-layout"><img src="docs/media/badge-npm.png" height="36" alt="stratum-layout on npm"></a>
 
@@ -35,7 +35,7 @@ import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "stratum-layou
 
 await initStratum({ variant: "fast" }); // or default "size" (56.8 KiB gzipped)
 
-// Drop-in React Flow (handles parentId containers, and ports in flat graphs)
+// React Flow nodes and edges in and out (handles parentId containers, and ports in flat graphs)
 const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
   direction: "RIGHT",
   layering: "network_simplex",
@@ -49,7 +49,7 @@ const next = reactFlow(editedNodes, editedEdges, { direction: "RIGHT", previous:
 const res = layoutBuffers(widthsF64, heightsF64, srcU32, tgtU32);
 ```
 
-**Drop-in `elkjs` replacement (`stratum-layout/elk`)** — auto-initializes WASM on first `layout()` call, supports `elk.*` options, ports, nested `children`, and emits `sections`:
+**`elkjs` compatible API (`stratum-layout/elk`)** for layered graphs — auto-initializes WASM on first `layout()` call, supports the common `elk.*` options, ports in flat graphs, nested `children`, and emits `sections`:
 
 ```ts
 import ELK from "stratum-layout/elk";
@@ -66,7 +66,7 @@ const laidOut = await elk.layout({
 });
 ```
 
-**Drop-in `dagre` replacement (`stratum-layout/dagre`)** — compatible `graphlib.Graph`, `rankdir`, `nodesep`/`ranksep`, compound `setParent()`, center-origin `x`/`y`, and `edge.points`:
+**`dagre` compatible API (`stratum-layout/dagre`)** for common graphs — `graphlib.Graph`, `rankdir`, `nodesep`/`ranksep`, compound `setParent()`, center-origin `x`/`y`, and `edge.points`:
 
 ```ts
 import dagre from "stratum-layout/dagre";
@@ -81,7 +81,7 @@ g.setEdge("a", "b");
 dagre.layout(g);
 ```
 
-Full migration guide (`elkjs`, `dagre`, React Flow): [docs/drop-in-migration.md](docs/drop-in-migration.md).
+They cover common graphs, not every feature of `elkjs` and `dagre`, and the drawing will not be identical. See [what works and what does not yet](docs/drop-in-migration.md#does-it-fit-your-app) before you switch.
 
 ### 2. Python SDK & Adapters
 
@@ -149,7 +149,7 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 ### 4. Blood Package (`stratum_core`)
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.2.0 --path packages/stratum_core --caps Scheduler
+blood pkg add github:tanishq-kumar/stratum@v0.2.1 --path packages/stratum_core --caps Scheduler
 ```
 
 `Scheduler` is for running separate parts of a graph in parallel.
@@ -184,7 +184,7 @@ One Blood core (`packages/stratum_core/`) powers four integration surfaces with 
 
 | Surface | Install | Best For | Start With |
 |---|---|---|---|
-| **JS / TypeScript** | `npm install stratum-layout` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "stratum-layout"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
+| **JS / TypeScript** | `npm install stratum-layout` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "stratum-layout"`](#1-javascript--typescript-react-flow-elkjs--dagre-compatible-apis-obsidian-canvas) |
 | **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
 | **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (about `0.5 MB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
 | **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h`, in the same archive as the CLI | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so`, `libstratum.dylib` or `stratum.dll` |
@@ -216,7 +216,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 - **Memory**: laying out `transformer-x64` from Python peaks at `47.0 MiB` with Stratum and `2,187 MiB` with `layerd`.
 - **Download size**: `stratum.wasm` is `56.8 KiB` gzipped, **8.3× smaller** than `elkjs` (`470 KiB`).
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
-- **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **40–167×** faster than `elkjs`, `stratum-layout/dagre` **308×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `48 ms`, Kimi K3.1 Pro `614k` ops in `415 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
+- **`elkjs` / `dagre` compatible API & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **40–167×** faster than `elkjs`, `stratum-layout/dagre` **308×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `48 ms`, Kimi K3.1 Pro `614k` ops in `415 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
 - **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and slightly fewer on the random one, and an area that is smaller on 2, equal on 2 and larger on 1; over 24 more random graphs the median is also level with `elkjs`): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
 - **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
 
@@ -249,6 +249,7 @@ Stratum is built for speed, determinism, and low memory on layered graphs. Areas
 
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
 - **Graphs with containers**: ports, edge labels, `FIRST` / `LAST` constraints and `previous` only work in flat graphs so far. With containers they are ignored.
+- **`elkjs` and `dagre` compatible APIs**: they cover common graphs, not everything. Some options and `Graph` methods are missing: see the [migration guide](docs/drop-in-migration.md#does-it-fit-your-app).
 - **Very long edges on graphs over `2,048` nodes**: they go around the nodes in between, but the layout does not always make room for them, so some take a detour past the outside of the layers.
 - **Small edits**: with `previous`, nodes that share a layer keep their order after an edit, but their positions can still shift to make room.
 - **CLI**: takes flat graphs with sizes and `FIRST` / `LAST` constraints, but no containers, ports, labels or `previous` yet.
