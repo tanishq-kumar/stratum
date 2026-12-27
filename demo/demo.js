@@ -95,14 +95,12 @@ function memory() {
     stage.pick(id);
     aim(null);
   }
-  /** Shows the wire that a click would make. */
+  /** Makes the boxes to click next smoke, and the one under the pointer more. No wire until the click. */
   function aim(p) {
     if (!from) { stage.drag(); return; }
     const over = p && stage.at(...p)?.id;
-    const n = stage.next.nodes.get(from);
-    const goal = over && over !== from ? stage.next.nodes.get(over) : null;
     const smoke = new Map(after(from).map((id) => [id, id === over ? 2 : 1]));
-    stage.drag({ links: p ? [[stage.ends(n).from, goal ? stage.ends(goal).to : stage.spot(...p)]] : [] }, smoke);
+    stage.drag({}, smoke);
   }
   function pick(id) {
     if (full()) { status.textContent = "that is enough steps. start over to add more."; return; }
