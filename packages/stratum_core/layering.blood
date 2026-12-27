@@ -190,10 +190,11 @@ priv fn shortest_span_layers(mut ws: LayoutWorkspace, n: u64, init_max: u32) -> 
     max_layer
 }
 
-// Pivots cost up to O(n) each, so large random graphs could take seconds. Graphs of a few thousand
-// nodes finish well below this limit; larger ones stop with valid layers that are close to the best.
+// Pivots cost up to O(n) each, so large graphs could take seconds. Most graphs finish well below this
+// limit. The others stop with valid layers, and by then more pivots hardly shorten the edges: on a
+// graph of 500,000 nodes, five more seconds of them changed nothing.
 priv fn simplex_work_limit(n: u64, m: u64) -> u64 {
-    1000000u64 + 128u64 * (n + m)
+    4000000u64 + 8u64 * (n + m)
 }
 
 // Iterative tight-span refinement:
