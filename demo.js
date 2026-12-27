@@ -68,10 +68,20 @@ function memory() {
     const lines = [];
     if (change) {
       const { a, b, cut } = change;
-      const edge = (s, t) => `  { id: "${s}>${t}", source: "${s}", target: "${t}" },`;
-      lines.push(["+", `nodes.push({ id: "${added}", width: ${small ? 70 : 88}, height: 32 });`]);
-      if (cut) lines.push(["+", `edges = edges.filter((e) => e.id !== "${cut}");`]);
-      lines.push(["+", "edges.push("], ["+", edge(a, added)], ["+", edge(added, b)], ["+", ");"], ["", ""]);
+      const add = (...rows) => lines.push(...rows.map((row) => ["+", row]));
+      // Phones get shorter lines, so nobody has to scroll sideways.
+      if (small) {
+        const edge = (s, t) => [`  { id: "${s}>${t}",`, `    source: "${s}",`, `    target: "${t}" },`];
+        add("nodes.push({", `  id: "${added}",`, "  width: 70, height: 32,", "});");
+        if (cut) add("edges = edges.filter(", `  (e) => e.id !== "${cut}",`, ");");
+        add("edges.push(", ...edge(a, added), ...edge(added, b), ");");
+      } else {
+        const edge = (s, t) => `  { id: "${s}>${t}", source: "${s}", target: "${t}" },`;
+        add(`nodes.push({ id: "${added}", width: 88, height: 32 });`);
+        if (cut) add(`edges = edges.filter((e) => e.id !== "${cut}");`);
+        add("edges.push(", edge(a, added), edge(added, b), ");");
+      }
+      lines.push(["", ""]);
     }
     lines.push(["", "const next = layout(nodes, edges, {"], ["", `  direction: "${small ? "DOWN" : "RIGHT"}",`]);
     if (remember.checked) lines.push(["", "  previous: last,"]);
