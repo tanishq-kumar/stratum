@@ -3,84 +3,20 @@
 <p align="center"><strong>Layered graphs, laid out in <a href="https://github.com/anomalyco/blood">Blood</a>.</strong></p>
 
 <p align="center">
+  <a href="#quickstart">Quickstart</a> ·
   <a href="#choose-your-surface">Surfaces</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#core-layout-capabilities">Capabilities</a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#current-limitations">Limitations</a> ·
-  <a href="https://tanishq-kumar.github.io/stratum/">Website</a>
+  <a href="#current-limitations">Limitations</a>
 </p>
 
 **Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.5 MB native CLI, zero-copy Python C-ABI bindings, and a 56.8 KiB zero-import WebAssembly JS/TS library.**
 
+**[See the live demo](https://tanishq-kumar.github.io/stratum/)**: edit graphs and watch them lay out in your browser.
+
 A tangle goes in. Layers come out.
 
 <p align="center"><picture><source media="(max-width: 600px)" srcset="docs/media/graph-mobile.gif"><img src="docs/media/graph.gif" width="800" alt="A tangled transformer block snaps into clean left-to-right layers"></picture></p>
-
-<p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
-
-## Choose Your Surface
-
-One Blood core (`packages/stratum_core/`) powers four integration surfaces with bit-for-bit identical coordinates:
-
-| Surface | Install | Best For | Start With |
-|---|---|---|---|
-| **JS / TypeScript** | `npm install stratum-layout` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "stratum-layout"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
-| **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
-| **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (about `0.5 MB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
-| **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h`, in the same archive as the CLI | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so`, `libstratum.dylib` or `stratum.dll` |
-
-The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C library are ready-made for Linux (glibc 2.28 or newer) and Windows, both on `x86_64` and `arm64`, and for macOS 15 or newer on Apple silicon. Python 3.11 or newer is needed, and nothing is compiled on your machine. To work on Stratum itself, see [Build & Test from Source](#build--test-from-source).
-
-<p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
-
-## Benchmarks
-
-<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.31 ms, layerd 43.91 ms, elkjs 1.6 s, dagre 2.7 s. large-dataflow: Stratum 8.23 ms, layerd 1.8 s, elkjs 34.7 s, dagre over 60 s. transformer-x64: Stratum 22.50 ms, layerd 19.0 s, elkjs stack overflow, dagre stack overflow."></picture></p>
-
-<p align="center"><sub>Same graphs, same methods, each engine called from its own language. The × is Stratum against <code>layerd</code>.</sub></p>
-
-### Stratum vs `layerd`, `elkjs` and `dagre`
-
-| Graph | Nodes | Stratum native | `layerd` (Rust) | vs `layerd` | Stratum WASM | `elkjs` | `dagre` | WASM vs `elkjs`, `dagre` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `chain-1k` | 1,000 | **0.18 ms** | 2.99 ms | **16×** | **0.67 ms** | 206 ms | 343 ms | **306×**, **511×** |
-| `grid-32x32` | 1,024 | **0.26 ms** | 8.04 ms | **30×** | **0.56 ms** | 403 ms | 6.7 s | **722×**, **12,086×** |
-| `bipartite-32x32` | 64 | **0.08 ms** | 0.60 ms | **7.7×** | **0.34 ms** | 17.3 s | 123 ms | **50,789×**, **360×** |
-| `gpt2-10` | 2,047 | **1.31 ms** | 43.91 ms | **33×** | **2.18 ms** | 1.6 s | 2.7 s | **748×**, **1,218×** |
-| `layered-10k` | 10,000 | **3.77 ms** | 314 ms | **83×** | **6.73 ms** | stack overflow | stack overflow | — |
-| `large-dataflow` | 11,695 | **8.23 ms** | 1.8 s | **216×** | **14.12 ms** | 34.7 s | over 60 s | **2,455×**, — |
-| `transformer-x64` | 31,590 | **22.50 ms** | 19.0 s | **845×** | **34.10 ms** | stack overflow | stack overflow | — |
-
-Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
-
-- **Memory**: laying out `transformer-x64` from Python peaks at `47.0 MiB` with Stratum and `2,187 MiB` with `layerd`.
-- **Download size**: `stratum.wasm` is `56.8 KiB` gzipped, **8.3× smaller** than `elkjs` (`470 KiB`).
-- **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
-- **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **40–167×** faster than `elkjs`, `stratum-layout/dagre` **308×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `48 ms`, Kimi K3.1 Pro `614k` ops in `415 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
-- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and slightly fewer on the random one, and an area that is smaller on 2, equal on 2 and larger on 1; over 24 more random graphs the median is also level with `elkjs`): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
-- **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
-
-<p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
-
-## Core Layout Capabilities
-
-<p align="center"><picture><source media="(max-width: 600px)" srcset="docs/media/pipe-mobile.gif"><img src="docs/media/pipe.gif" width="800" alt="Your graph goes through cycle breaking, layers, crossings, coordinates and routes, then out to JS / WASM, Python, CLI and C-ABI"></picture></p>
-
-<p align="center"><sub>Laid out by Stratum, drawn in Blood</sub></p>
-
-- **P1 Cycle Breaking**: iterative 3-color DFS (stack-safe on 100k+ chains).
-- **P2 Layer Assignment**: Kahn longest-path with source pull-down, a full network simplex for the shortest edges, and zero-alloc `FIRST` / `LAST` layer pinning constraints.
-- **Long-Edge Routing**: long edges get their own space between nodes. On graphs over `2,048` nodes, edges past the dummy node limit are routed around the nodes in between.
-- **P3 Crossing Minimization**: alternating two-sided barycenter sweeps + exact adjacent-swap transpose post-pass + the best of several starting orders, with zero allocations.
-- **P4 Coordinate Assignment**: balanced simple placement and 4-pass Brandes–Köpf alignment/compaction/legalization across all 4 directions (`RIGHT`, `LEFT`, `DOWN`, `UP`).
-- **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches, and parallel/antiparallel multi-edge lane separation.
-- **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
-- **Edge Labels**: layer gaps grow to fit labels, and Python and JS/WASM place them at the same positions (flat graphs).
-- **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (flat graphs in Blood core, Python, and JS/WASM).
-- **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
-- **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.
-- **Proven Correctness**: `@budget(max_heap_allocs: 0)` zero-alloc proofs on warmed workspaces, `std.Tape` property-based tests, a 48-combination matrix audit, and native `x86_64` vs `wasm32` bit-for-bit parity tests.
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 
@@ -239,6 +175,71 @@ just build-cli    # Build standalone native Blood CLI -> build/bin/stratum
 just build-wasm   # Build stratum.wasm (56.8 KiB gz) + stratum.fast.wasm (69.4 KiB gz)
 just test-js      # Run JS/TS WASM test suite in Node
 ```
+
+<p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
+
+## Choose Your Surface
+
+One Blood core (`packages/stratum_core/`) powers four integration surfaces with bit-for-bit identical coordinates:
+
+| Surface | Install | Best For | Start With |
+|---|---|---|---|
+| **JS / TypeScript** | `npm install stratum-layout` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "stratum-layout"`](#1-javascript--typescript-react-flow-elkjs--dagre-drop-in-obsidian-canvas) |
+| **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
+| **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (about `0.5 MB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
+| **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h`, in the same archive as the CLI | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so`, `libstratum.dylib` or `stratum.dll` |
+
+The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C library are ready-made for Linux (glibc 2.28 or newer) and Windows, both on `x86_64` and `arm64`, and for macOS 15 or newer on Apple silicon. Python 3.11 or newer is needed, and nothing is compiled on your machine. To work on Stratum itself, see [Build & Test from Source](#build--test-from-source).
+
+<p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
+
+## Benchmarks
+
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.31 ms, layerd 43.91 ms, elkjs 1.6 s, dagre 2.7 s. large-dataflow: Stratum 8.23 ms, layerd 1.8 s, elkjs 34.7 s, dagre over 60 s. transformer-x64: Stratum 22.50 ms, layerd 19.0 s, elkjs stack overflow, dagre stack overflow."></picture></p>
+
+<p align="center"><sub>Same graphs, same methods, each engine called from its own language. The × is Stratum against <code>layerd</code>.</sub></p>
+
+### Stratum vs `layerd`, `elkjs` and `dagre`
+
+| Graph | Nodes | Stratum native | `layerd` (Rust) | vs `layerd` | Stratum WASM | `elkjs` | `dagre` | WASM vs `elkjs`, `dagre` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `chain-1k` | 1,000 | **0.18 ms** | 2.99 ms | **16×** | **0.67 ms** | 206 ms | 343 ms | **306×**, **511×** |
+| `grid-32x32` | 1,024 | **0.26 ms** | 8.04 ms | **30×** | **0.56 ms** | 403 ms | 6.7 s | **722×**, **12,086×** |
+| `bipartite-32x32` | 64 | **0.08 ms** | 0.60 ms | **7.7×** | **0.34 ms** | 17.3 s | 123 ms | **50,789×**, **360×** |
+| `gpt2-10` | 2,047 | **1.31 ms** | 43.91 ms | **33×** | **2.18 ms** | 1.6 s | 2.7 s | **748×**, **1,218×** |
+| `layered-10k` | 10,000 | **3.77 ms** | 314 ms | **83×** | **6.73 ms** | stack overflow | stack overflow | — |
+| `large-dataflow` | 11,695 | **8.23 ms** | 1.8 s | **216×** | **14.12 ms** | 34.7 s | over 60 s | **2,455×**, — |
+| `transformer-x64` | 31,590 | **22.50 ms** | 19.0 s | **845×** | **34.10 ms** | stack overflow | stack overflow | — |
+
+Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
+
+- **Memory**: laying out `transformer-x64` from Python peaks at `47.0 MiB` with Stratum and `2,187 MiB` with `layerd`.
+- **Download size**: `stratum.wasm` is `56.8 KiB` gzipped, **8.3× smaller** than `elkjs` (`470 KiB`).
+- **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
+- **Drop-in `elkjs` / `dagre` & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **40–167×** faster than `elkjs`, `stratum-layout/dagre` **308×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `48 ms`, Kimi K3.1 Pro `614k` ops in `415 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
+- **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and slightly fewer on the random one, and an area that is smaller on 2, equal on 2 and larger on 1; over 24 more random graphs the median is also level with `elkjs`): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
+- **All charts** (every Stratum surface and peak memory): [benchmarks/charts](benchmarks/charts)
+
+<p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
+
+## Core Layout Capabilities
+
+<p align="center"><picture><source media="(max-width: 600px)" srcset="docs/media/pipe-mobile.gif"><img src="docs/media/pipe.gif" width="800" alt="Your graph goes through cycle breaking, layers, crossings, coordinates and routes, then out to JS / WASM, Python, CLI and C-ABI"></picture></p>
+
+<p align="center"><sub>Laid out by Stratum, drawn in Blood</sub></p>
+
+- **P1 Cycle Breaking**: iterative 3-color DFS (stack-safe on 100k+ chains).
+- **P2 Layer Assignment**: Kahn longest-path with source pull-down, a full network simplex for the shortest edges, and zero-alloc `FIRST` / `LAST` layer pinning constraints.
+- **Long-Edge Routing**: long edges get their own space between nodes. On graphs over `2,048` nodes, edges past the dummy node limit are routed around the nodes in between.
+- **P3 Crossing Minimization**: alternating two-sided barycenter sweeps + exact adjacent-swap transpose post-pass + the best of several starting orders, with zero allocations.
+- **P4 Coordinate Assignment**: balanced simple placement and 4-pass Brandes–Köpf alignment/compaction/legalization across all 4 directions (`RIGHT`, `LEFT`, `DOWN`, `UP`).
+- **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches, and parallel/antiparallel multi-edge lane separation.
+- **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
+- **Edge Labels**: layer gaps grow to fit labels, and Python and JS/WASM place them at the same positions (flat graphs).
+- **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (flat graphs in Blood core, Python, and JS/WASM).
+- **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
+- **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.
+- **Proven Correctness**: `@budget(max_heap_allocs: 0)` zero-alloc proofs on warmed workspaces, `std.Tape` property-based tests, a 48-combination matrix audit, and native `x86_64` vs `wasm32` bit-for-bit parity tests.
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 

@@ -2,6 +2,8 @@
 
 Fast layered graph layout for JavaScript and TypeScript, compiled from [Blood](https://github.com/anomalyco/blood) to WebAssembly. Works in browsers, Node, Bun and Deno, with no dependencies.
 
+**[See the live demo](https://tanishq-kumar.github.io/stratum/)**: edit graphs and watch them lay out in your browser.
+
 ```bash
 npm install stratum-layout
 ```
@@ -53,4 +55,4 @@ These, and `previous`, only work in flat graphs so far. With containers they are
 - `layoutBuffers()` takes typed arrays, for very large graphs.
 - `initStratum({ variant: "fast" })` loads a faster build: 69.4 KiB gzipped, instead of 56.8 KiB.
 
-Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum) · Website: [tanishq-kumar.github.io/stratum](https://tanishq-kumar.github.io/stratum/)
+Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)
