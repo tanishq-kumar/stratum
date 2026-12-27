@@ -374,7 +374,48 @@ priv fn transpose_layers(mut ws: LayoutWorkspace, num_layers: u64, passes: u64) 
     }
 }
 
-// Insertion sort on a single layer slice by barycenter with deterministic node-id tie-break.
+// Moves per node before the insertion sort gives way to a heap sort.
+priv const SORT_MOVES: u64 = 16u64
+
+priv fn sorts_after(bary: Vec<f64>, a: u32, b: u32) -> bool {
+    let x = bary[a.to_u64()]
+    let y = bary[b.to_u64()]
+    x > y || (x == y && a > b)
+}
+
+priv fn sift_down(mut layer_nodes: Vec<u32>, start: u64, len: u64, root: u64, bary: Vec<f64>) {
+    let node = layer_nodes[start + root]
+    let at = root
+    while 2u64 * at + 1u64 < len {
+        let c = 2u64 * at + 1u64
+        if c + 1u64 < len && sorts_after(bary, layer_nodes[start + c + 1u64], layer_nodes[start + c]) {
+            c = c + 1u64
+        }
+        if !sorts_after(bary, layer_nodes[start + c], node) { break }
+        layer_nodes[start + at] = layer_nodes[start + c]
+        at = c
+    }
+    layer_nodes[start + at] = node
+}
+
+priv fn heap_sort_slice(mut layer_nodes: Vec<u32>, start: u64, end_l: u64, bary: Vec<f64>) {
+    let len = end_l - start
+    let i = len / 2u64
+    while i > 0u64 {
+        i = i - 1u64
+        sift_down(mut layer_nodes, start, len, i, bary)
+    }
+    while len > 1u64 {
+        len = len - 1u64
+        let last = layer_nodes[start + len]
+        layer_nodes[start + len] = layer_nodes[start]
+        layer_nodes[start] = last
+        sift_down(mut layer_nodes, start, len, 0u64, bary)
+    }
+}
+
+// Sorts one layer by barycenter, then by node id, so the result does not depend on the method.
+// Insertion sort is the fastest for small and nearly sorted layers, but quadratic for wide ones.
 pub fn sort_layer_slice(
     mut layer_nodes: Vec<u32>,
     start: u64,
@@ -382,6 +423,7 @@ pub fn sort_layer_slice(
     bary: Vec<f64>,
     mut pos_in_layer: Vec<u32>,
 ) {
+    let moves_left = SORT_MOVES * (end_l - start)
     let k = start + 1u64
     while k < end_l {
         let key_node = layer_nodes[k]
@@ -398,6 +440,11 @@ pub fn sort_layer_slice(
             }
         }
         layer_nodes[j] = key_node
+        if k - j > moves_left {
+            heap_sort_slice(mut layer_nodes, start, end_l, bary)
+            break
+        }
+        moves_left = moves_left - (k - j)
         k = k + 1u64
     }
     let p = start
