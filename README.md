@@ -24,7 +24,7 @@ A tangle goes in. Layers come out.
 
 ### 1. JavaScript / TypeScript (React Flow, `elkjs` & `dagre` Drop-In, Obsidian Canvas)
 
-[![npm version](https://img.shields.io/npm/v/stratum-layout?label=npm&labelColor=131211&color=dc1f3a)](https://www.npmjs.com/package/stratum-layout)
+<a href="https://www.npmjs.com/package/stratum-layout"><img src="docs/media/badge-npm.png" height="36" alt="stratum-layout on npm"></a>
 
 ```bash
 npm install stratum-layout
@@ -85,7 +85,7 @@ Full migration guide (`elkjs`, `dagre`, React Flow): [docs/drop-in-migration.md]
 
 ### 2. Python SDK & Adapters
 
-[![PyPI version](https://img.shields.io/pypi/v/strtm?label=pypi&labelColor=131211&color=dc1f3a)](https://pypi.org/project/strtm/)
+<a href="https://pypi.org/project/strtm/"><img src="docs/media/badge-pypi.png" height="36" alt="strtm on PyPI"></a>
 
 ```bash
 pip install strtm
