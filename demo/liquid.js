@@ -2,6 +2,12 @@
 const GREY = [[10, 10, 10], [19, 18, 17], [52, 50, 48], [108, 104, 99], [180, 176, 168], [242, 240, 234]];
 const RED = [[10, 10, 10], [52, 4, 14], [122, 10, 28], [220, 31, 58], [255, 104, 122], [246, 238, 226]];
 
+// The same inks on paper.
+const PAPER = [[247, 245, 240], [238, 235, 227], [203, 198, 187], [138, 133, 123], [84, 80, 73], [20, 19, 15]];
+const CRIMSON = [[110, 6, 26], [130, 8, 30], [160, 10, 36], [200, 16, 46], [240, 92, 110], [255, 250, 244]];
+const HAZE = [[247, 245, 240], [248, 217, 217], [233, 138, 148], [200, 16, 46], [200, 16, 46], [200, 16, 46]];
+const INK = { dark: { grey: GREY, red: RED, flat: RED }, light: { grey: PAPER, red: CRIMSON, flat: HAZE } };
+
 const QUAD = `#version 300 es
 precision highp float;
 layout(location=0) in vec2 corner;
@@ -75,7 +81,7 @@ void main() { gl_Position = vec4(corner * 2.0 - 1.0, 0, 1); }`;
 
 const INKS = `#version 300 es
 precision highp float;
-uniform sampler2D field; uniform vec2 size; uniform vec3 grey[6]; uniform vec3 red[6]; uniform float grid;
+uniform sampler2D field; uniform vec2 size; uniform vec3 grey[6]; uniform vec3 red[6]; uniform vec3 flatred[6]; uniform float grid;
 out vec4 o;
 const float STOP[6] = float[6](0.03, 0.17, 0.34, 0.60, 0.88, 1.08);
 vec4 at(vec2 q) { return texture(field, q / size); }
@@ -105,7 +111,7 @@ void main() {
   for (int i = 1; i < 5; i++) if (tone >= STOP[i]) c = i;
   float th = bayer(ivec2(q));
   int n = (tone - STOP[c]) / (STOP[c + 1] - STOP[c]) > th ? c + 1 : c;
-  o = vec4(hot > th ? red[n] : grey[n], 1);
+  o = vec4(hot > th ? (f.r > 0.0 ? red[n] : flatred[n]) : grey[n], 1);
 }`;
 
 function program(gl, vs, fs) {
@@ -141,7 +147,7 @@ export class Liquid {
     this.screen = program(gl, FULL, INKS);
     const at = (p, ...names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.u1 = at(this.shapes, "size", "time");
-    this.u2 = at(this.screen, "size", "grey", "red", "grid");
+    this.u2 = at(this.screen, "size", "grey", "red", "flatred", "grid");
     const corner = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corner);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -179,7 +185,7 @@ export class Liquid {
     this.count = count;
   }
 
-  draw(time, grid = 0) {
+  draw(time, grid = 0, theme = "dark") {
     const gl = this.gl;
     if (gl.isContextLost()) return;
     gl.viewport(0, 0, this.w, this.h);
@@ -197,8 +203,10 @@ export class Liquid {
     gl.useProgram(this.screen);
     gl.uniform2f(this.u2.size, this.w, this.h);
     gl.uniform1f(this.u2.grid, grid);
-    gl.uniform3fv(this.u2.grey, GREY.flat().map((v) => v / 255));
-    gl.uniform3fv(this.u2.red, RED.flat().map((v) => v / 255));
+    const ink = INK[theme];
+    gl.uniform3fv(this.u2.grey, ink.grey.flat().map((v) => v / 255));
+    gl.uniform3fv(this.u2.red, ink.red.flat().map((v) => v / 255));
+    gl.uniform3fv(this.u2.flatred, ink.flat.flat().map((v) => v / 255));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 }

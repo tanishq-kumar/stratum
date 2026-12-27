@@ -78,6 +78,7 @@ export class Stage {
     this.liquid.onrestore = () => { this.measure(); this.kick(); };
     new ResizeObserver(() => { this.measure(); this.kick(); }).observe(root);
     new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.kick(); }, { rootMargin: "100px" }).observe(root);
+    addEventListener("theme", () => { this.dirty = true; this.kick(); });
     this.measure();
   }
 
@@ -373,7 +374,7 @@ export class Stage {
       this.build(ease(t));
     } else if (this.dirty) this.build(1);
     this.root.classList.toggle("moving", this.moving);
-    this.liquid.draw(this.time, Math.round(this.grid / this.dot));
+    this.liquid.draw(this.time, Math.round(this.grid / this.dot), document.documentElement.dataset.theme === "light" ? "light" : "dark");
     if (this.moving || !calm.matches) this.kick();
     else this.last = null;
   }
