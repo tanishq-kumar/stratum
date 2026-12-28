@@ -387,6 +387,16 @@ describe("edges with ports, layer constraints and self-loops", () => {
     }
   });
 
+  it("a self-loop on a node without a size stays on one side of it", () => {
+    const { nodes, edges } = layout(
+      [{ id: "a", width: 0, height: 0 }, { id: "b", width: 50, height: 20 }],
+      [{ source: "a", target: "a" }],
+      { direction: "RIGHT" },
+    );
+    assert.equal(edges[0].bends.length, 4);
+    assert.ok(edges[0].bends.every(([x, y]) => x === nodes[0].x && y < nodes[0].y));
+  });
+
   it("self-loops stay inside the drawing and off the nodes next to them", async () => {
     await initStratum();
     const nodes = ["a", "b", "c"].map((id) => ({ id, width: 80, height: 30 }));

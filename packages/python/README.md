@@ -51,7 +51,7 @@ second = stratum.layout(nodes, edges, direction="RIGHT", previous=first)
 - **Ports** set where an edge attaches, and help decide the order of nodes.
 - **Constraints**: `"layer_constraint": "FIRST"` or `"LAST"` pins a node to the first or last layer.
 
-These, and `previous`, only work in flat graphs so far. With containers they are ignored.
+Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
 ## Large graphs
 
@@ -82,7 +82,7 @@ result = stratum.layout_buffers(
 | Mermaid | `to_mermaid(nodes, edges)` |
 | SVG | `to_svg(out, theme="blood")`, or `"dark"` and `"light"` |
 
-`layout_compound()` lays out nested graphs, with routes for edges between containers.
+`layout_compound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 
 ## Requirements
 

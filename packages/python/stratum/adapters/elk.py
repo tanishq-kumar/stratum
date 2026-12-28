@@ -38,6 +38,48 @@ def _parse_elk_options(raw_opts: Mapping[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+_PORT_SIDE_KEYS = ("elk.port.side", "org.eclipse.elk.port.side", "port.side", "side")
+
+
+def _port_side(port: Mapping[str, Any]) -> str | None:
+    """Side of an ELK port. Older graphs have it in ``properties`` instead of ``layoutOptions``."""
+    for options in (port.get("layoutOptions"), port, port.get("properties")):
+        for key in _PORT_SIDE_KEYS:
+            side = (options or {}).get(key)
+            if side is not None and str(side).upper() != "UNDEFINED":
+                return str(side)
+    return None
+
+
+def _connect_ports(
+    nodes: list[dict[str, Any]], edges: list[dict[str, Any]], direction: Direction
+) -> None:
+    """Resolve edge ends that name a port, and give ports without a side one that fits."""
+    node_ids = {n["id"] for n in nodes}
+    owner = {p["id"]: n["id"] for n in nodes for p in n.get("ports", ())}
+    leaving: set[tuple[str, str]] = set()
+    entering: set[tuple[str, str]] = set()
+    for edge in edges:
+        for end, used in (("source", leaving), ("target", entering)):
+            name = edge[end]
+            if name in owner and name not in node_ids:
+                edge[end] = owner[name]
+                edge.setdefault(f"{end}_port", name)
+            if f"{end}_port" in edge:
+                used.add((edge[end], edge[f"{end}_port"]))
+    out_side, in_side = {
+        Direction.RIGHT: ("EAST", "WEST"),
+        Direction.LEFT: ("WEST", "EAST"),
+        Direction.DOWN: ("SOUTH", "NORTH"),
+        Direction.UP: ("NORTH", "SOUTH"),
+    }[direction]
+    for node in nodes:
+        for port in node.get("ports", ()):
+            if port["side"] is None:
+                key = (node["id"], port["id"])
+                port["side"] = in_side if key in entering and key not in leaving else out_side
+
+
 def _flatten_elk_tree(
     node: Mapping[str, Any],
     parent_id: str | None,
@@ -62,9 +104,7 @@ def _flatten_elk_tree(
             entry["ports"] = [
                 {
                     "id": str(p["id"]),
-                    "side": str(
-                        (p.get("layoutOptions") or {}).get("elk.port.side", p.get("side", "EAST"))
-                    ),
+                    "side": _port_side(p),
                     **({"offset": float(p["offset"])} if "offset" in p else {}),
                 }
                 for p in child["ports"]
@@ -180,6 +220,10 @@ def elk_json(
         else float(elk_opts.get("spacing_node_between_layers", 20.0))
     )
 
+    _connect_ports(
+        flat_nodes, flat_edges, options.direction if options else Direction.parse(eff_dir)
+    )
+
     if has_compound:
         res = layout_compound(
             flat_nodes,
@@ -251,10 +295,12 @@ def elk_json(
                 tn["y"] + tn["height"] * 0.5,
             )
             bends = re.get("bends") or []
+            cx = cy = 0.0
             if containers is not None:
                 # Routes are absolute here, while node positions are relative to their parent.
                 holder = containers.find(src_id, tgt_id)
-                cx, cy = containers.origin(holder) if holder is not None else (0.0, 0.0)
+                if holder is not None:
+                    cx, cy = containers.origin(holder)
                 if "source_point" not in re:
                     sx, sy = containers.origin(src_id)
                     tx, ty = containers.origin(tgt_id)
@@ -274,8 +320,8 @@ def elk_json(
             edge["sections"] = [section]
             if "label_position" in re and edge.get("labels"):
                 lp = re["label_position"]
-                edge["labels"][0]["x"] = lp["x"]
-                edge["labels"][0]["y"] = lp["y"]
+                edge["labels"][0]["x"] = lp["x"] - cx
+                edge["labels"][0]["y"] = lp["y"] - cy
                 edge["labels"][0]["width"] = lp["width"]
                 edge["labels"][0]["height"] = lp["height"]
 

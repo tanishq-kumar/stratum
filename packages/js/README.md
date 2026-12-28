@@ -45,12 +45,12 @@ const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: fi
 - **Ports** set where an edge attaches, and help decide the order of nodes.
 - **Constraints**: `layerConstraint: "FIRST"` or `"LAST"` pins a node to the first or last layer.
 
-These, and `previous`, only work in flat graphs so far. With containers they are ignored.
+Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
 ## More ways to use it
 
 - `reactFlow()` lays out React Flow nodes and edges, with containers through `parentId`.
-- `layoutCompound()` lays out nested graphs, with routes for edges between containers.
+- `layoutCompound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 - `stratum-layout/elk` and `stratum-layout/dagre` are compatible with the `elkjs` and `dagre` APIs for common graphs. The [migration guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md) shows what works and what does not yet.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
 - `initStratum({ variant: "fast" })` loads a faster build: 66 KiB gzipped, instead of 56.8 KiB.

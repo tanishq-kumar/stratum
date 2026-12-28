@@ -83,18 +83,28 @@ const PORT_SIDE_CODES = { NORTH: 1, SOUTH: 2, EAST: 3, WEST: 4 };
 
 const edgePortIds = (e) => [e.sourcePort ?? e.sourceHandle, e.targetPort ?? e.targetHandle];
 
-// Side codes and offsets of the ports at both ends of every edge, or null if there are none.
-function edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights) {
+// Side codes and offsets of the ports at both ends of every edge, or null if there are none. A node in
+// `grows` gets its size from the layout, so a port there without an offset is given as a share of its
+// side, which the core takes as a negative number.
+function edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights, grows = null) {
   if (!nodes.some((n) => n.ports?.length > 0)) return null;
   const byNode = nodes.map((n, i) => {
-    const ports = resolveNodePorts(0, 0, widths[i], heights[i], n.ports);
-    return new Map(ports.map((p) => [p.id, p]));
+    if (!grows?.has(i)) {
+      const ports = resolveNodePorts(0, 0, widths[i], heights[i], n.ports);
+      return new Map(ports.map((p) => [p.id, p]));
+    }
+    const given = new Map((n.ports ?? []).map((p) => [String(p.id), p.offset]));
+    const ports = resolveNodePorts(0, 0, 1, 1, n.ports).map((p) => {
+      const at = given.get(p.id) != null ? Math.max(0, Number(given.get(p.id))) : -(p.side === "NORTH" || p.side === "SOUTH" ? p.x : p.y);
+      return [p.id, { side: p.side, x: at, y: at }];
+    });
+    return new Map(ports);
   });
   const sides = new Uint8Array(2 * edges.length);
   const offsets = new Float64Array(2 * edges.length);
   edges.forEach((edge, i) => {
     edgePortIds(edge).forEach((id, end) => {
-      const port = id != null ? byNode[end === 0 ? edgeSrc[i] : edgeTgt[i]].get(String(id)) : null;
+      const port = id != null ? byNode[end === 0 ? edgeSrc[i] : edgeTgt[i]]?.get(String(id)) : null;
       if (!port) return;
       sides[2 * i + end] = PORT_SIDE_CODES[port.side];
       offsets[2 * i + end] = port.side === "NORTH" || port.side === "SOUTH" ? port.x : port.y;
@@ -287,7 +297,9 @@ function resolveReactFlowSize(node, defaultW, defaultH) {
  * Nested container layout. With orthogonal routing every edge gets a route that crosses container
  * borders but never passes through an unrelated node or container: `sourcePoint` and `targetPoint`
  * are on the borders of its two nodes and `bends` are the turns between them, in absolute canvas
- * coordinates.
+ * coordinates. An edge label gets its place in `labelPosition`, in the same coordinates. Edges with a
+ * `sourcePort` or `targetPort` start and end at that port. The `ports` of a node are in the same
+ * coordinates as its `x` and `y`, so relative to its parent with `relativeChildren`.
  */
 export function layoutCompound(nodes, edges, options = {}) {
   if (!nodes || nodes.length === 0) {
@@ -320,6 +332,10 @@ export function layoutCompound(nodes, edges, options = {}) {
 
   const edgeSrc = new Uint32Array(m);
   const edgeTgt = new Uint32Array(m);
+  const labelSizes = edges.map((e) =>
+    labelSize(e.label, e.label_width ?? e.labelWidth, e.label_height ?? e.labelHeight),
+  );
+  const hasLabels = labelSizes.some((s) => s);
   for (let i = 0; i < m; i++) {
     const s = idToIdx.get(String(edges[i].source));
     const t = idToIdx.get(String(edges[i].target));
@@ -329,20 +345,31 @@ export function layoutCompound(nodes, edges, options = {}) {
     edgeTgt[i] = t;
   }
 
-  const res = layoutCompoundRoutedBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options);
+  const containers = new Set(parentIdx);
+  const ports = edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights, containers);
+  const res = layoutCompoundRoutedBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, {
+    ...options,
+    labelWidths: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[0] ?? 0) : null,
+    labelHeights: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[1] ?? 0) : null,
+    portSides: ports?.sides ?? null,
+    portOffsets: ports?.offsets ?? null,
+  });
   const [ox, oy] = options.offset ?? [0, 0];
   const outNodes = new Array(n);
+  const portMaps = new Array(n);
   for (let i = 0; i < n; i++) {
-    const pi = parentIdx[i];
-    const x = relativeChildren && pi >= 0 ? res.x[i] - res.x[pi] : res.x[i] + ox;
-    const y = relativeChildren && pi >= 0 ? res.y[i] - res.y[pi] : res.y[i] + oy;
     outNodes[i] = {
       id: ids[i],
-      x,
-      y,
+      x: res.x[i] + ox,
+      y: res.y[i] + oy,
       width: res.width[i],
       height: res.height[i],
     };
+    if (nodes[i].ports?.length > 0) {
+      const { x, y, width, height } = outNodes[i];
+      outNodes[i].ports = resolveNodePorts(x, y, width, height, nodes[i].ports);
+      portMaps[i] = new Map(outNodes[i].ports.map((p) => [p.id, p]));
+    }
   }
   const orthogonal = parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL") === 0;
   const outEdges = edges.map((e, idx) => {
@@ -362,9 +389,84 @@ export function layoutCompound(nodes, edges, options = {}) {
       out.sourcePoint = points[0];
       out.targetPoint = points[points.length - 1];
     }
+    if (ports) {
+      const [from, to] = edgePortIds(e);
+      const start = from != null ? portMaps[edgeSrc[idx]]?.get(String(from)) : null;
+      const end = to != null ? portMaps[edgeTgt[idx]]?.get(String(to)) : null;
+      if (start) out.sourcePoint = [start.x, start.y];
+      if (end) out.targetPoint = [end.x, end.y];
+    }
     return out;
   });
-  return { nodes: outNodes, edges: outEdges, width: res.totalWidth, height: res.totalHeight };
+
+  let [width, height] = [res.totalWidth, res.totalHeight];
+  if (hasLabels) {
+    const direction = parseDirection(options.direction ?? "RIGHT");
+    const vertical = direction === 2 || direction === 3;
+    const labels = nestedLabels(outNodes, outEdges, labelSizes, res.labelRoom, parentIdx, edgeSrc, edgeTgt, vertical, [ox, oy]);
+    const placed = placeEdgeLabels(labels, [], { vertical });
+    let k = 0;
+    outEdges.forEach((e, i) => {
+      if (labelSizes[i]) e.labelPosition = placed[k++];
+    });
+    const padding = Number(options.padding ?? 12.0);
+    const usable = Number.isFinite(padding) && padding >= 0 ? padding : 12.0;
+    [width, height] = coverLabels(outNodes, outEdges, [width, height], [ox, oy], usable);
+  }
+  if (relativeChildren) {
+    for (let i = 0; i < n; i++) {
+      const pi = parentIdx[i];
+      if (pi < 0) continue;
+      outNodes[i].x = res.x[i] - res.x[pi];
+      outNodes[i].y = res.y[i] - res.y[pi];
+      if (outNodes[i].ports) {
+        const { x, y, width, height } = outNodes[i];
+        outNodes[i].ports = resolveNodePorts(x, y, width, height, nodes[i].ports);
+      }
+    }
+  }
+  return { nodes: outNodes, edges: outEdges, width, height };
+}
+
+// The labels of a graph with containers, for `placeEdgeLabels`. Nothing else is in the gap of a label.
+// A label without one stays clear of every box, except the containers around its whole edge.
+function nestedLabels(nodes, edges, sizes, room, parentIdx, edgeSrc, edgeTgt, vertical, [ox, oy]) {
+  const [flow, across] = vertical ? [oy, ox] : [ox, oy];
+  const center = (p) => [p.x + p.width * 0.5, p.y + p.height * 0.5];
+  // The containers around node `i`, from the inside out. Parents that form a cycle end the list.
+  const containersOf = (i) => {
+    const out = new Set();
+    for (let p = parentIdx[i]; p >= 0 && !out.has(p); p = parentIdx[p]) out.add(p);
+    return out;
+  };
+  const around = new Map(); // obstacles by innermost shared container
+  const obstacles = (u, v) => {
+    const outer = containersOf(v).add(v);
+    let shared = [...containersOf(u).add(u)].filter((p) => outer.has(p));
+    if (u === v) shared = shared.filter((p) => p !== u);
+    const key = shared.join(" ");
+    if (!around.has(key)) {
+      const skip = new Set(shared);
+      around.set(key, nodes.filter((_, i) => !skip.has(i)).map((p) => [p.x, p.y, p.width, p.height]));
+    }
+    return around.get(key);
+  };
+
+  const labels = [];
+  edges.forEach((e, i) => {
+    if (!sizes[i]) return;
+    const [u, v] = [edgeSrc[i], edgeTgt[i]];
+    const [width, height] = sizes[i];
+    const polyline = [e.sourcePoint ?? center(nodes[u]), ...e.bends, e.targetPoint ?? center(nodes[v])];
+    const [lo, hi, from, to] = room.subarray(4 * i, 4 * i + 4);
+    if (hi > lo) {
+      const range = to > from ? [from + across, to + across] : null;
+      labels.push({ polyline, width, height, gap: [lo + flow, hi + flow], range });
+    } else {
+      labels.push({ polyline, width, height, gap: null, nodes: obstacles(u, v) });
+    }
+  });
+  return labels;
 }
 
 /**

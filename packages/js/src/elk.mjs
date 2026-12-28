@@ -9,6 +9,7 @@
 
 import { initStratum, layout, layoutCompound } from "./index.mjs";
 import { borderPath } from "./borders.mjs";
+import { parseDirection } from "./wasm.mjs";
 
 function getOpt(opts, shortKey, longKey) {
   if (!opts) return undefined;
@@ -86,7 +87,49 @@ function parseElkOptions(rawOpts) {
   return out;
 }
 
-function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW, defaultH) {
+const PORT_SIDE_KEYS = ["elk.port.side", "org.eclipse.elk.port.side", "port.side", "side"];
+
+/** Side of an ELK port. Older graphs have it in `properties` instead of `layoutOptions`. */
+function portSide(port) {
+  for (const options of [port.layoutOptions, port, port.properties]) {
+    for (const key of PORT_SIDE_KEYS) {
+      const side = options?.[key];
+      if (side != null && String(side).toUpperCase() !== "UNDEFINED") return String(side);
+    }
+  }
+  return null;
+}
+
+// Where edges leave and enter a node, for each value of `parseDirection`.
+const FLOW_SIDES = [["EAST", "WEST"], ["WEST", "EAST"], ["SOUTH", "NORTH"], ["NORTH", "SOUTH"]];
+
+/** Resolves edge ends that name a port, and gives every port without a side one that fits its edges. */
+function connectPorts(nodes, edges, direction) {
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const owner = new Map();
+  for (const n of nodes) for (const p of n.ports ?? []) owner.set(p.id, n.id);
+  const leaving = new Set();
+  const entering = new Set();
+  const key = (node, port) => JSON.stringify([node, port]);
+  for (const edge of edges) {
+    for (const [end, used] of [["source", leaving], ["target", entering]]) {
+      const name = edge[end];
+      if (owner.has(name) && !nodeIds.has(name)) {
+        edge[end] = owner.get(name);
+        edge[`${end}Port`] ??= name;
+      }
+      if (edge[`${end}Port`] != null) used.add(key(edge[end], edge[`${end}Port`]));
+    }
+  }
+  const [outSide, inSide] = FLOW_SIDES[parseDirection(direction ?? "RIGHT")];
+  for (const n of nodes) {
+    for (const p of n.ports ?? []) {
+      if (p.side == null) p.side = entering.has(key(n.id, p.id)) && !leaving.has(key(n.id, p.id)) ? inSide : outSide;
+    }
+  }
+}
+
+function flattenElkTree(node, parentId, outNodes, outEdges, defaultW, defaultH) {
   let hasCompound = false;
   const children = node.children ?? [];
   for (const child of children) {
@@ -102,13 +145,7 @@ function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW,
     }
     if (Array.isArray(child.ports) && child.ports.length > 0) {
       entry.ports = child.ports.map((p) => {
-        const pid = String(p.id);
-        portOwner.set(pid, cid);
-        const side =
-          getOpt(p.layoutOptions, "elk.port.side", "org.eclipse.elk.port.side") ??
-          p.side ??
-          "EAST";
-        const spec = { id: pid, side: String(side) };
+        const spec = { id: String(p.id), side: portSide(p) };
         if (p.offset != null) spec.offset = Number(p.offset);
         return spec;
       });
@@ -116,7 +153,7 @@ function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW,
     outNodes.push(entry);
     if (Array.isArray(child.children) && child.children.length > 0) {
       hasCompound = true;
-      flattenElkTree(child, cid, outNodes, outEdges, portOwner, defaultW, defaultH);
+      flattenElkTree(child, cid, outNodes, outEdges, defaultW, defaultH);
     }
   }
 
@@ -126,18 +163,13 @@ function flattenElkTree(node, parentId, outNodes, outEdges, portOwner, defaultW,
     const rawSrc = Array.isArray(edge.sources) && edge.sources.length > 0 ? String(edge.sources[0]) : String(edge.source);
     const rawTgt = Array.isArray(edge.targets) && edge.targets.length > 0 ? String(edge.targets[0]) : String(edge.target);
 
-    const srcOwner = portOwner.get(rawSrc);
-    const tgtOwner = portOwner.get(rawTgt);
     const ge = {
       id: String(edge.id ?? `e${outEdges.length}_${idx}`),
-      source: srcOwner ?? rawSrc,
-      target: tgtOwner ?? rawTgt,
+      source: rawSrc,
+      target: rawTgt,
     };
     if (edge.sourcePort != null) ge.sourcePort = String(edge.sourcePort);
-    else if (srcOwner) ge.sourcePort = rawSrc;
-
     if (edge.targetPort != null) ge.targetPort = String(edge.targetPort);
-    else if (tgtOwner) ge.targetPort = rawTgt;
 
     const label = Array.isArray(edge.labels) ? edge.labels[0] : undefined;
     if (label) {
@@ -200,9 +232,8 @@ export function elkLayout(graph, options = {}) {
   const defaultH = options.defaultHeight ?? 40;
   const flatNodes = [];
   const flatEdges = [];
-  const portOwner = new Map();
 
-  const hasCompound = flattenElkTree(graph, null, flatNodes, flatEdges, portOwner, defaultW, defaultH);
+  const hasCompound = flattenElkTree(graph, null, flatNodes, flatEdges, defaultW, defaultH);
   if (flatNodes.length === 0) {
     out.width = 0;
     out.height = 0;
@@ -217,6 +248,8 @@ export function elkLayout(graph, options = {}) {
     ...parseElkOptions(mergedRawOpts),
     ...options,
   };
+
+  connectPorts(flatNodes, flatEdges, stratumOpts.direction);
 
   const res = hasCompound
     ? layoutCompound(flatNodes, flatEdges, { ...stratumOpts, parentKey: "parentId", relativeChildren: true })
@@ -269,10 +302,11 @@ export function elkLayout(graph, options = {}) {
         return { x, y, width: n.width, height: n.height };
       };
       let points = borderPath(re, box(sn), box(tn));
+      let origin = [0, 0];
       if (containers) {
         const holder = containers.find(re.source, re.target);
-        const [cx, cy] = holder === null ? [0, 0] : containers.origin(holder);
-        points = points.map(([x, y]) => [x - cx, y - cy]);
+        if (holder !== null) origin = containers.origin(holder);
+        points = points.map(([x, y]) => [x - origin[0], y - origin[1]]);
         edge.container = holder ?? out.id;
       }
       const all = points.map(([x, y]) => ({ x, y }));
@@ -281,7 +315,7 @@ export function elkLayout(graph, options = {}) {
       edge.sections = [section];
       if (re.labelPosition) {
         const { x, y, width, height } = re.labelPosition;
-        Object.assign(edge.labels[0], { x, y, width, height });
+        Object.assign(edge.labels[0], { x: x - origin[0], y: y - origin[1], width, height });
       }
     }
   }
