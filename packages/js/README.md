@@ -59,6 +59,6 @@ export default defineConfig({ optimizeDeps: { exclude: ["stratum-layout"] } });
 - `layoutCompound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 - `stratum-layout/elk` and `stratum-layout/dagre` are compatible with the `elkjs` and `dagre` APIs for common graphs. The [migration guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md) shows what works and what does not yet.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
-- `initStratum({ variant: "fast" })` loads a faster build: 66 KiB gzipped, instead of 56.8 KiB.
+- `initStratum({ variant: "fast" })` loads a faster build: 81.1 KiB gzipped, instead of 65.2 KiB.
 
 Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)
