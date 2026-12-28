@@ -89,6 +89,49 @@ def test_react_flow_handle_routing() -> None:
     assert out_edges[0]["targetPoint"]["x"] == pytest.approx(out_nodes[1]["position"]["x"])
 
 
+@pytest.mark.parametrize("nested", [True, False])
+@pytest.mark.parametrize("edge_routing", ["orthogonal", "polyline", "splines"])
+def test_react_flow_result_can_be_laid_out_again(nested: bool, edge_routing: str) -> None:
+    size = {"width": 100.0, "height": 40.0}
+    parent = {"parentId": "g"} if nested else {}
+    port = {"id": "out", "side": "RIGHT", "offset": 9.0, "type": "source"}
+    nodes = [
+        {"id": "g"},
+        {"id": "a", **parent, **size, "ports": [port]},
+        {
+            "id": "b",
+            **parent,
+            **size,
+            "ports": [stratum.PortSpec("in", stratum.PortSide.WEST, 7.0)],
+        },
+        {"id": "c", **size},
+    ]
+    edges = [
+        {"id": "ab", "source": "a", "target": "b", "sourceHandle": "out", "label": "next"},
+        {"id": "bc", "source": "b", "target": "c"},
+        {"id": "ac", "source": "a", "target": "c"},
+    ]
+    first = stratum.react_flow(nodes, edges, direction="RIGHT")
+    fresh = stratum.react_flow(nodes, edges, direction="DOWN", edge_routing=edge_routing)
+    again = stratum.react_flow(*first, direction="DOWN", edge_routing=edge_routing)
+    assert again == fresh
+    assert again[0][1]["ports"][0]["offset"] == 9.0
+    assert again[0][1]["ports"][0]["type"] == "source"
+    assert again[0][2]["ports"][0]["offset"] == 7.0
+
+    plain = {k: v for k, v in first[1][0].items() if k != "label"}
+    assert "labelPosition" not in stratum.react_flow(nodes, [plain])[1][0]
+
+
+@pytest.mark.parametrize(
+    "own", [{"width": 500, "height": 400}, {"style": {"width": 500, "height": 400}}]
+)
+def test_react_flow_container_keeps_the_size_it_asks_for(own: dict[str, object]) -> None:
+    group = {"id": "g", "measured": {"width": 900, "height": 900}, **own}
+    nodes, _ = stratum.react_flow([group, {"id": "a", "parentId": "g"}], [])
+    assert nodes[0]["measured"] == {"width": 500.0, "height": 400.0}
+
+
 @pytest.mark.parametrize(
     ("direction", "side", "axis"),
     [("RIGHT", "EAST", "y"), ("LEFT", "WEST", "y"), ("DOWN", "SOUTH", "x"), ("UP", "NORTH", "x")],

@@ -280,8 +280,10 @@ export function layout(nodes, edges, options = {}) {
   return { nodes: outNodes, edges: outEdges, width, height };
 }
 
-function resolveReactFlowSize(node, defaultW, defaultH) {
-  if (node.measured && node.measured.width != null && node.measured.height != null) {
+// The size a node asks for. For a container `measured` is the outcome of the layout before, not a size
+// it needs, so the container can get smaller again.
+function resolveReactFlowSize(node, defaultW, defaultH, isContainer) {
+  if (!isContainer && node.measured && node.measured.width != null && node.measured.height != null) {
     return [Number(node.measured.width), Number(node.measured.height)];
   }
   if (node.width != null && node.height != null) {
@@ -469,9 +471,16 @@ function nestedLabels(nodes, edges, sizes, room, parentIdx, edgeSrc, edgeTgt, ve
   return labels;
 }
 
+// What `reactFlow` writes on edges. Not every layout gives all of them.
+const REACT_FLOW_EDGE_KEYS = ["bends", "bendPoints", "sourcePoint", "targetPoint", "labelX", "labelY", "labelPosition"];
+
 /**
  * Drop-in React Flow (xyflow) adapter — auto-enables native Blood compound layout when
  * any node carries `parentId`, preserves all node/edge fields, and writes `position` + `measured`.
+ *
+ * The result can be laid out again. Ports keep their `offset` and other fields, what an earlier layout
+ * wrote on an edge is replaced or removed, and containers fit their children again: `width` and `height`
+ * or `style` set the smallest size of a container, `measured` does not.
  */
 export function reactFlow(nodes, edges, options = {}) {
   const defaultW = options.defaultWidth ?? 150;
@@ -480,16 +489,15 @@ export function reactFlow(nodes, edges, options = {}) {
     return { nodes: [], edges: edges.map((e) => ({ ...e })) };
   }
 
-  let hasParents = false;
+  const containers = new Set();
+  for (const n of nodes) if (n.parentId != null) containers.add(String(n.parentId));
+  const hasParents = containers.size > 0;
   const genericNodes = nodes.map((n) => {
-    const [width, height] = resolveReactFlowSize(n, defaultW, defaultH);
+    const [width, height] = resolveReactFlowSize(n, defaultW, defaultH, containers.has(String(n.id)));
     const out = { id: String(n.id), width, height };
     if (n.layerConstraint != null) out.layerConstraint = n.layerConstraint;
     if (n.ports != null) out.ports = n.ports;
-    if (n.parentId != null) {
-      out.parentId = String(n.parentId);
-      hasParents = true;
-    }
+    if (n.parentId != null) out.parentId = String(n.parentId);
     return out;
   });
 
@@ -523,7 +531,7 @@ export function reactFlow(nodes, edges, options = {}) {
       position: { x: p.x, y: p.y },
       measured: { width: p.width, height: p.height },
     };
-    if (p.ports) out.ports = p.ports;
+    if (p.ports) out.ports = p.ports.map((port, i) => ({ ...n.ports[i], ...port }));
     return out;
   });
 
@@ -531,14 +539,12 @@ export function reactFlow(nodes, edges, options = {}) {
     const eid = String(e.id ?? `e${idx}`);
     const re = edgeById.get(eid);
     const bends = re ? re.bends : [];
-    const out =
-      bends.length > 0
-        ? {
-            ...e,
-            bends,
-            bendPoints: bends.map(([x, y]) => ({ x, y })),
-          }
-        : { ...e };
+    const out = { ...e };
+    for (const key of REACT_FLOW_EDGE_KEYS) delete out[key];
+    if (bends.length > 0) {
+      out.bends = bends;
+      out.bendPoints = bends.map(([x, y]) => ({ x, y }));
+    }
     if (re?.sourcePoint) out.sourcePoint = { x: re.sourcePoint[0], y: re.sourcePoint[1] };
     if (re?.targetPoint) out.targetPoint = { x: re.targetPoint[0], y: re.targetPoint[1] };
     if (re?.labelPosition) {

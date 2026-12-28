@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Edge labels in graphs with containers, in Python, JS, `reactFlow()`, `stratum-layout/dagre` and `stratum-layout/elk`. Layer gaps and containers grow to hold them, and labels cover no node, container or other label. The C library has `stratum_layout_compound_ex` for this.
 - Ports in graphs with containers, in Python, JS, `reactFlow()` and `stratum-layout/elk`. Edges start and end right at their ports, also at those of containers, and go around their own node when a port faces the other way.
 - `elk_json()` in Python takes port ids in `sources` and `targets`, as `stratum-layout/elk` does.
+- A [React Flow guide](docs/react-flow.md) with a full example. The TypeScript types of `reactFlow()` have the fields it adds, and `groupPadding` and `groupHeaderHeight`.
 
 ### Fixed
 
@@ -19,10 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `stratum-layout/elk` and `elk_json()` read port sides from `properties` too, as elkjs does and Langflow writes them. They were all placed on the right. A port without a side is now placed where its edges arrive or leave.
 - Self-loops in graphs with containers have their own room, as in flat graphs: above the node for `RIGHT` and `LEFT`, and on its right for `DOWN` and `UP`. They were squeezed between the other edges, and flat without padding. Their labels sit next to them, inside the container. `POLYLINE` and `SPLINES` now draw them too.
 - The self-loop of a node without a size no longer goes around it, through its neighbors.
+- Nodes and edges from `reactFlow()` and `react_flow()` can be laid out again. Containers no longer keep the size of the layout before, ports keep their `offset` and other fields, and old bends, end points and label places are removed from edges that have none in the new layout.
+- `initStratum()` finds its WASM file in the dev server of Vite 8. For Vite 5 to 7 the README has the setting it needs.
 
 ### Changed
 
 - Built with Blood 0.0.25.
+- `reactFlow()` and `react_flow()` do not read `measured` of a container. Set its smallest size with `width` and `height`, or `style`.
 - Layouts are the same as in 0.2.1, except for graphs with containers that have self-loops, labels or ports, and labels that fit exactly between two others.
 
 ## [0.2.1] - 2026-12-28

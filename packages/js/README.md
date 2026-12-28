@@ -47,9 +47,15 @@ const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: fi
 
 Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
+With the dev server of Vite 5, 6 or 7, also add this to `vite.config.js`, so that it finds the WASM file:
+
+```js
+export default defineConfig({ optimizeDeps: { exclude: ["stratum-layout"] } });
+```
+
 ## More ways to use it
 
-- `reactFlow()` lays out React Flow nodes and edges, with containers through `parentId`.
+- `reactFlow()` lays out React Flow nodes and edges, with containers through `parentId`. The [React Flow guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md) has a full example with ports, routed edges and labels.
 - `layoutCompound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 - `stratum-layout/elk` and `stratum-layout/dagre` are compatible with the `elkjs` and `dagre` APIs for common graphs. The [migration guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md) shows what works and what does not yet.
 - `layoutBuffers()` takes typed arrays, for very large graphs.

@@ -240,6 +240,44 @@ describe("stratum-layout (Blood WASM)", () => {
     assert.equal(out.edges[0].targetPoint.y, dstNode.position.y + 30);
   });
 
+  it("lays out the result of reactFlow() again as if it were new", () => {
+    const size = { width: 100, height: 40 };
+    const nodes = [
+      { id: "g" },
+      { id: "a", parentId: "g", ...size, ports: [{ id: "out", side: "RIGHT", offset: 9, type: "source" }] },
+      { id: "b", parentId: "g", ...size },
+      { id: "c", ...size },
+    ];
+    const edges = [
+      { id: "ab", source: "a", target: "b", sourceHandle: "out", label: "next" },
+      { id: "bc", source: "b", target: "c" },
+      { id: "ac", source: "a", target: "c" },
+    ];
+    for (const graph of [nodes, nodes.map(({ parentId, ...n }) => n)]) {
+      for (const edgeRouting of ["ORTHOGONAL", "POLYLINE", "SPLINES"]) {
+        const first = reactFlow(graph, edges, { direction: "RIGHT" });
+        const fresh = reactFlow(graph, edges, { direction: "DOWN", edgeRouting });
+        const again = reactFlow(first.nodes, first.edges, { direction: "DOWN", edgeRouting });
+        assert.deepEqual(again, fresh, edgeRouting);
+        const [port] = again.nodes[1].ports;
+        assert.equal(port.offset, 9);
+        assert.equal(port.type, "source");
+        assert.equal(port.side, "EAST");
+      }
+    }
+    // A label that is gone leaves nothing behind, and the input is not changed.
+    const { label, ...plain } = reactFlow(nodes, edges).edges[0];
+    const before = structuredClone(plain);
+    assert.equal(label, "next");
+    assert.equal("labelPosition" in reactFlow(nodes, [plain]).edges[0], false);
+    assert.deepEqual(plain, before);
+    // A size on the container itself still counts.
+    for (const own of [{ width: 500, height: 400 }, { style: { width: 500, height: 400 } }]) {
+      const [group] = reactFlow([{ ...nodes[0], ...own, measured: size }, ...nodes.slice(1)], edges).nodes;
+      assert.deepEqual(group.measured, { width: 500, height: 400 });
+    }
+  });
+
   it("orders nodes by the ports their edges use", () => {
     const targets = ["a", "b", "c"];
     for (const [direction, side, axis] of [["RIGHT", "EAST", "y"], ["LEFT", "WEST", "y"], ["DOWN", "SOUTH", "x"], ["UP", "NORTH", "x"]]) {
