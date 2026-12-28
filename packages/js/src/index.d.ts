@@ -208,6 +208,9 @@ export function layoutCompoundRoutedBuffers(
     /** One label size per edge; layer gaps and containers grow to fit them. */
     labelWidths?: Float64Array | null;
     labelHeights?: Float64Array | null;
+    /** Ports, as for `layoutBuffers`. A negative offset is a share of the side: -0.5 is its middle. */
+    portSides?: Uint8Array | null;
+    portOffsets?: Float64Array | null;
   }
 ): CompoundRoutedBufferLayoutResult;
 

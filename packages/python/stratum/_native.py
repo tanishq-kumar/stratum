@@ -231,6 +231,10 @@ def _load_lib() -> ctypes.CDLL:
         ctypes.c_size_t,  # label_w
         c_dbl_p,
         ctypes.c_size_t,  # label_h
+        ctypes.POINTER(ctypes.c_uint8),
+        ctypes.c_size_t,  # port_side
+        c_dbl_p,
+        ctypes.c_size_t,  # port_offset
         *compound_argtypes[13:],
         c_dbl_p,
         ctypes.c_size_t,  # out_label_room
@@ -483,10 +487,13 @@ def run_layout_compound(
     group_padding: float,
     group_header_height: float,
     label_sizes: tuple[list[float], list[float]] | None = None,
+    ports: tuple[list[int], list[float]] | None = None,
 ) -> CompoundLayoutResult:
     """Lay out nested containers and route every edge. ``parents`` holds -1 for the top level.
 
     ``label_sizes`` holds the widths and heights of the edge labels, one of each per edge.
+    ``ports`` holds side codes and offsets, two of each per edge, the source end first. A negative
+    offset is a share of the side: -0.5 is its middle.
     """
     lib = _load_lib()
     n = len(widths)
@@ -496,6 +503,10 @@ def run_layout_compound(
     if len(edge_tgt) != m:
         raise ValueError(f"edge_src ({m}) and edge_tgt ({len(edge_tgt)}) length mismatch")
 
+    port_side, port_offset = ports or ([], [])
+    port_count = len(port_side)
+    c_port_side = (ctypes.c_uint8 * port_count)(*port_side)
+    c_port_offset = (ctypes.c_double * len(port_offset))(*port_offset)
     label_w, label_h = label_sizes or ([], [])
     label_count = len(label_w)
     c_label_w = (ctypes.c_double * label_count)(*label_w)
@@ -509,7 +520,10 @@ def run_layout_compound(
     out_x, out_y, out_w, out_h = ((ctypes.c_double * n)() for _ in range(4))
     out_bs = (ctypes.c_uint32 * m)()
     out_bl = (ctypes.c_uint32 * m)()
-    bend_cap = int(lib.stratum_max_bends_compound(c_parents, n, c_src, m, c_tgt, m))
+    # Ports can add 6 bends to each edge.
+    bend_cap = (
+        int(lib.stratum_max_bends_compound(c_parents, n, c_src, m, c_tgt, m)) + 3 * port_count
+    )
     out_bx = _bend_buffer(bend_cap)
     out_by = _bend_buffer(bend_cap)
 
@@ -542,6 +556,10 @@ def run_layout_compound(
         label_count,
         c_label_h,
         len(label_h),
+        c_port_side,
+        port_count,
+        c_port_offset,
+        len(port_offset),
         out_x,
         n,
         out_y,

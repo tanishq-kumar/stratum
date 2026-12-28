@@ -304,6 +304,36 @@ describe("stratum-layout/elk nested edges", () => {
   });
 });
 
+describe("stratum-layout/elk port sides", () => {
+  for (const nested of [false, true]) {
+    it(`reads them from options and properties, and picks missing ones (${nested ? "nested" : "flat"})`, async () => {
+      const children = [
+        {
+          id: "a", width: 100, height: 60,
+          ports: [
+            { id: "a1", properties: { side: "SOUTH" } },
+            { id: "a2", properties: { "org.eclipse.elk.port.side": "NORTH" } },
+            { id: "a3", layoutOptions: { "elk.port.side": "WEST" } },
+            { id: "a4" },
+          ],
+        },
+        { id: "b", width: 100, height: 60, ports: [{ id: "b1" }] },
+      ];
+      const out = await new ELK().layout({
+        id: "root",
+        children: nested ? [{ id: "box", children }] : children,
+        edges: [{ id: "e", sources: ["a4"], targets: ["b1"] }],
+      });
+      const [a, b] = nested ? out.children[0].children : out.children;
+      assert.deepEqual(a.ports.map((p) => [p.x, p.y]), [[50, 60], [50, 0], [0, 30], [100, 30]]);
+      assert.deepEqual([b.ports[0].x, b.ports[0].y], [0, 30]);
+      const [{ startPoint, endPoint }] = out.edges[0].sections;
+      assert.deepEqual(startPoint, { x: a.x + 100, y: a.y + 30 });
+      assert.deepEqual(endPoint, { x: b.x, y: b.y + 30 });
+    });
+  }
+});
+
 describe("stratum-layout/dagre (dagre-compatible entrypoint)", () => {
   it("lays out a graphlib.Graph with center-origin coordinates and edge points", async () => {
     await dagre.initStratum();

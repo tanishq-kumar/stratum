@@ -10,10 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Edge labels in graphs with containers, in Python, JS, `reactFlow()`, `stratum-layout/dagre` and `stratum-layout/elk`. Layer gaps and containers grow to hold them, and labels cover no node, container or other label. The C library has `stratum_layout_compound_ex` for this.
+- Ports in graphs with containers, in Python, JS, `reactFlow()` and `stratum-layout/elk`. Edges start and end right at their ports, also at those of containers, and go around their own node when a port faces the other way.
+- `elk_json()` in Python takes port ids in `sources` and `targets`, as `stratum-layout/elk` does.
 
 ### Fixed
 
 - A label that fits exactly between two others stays there. A rounding error could move it far from its line.
+- `stratum-layout/elk` and `elk_json()` read port sides from `properties` too, as elkjs does and Langflow writes them. They were all placed on the right. A port without a side is now placed where its edges arrive or leave.
 
 ### Changed
 

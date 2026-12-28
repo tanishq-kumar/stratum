@@ -327,7 +327,9 @@ pub fn layout_flat_ex_with_workspace(
     )
 
     // Loops, ports and edges inside the first or last layer can lead around the outermost nodes.
-    if has_loops || use_ports || constraints.len() > 0u64 {
+    // The nested layout has no room for bends: it only wants the positions, and draws its own routes.
+    let drawn = total_bends <= out_bend_x.len() && total_bends <= out_bend_y.len()
+    if drawn && (has_loops || use_ports || constraints.len() > 0u64) {
         let margin = if safe_opts.padding < 4.0 { safe_opts.padding } else { 4.0 }
         let move_x = room_before(out_bend_x, total_bends, margin)
         let move_y = room_before(out_bend_y, total_bends, margin)

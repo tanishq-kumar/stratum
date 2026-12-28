@@ -45,7 +45,7 @@ const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: fi
 - **Ports** set where an edge attaches, and help decide the order of nodes.
 - **Constraints**: `layerConstraint: "FIRST"` or `"LAST"` pins a node to the first or last layer.
 
-Ports, constraints and `previous` only work in flat graphs so far. With containers they are ignored.
+Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
 ## More ways to use it
 

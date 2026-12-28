@@ -163,6 +163,13 @@ def test_python_and_wasm_route_nested_graphs_the_same_way() -> None:
             for edge in edges:
                 if rng.random() < 0.6:
                     edge["label"] = "x" * rng.randint(0, 20)
+        if i % 8 >= 4:
+            sides = ["NORTH", "SOUTH", "EAST", "WEST"]
+            for node in nodes:
+                node["ports"] = [{"id": side, "side": side} for side in sides]
+            for edge in edges:
+                edge["sourceHandle"] = rng.choice([*sides, "none"])
+                edge["targetHandle"] = rng.choice([*sides, "none"])
         options = {
             "direction": ["RIGHT", "LEFT", "DOWN", "UP"][i % 4],
             "nodePlacement": rng.choice(["simple", "brandes_koepf"]),
@@ -206,6 +213,8 @@ def test_python_and_wasm_route_nested_graphs_the_same_way() -> None:
         for pn, wn in zip(native["nodes"], wasm["nodes"], strict=True):
             for key in ("x", "y", "width", "height"):
                 assert pn[key] == pytest.approx(wn[key], abs=1e-9)
+            for pp, wp in zip(pn.get("ports", []), wn.get("ports", []), strict=True):
+                assert (pp["x"], pp["y"]) == pytest.approx((wp["x"], wp["y"]), abs=1e-9)
         for pe, we in zip(native["edges"], wasm["edges"], strict=True):
             native_points = [pe.get("source_point"), *pe["bends"], pe.get("target_point")]
             wasm_points = [we.get("sourcePoint"), *we["bends"], we.get("targetPoint")]

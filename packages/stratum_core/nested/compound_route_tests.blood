@@ -75,6 +75,11 @@ priv fn on_border(c: RoutedCase, x: u64, px: f64, py: f64) -> bool {
 
 // Number of the first broken rule, or 0 when every route is clean.
 priv fn route_fault(c: RoutedCase) -> u64 {
+    route_fault_with(c, 4u64)
+}
+
+// `least` is the smallest number of points of a route, with both ends.
+priv fn route_fault_with(c: RoutedCase, least: u64) -> u64 {
     let n = c.w.len()
     let expected: u64 = 0u64
     let e: u64 = 0u64
@@ -84,7 +89,7 @@ priv fn route_fault(c: RoutedCase) -> u64 {
         let start = c.bs[e].to_u64()
         let len = c.bl[e].to_u64()
         if start != expected { return 1u64 }
-        if len < 4u64 { return 2u64 }
+        if len < least { return 2u64 }
         expected = expected + len
         if expected > c.bx.len() { return 3u64 }
         if !on_border(c, u, c.bx[start], c.by[start]) { return 4u64 }
@@ -411,8 +416,10 @@ priv fn labeled_case() -> RoutedCase {
 }
 
 priv fn run_labeled(mut ws: LayoutWorkspace, mut c: RoutedCase, opts: StratumOptions, label_w: Vec<f64>, label_h: Vec<f64>, mut room: Vec<f64>) {
+    let no_ports: Vec<u8> = Vec.new<u8>()
+    let no_offsets: Vec<f64> = Vec.new<f64>()
     c.bounds = layout_compound_ex_with_workspace(
-        mut ws, c.w, c.h, c.parent, c.src, c.tgt, opts, 24.0, 28.0, label_w, label_h,
+        mut ws, c.w, c.h, c.parent, c.src, c.tgt, opts, 24.0, 28.0, label_w, label_h, no_ports, no_offsets,
         mut c.x, mut c.y, mut c.ow, mut c.oh, mut c.bs, mut c.bl, mut c.bx, mut c.by, mut room,
     )
 }
@@ -463,6 +470,91 @@ test "compound labels: gaps and containers grow to hold them, without heap alloc
         assert room[14u64] == 0.0 && room[15u64] == 0.0
         direction = direction + 1u32
     }
+}
+
+priv fn run_ported(mut ws: LayoutWorkspace, mut c: RoutedCase, opts: StratumOptions, side: Vec<u8>, offset: Vec<f64>, none: Vec<f64>, mut no_room: Vec<f64>) {
+    c.bounds = layout_compound_ex_with_workspace(
+        mut ws, c.w, c.h, c.parent, c.src, c.tgt, opts, 24.0, 28.0, none, none, side, offset,
+        mut c.x, mut c.y, mut c.ow, mut c.oh, mut c.bs, mut c.bl, mut c.bx, mut c.by, mut no_room,
+    )
+}
+
+@budget(max_heap_allocs: 0)
+priv fn run_ported_zero_alloc(mut ws: LayoutWorkspace, mut c: RoutedCase, opts: StratumOptions, side: Vec<u8>, offset: Vec<f64>, none: Vec<f64>, mut no_room: Vec<f64>) {
+    run_ported(mut ws, mut c, opts, side, offset, none, mut no_room)
+}
+
+// Containers 0 and 1, with 2, 3 and 4 in the first one and 5 and 6 in the second one. The edges stay in
+// a container, cross both borders, go to and from a container, and form a loop.
+priv fn ported_case() -> RoutedCase {
+    let w = Vec.filled<f64>(7u64, 40.0)
+    let h = Vec.filled<f64>(7u64, 30.0)
+    let parent: Vec<i32> = [-1i32, -1i32, 0i32, 0i32, 0i32, 1i32, 1i32]
+    let src: Vec<u32> = [2u32, 3u32, 4u32, 0u32, 6u32, 3u32, 4u32, 0u32]
+    let tgt: Vec<u32> = [3u32, 5u32, 1u32, 1u32, 2u32, 3u32, 0u32, 2u32]
+    let c = routed_case(w, h, parent, src, tgt)
+    let room = c.bx.len() + 6u64 * c.src.len()
+    c.bx = Vec.filled<f64>(room, 0.0)
+    c.by = Vec.filled<f64>(room, 0.0)
+    c
+}
+
+test "compound ports: every edge starts and ends at its ports, without heap allocations" {
+    let none: Vec<f64> = []
+    let no_room: Vec<f64> = []
+    let ws = workspace_new()
+    let run: u64 = 0u64
+    while run < 100u64 {
+        let c = ported_case()
+        let m = c.src.len()
+        let side = Vec.new<u8>()
+        let offset = Vec.new<f64>()
+        let e: u64 = 0u64
+        while e < m {
+            // Each end in turn has no port or one on each side: 10 pixels or a quarter from its corner.
+            side.push(((run / 4u64 + e) % 5u64).to_u8())
+            side.push(((run / 20u64 + 2u64 * e) % 5u64).to_u8())
+            offset.push(10.0)
+            offset.push(-0.25)
+            e = e + 1u64
+        }
+        let opts = default_options()
+        opts.direction = (run % 4u64).to_u32()
+        run_ported(mut ws, mut c, opts, side, offset, none, mut no_room)
+        run_ported_zero_alloc(mut ws, mut c, opts, side, offset, none, mut no_room)
+        assert c.bounds.status == 0i32
+        assert c.bounds.total_bends <= c.bx.len()
+        // An edge from a port into its container can have a single bend.
+        assert route_fault_with(c, 3u64) == 0u64
+        e = 0u64
+        while e < 2u64 * m {
+            let x = if e % 2u64 == 0u64 { c.src[e / 2u64].to_u64() } else { c.tgt[e / 2u64].to_u64() }
+            let k = c.bs[e / 2u64].to_u64()
+            if e % 2u64 == 1u64 { k = k + c.bl[e / 2u64].to_u64() - 1u64 }
+            let s = side[e]
+            if s != PORT_NONE {
+                let flat = s == PORT_NORTH || s == PORT_SOUTH
+                let size = if flat { c.ow[x] } else { c.oh[x] }
+                let at = if e % 2u64 == 0u64 { 10.0 } else { 0.25 * size }
+                let px = c.x[x] + (if flat { at } else if s == PORT_EAST { c.ow[x] } else { 0.0 })
+                let py = c.y[x] + (if !flat { at } else if s == PORT_SOUTH { c.oh[x] } else { 0.0 })
+                assert abs_f64(c.bx[k] - px) < 1e-6 && abs_f64(c.by[k] - py) < 1e-6
+            }
+            e = e + 1u64
+        }
+        run = run + 1u64
+    }
+}
+
+test "compound ports: wrong port lengths are refused" {
+    let none: Vec<f64> = []
+    let no_room: Vec<f64> = []
+    let ws = workspace_new()
+    let c = ported_case()
+    let side = Vec.filled<u8>(16u64, PORT_EAST)
+    let short = Vec.filled<f64>(15u64, 1.0)
+    run_ported(mut ws, mut c, default_options(), side, short, none, mut no_room)
+    assert c.bounds.status == -4i32
 }
 
 test "compound labels: wrong label lengths are refused" {

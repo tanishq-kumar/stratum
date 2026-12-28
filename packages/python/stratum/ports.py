@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -134,21 +134,37 @@ def edge_port_ids(edge: Mapping[str, Any]) -> tuple[Any, Any]:
     )
 
 
+def _ports_on_any_size(
+    raw_ports: Sequence[PortSpec | Mapping[str, Any]],
+) -> dict[str, tuple[int, float]]:
+    out: dict[str, tuple[int, float]] = {}
+    specs = [_parse_port(p) for p in raw_ports]
+    for spec, placed in zip(specs, resolve_node_ports(0.0, 0.0, 1.0, 1.0, specs), strict=True):
+        share = placed.x if placed.side in (PortSide.NORTH, PortSide.SOUTH) else placed.y
+        offset = max(0.0, spec.offset) if spec.offset is not None else -share
+        out[spec.id] = (_SIDE_CODES[placed.side], offset)
+    return out
+
+
 def edge_port_specs(
     nodes: Sequence[Mapping[str, Any]],
     edges: Sequence[Mapping[str, Any]],
     ends: Sequence[tuple[int, int]],
     sizes: Sequence[tuple[float, float]],
+    grows: Container[int] = (),
 ) -> tuple[list[int], list[float]] | None:
     """Side codes and offsets of the ports at both ends of every edge, or None if there are none.
 
     ``ends`` holds the node indices of each edge. Both lists have two entries per edge, the source
-    end first.
+    end first. A node in ``grows`` gets its size from the layout, so a port there without an offset
+    is given as a share of its side, which the core takes as a negative number.
     """
     by_node: dict[int, dict[str, tuple[int, float]]] = {}
     for idx, node in enumerate(nodes):
         raw_ports = node.get("ports")
-        if raw_ports:
+        if raw_ports and idx in grows:
+            by_node[idx] = _ports_on_any_size(raw_ports)
+        elif raw_ports:
             by_node[idx] = {
                 p.id: (
                     _SIDE_CODES[p.side],

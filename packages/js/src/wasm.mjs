@@ -500,6 +500,9 @@ export function layoutCompoundBuffers(widths, heights, parentIdx, edgeSrc, edgeT
  * `labelRoom` then has four values per edge: the gap between two layers that holds the label, on the
  * flow axis, and the range of its container across the flow. The range is 0..0 at the top level, and
  * all four are 0 for an edge without such a gap.
+ *
+ * `portSides` and `portOffsets` are the ports, as for `layoutBuffers`. A negative offset is a share of
+ * the side: -0.5 is its middle. The size of a container is not known before the layout.
  */
 export function layoutCompoundRoutedBuffers(widths, heights, parentIdx, edgeSrc, edgeTgt, options = {}) {
   return runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, true);
@@ -518,6 +521,12 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
   const hasLabels = labelWidths != null || labelHeights != null;
   if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
     throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
+  }
+  const portSides = routed ? options.portSides ?? null : null;
+  const portOffsets = routed ? options.portOffsets ?? null : null;
+  const hasPorts = portSides != null || portOffsets != null;
+  if (hasPorts && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
+    throw new Error(`portSides and portOffsets must both have two entries per edge (${2 * m})`);
   }
   if (n === 0) {
     const empty = {
@@ -566,14 +575,16 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       new Uint32Array(buf, pSrc, m).set(edgeSrc);
       new Uint32Array(buf, pTgt, m).set(edgeTgt);
     }
-    const labelArgs = [];
+    const inputArgs = [];
     const outArgs = [];
     const labelCount = hasLabels ? m : 0;
-    let pLw = 0, pLh = 0, pRoom = 0;
+    const portCount = hasPorts ? 2 * m : 0;
+    let pLw = 0, pLh = 0, pRoom = 0, pPs = 0, pPo = 0;
     let bendCap = 0;
     let pBs = 0, pBl = 0, pBx = 0, pBy = 0;
     if (routed) {
-      bendCap = Number(exports.stratum_max_bends_compound(pP, n, pSrc, m, pTgt, m));
+      // Ports can add 6 bends to each edge.
+      bendCap = Number(exports.stratum_max_bends_compound(pP, n, pSrc, m, pTgt, m)) + 3 * portCount;
       pBs = alloc(m, 4);
       pBl = alloc(m, 4);
       pBx = alloc(bendCap, 8);
@@ -581,7 +592,9 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       pLw = alloc(labelCount, 8);
       pLh = alloc(labelCount, 8);
       pRoom = alloc(4 * labelCount, 8);
-      labelArgs.push(pLw, labelCount, pLh, labelCount);
+      pPs = alloc(portCount, 1);
+      pPo = alloc(portCount, 8);
+      inputArgs.push(pLw, labelCount, pLh, labelCount, pPs, portCount, pPo, portCount);
       outArgs.push(pBs, m, pBl, m, pBx, bendCap, pBy, bendCap, pRoom, 4 * labelCount);
     }
 
@@ -592,6 +605,10 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
     if (labelCount > 0) {
       new Float64Array(buf, pLw, m).set(labelWidths);
       new Float64Array(buf, pLh, m).set(labelHeights);
+    }
+    if (portCount > 0) {
+      new Uint8Array(buf, pPs, portCount).set(portSides);
+      new Float64Array(buf, pPo, portCount).set(portOffsets);
     }
 
     const name = routed ? "stratum_layout_compound_ex_wasm" : "stratum_layout_compound_wasm";
@@ -616,7 +633,7 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL"),
       Number(options.groupPadding ?? options.group_padding ?? 24.0),
       Number(options.groupHeaderHeight ?? options.group_header_height ?? 28.0),
-      ...labelArgs,
+      ...inputArgs,
       pOx,
       n,
       pOy,

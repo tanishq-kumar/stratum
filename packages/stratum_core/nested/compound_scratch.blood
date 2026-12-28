@@ -29,6 +29,8 @@ pub struct CompoundScratch {
     pub ch_label_h: Vec<f64>
     pub ch_label_lo: Vec<f64>
     pub ch_label_hi: Vec<f64>
+    pub ch_port_side: Vec<u8>
+    pub ch_port_offset: Vec<f64>
     pub ch_x: Vec<f64>
     pub ch_y: Vec<f64>
     pub ch_bend_start: Vec<u32>
@@ -47,6 +49,7 @@ pub struct CompoundScratch {
     pub lay_off: Vec<u32>
     pub lay_nodes: Vec<u32>
     pub node_layer: Vec<u32>
+    pub node_place: Vec<u32>
     pub lay_lo: Vec<f64>
     pub lay_hi: Vec<f64>
     // Boxes on the primary (flow) and secondary axes, and where the space inside them starts.
@@ -57,6 +60,7 @@ pub struct CompoundScratch {
     pub in_p: Vec<f64>
     pub in_s: Vec<f64>
     pub kids_s_end: Vec<f64>
+    pub kids_s_start: Vec<f64>
     // Tracks already used in each gap, gutter and node side, as linked lists.
     pub track_head: Vec<u32>
     pub track_count: Vec<u32>
@@ -69,6 +73,10 @@ pub struct CompoundScratch {
     pub port_off: Vec<u32>
     pub port_entry: Vec<u32>
     pub port_pos: Vec<f64>
+    // Fixed ports, two entries per edge: the side, and the point on the border. Empty without ports.
+    pub fix_side: Vec<u8>
+    pub fix_p: Vec<f64>
+    pub fix_s: Vec<f64>
     // Routes: a node end followed by its turns, walked outward from the source (a) and the target (b).
     pub route_kind: Vec<u8>
     pub route_a: Vec<u32>
@@ -111,6 +119,8 @@ pub fn compound_scratch_new() -> CompoundScratch {
         ch_label_h: Vec.new<f64>(),
         ch_label_lo: Vec.new<f64>(),
         ch_label_hi: Vec.new<f64>(),
+        ch_port_side: Vec.new<u8>(),
+        ch_port_offset: Vec.new<f64>(),
         ch_x: Vec.new<f64>(),
         ch_y: Vec.new<f64>(),
         ch_bend_start: Vec.new<u32>(),
@@ -128,6 +138,7 @@ pub fn compound_scratch_new() -> CompoundScratch {
         lay_off: Vec.new<u32>(),
         lay_nodes: Vec.new<u32>(),
         node_layer: Vec.new<u32>(),
+        node_place: Vec.new<u32>(),
         lay_lo: Vec.new<f64>(),
         lay_hi: Vec.new<f64>(),
         p_lo: Vec.new<f64>(),
@@ -137,6 +148,7 @@ pub fn compound_scratch_new() -> CompoundScratch {
         in_p: Vec.new<f64>(),
         in_s: Vec.new<f64>(),
         kids_s_end: Vec.new<f64>(),
+        kids_s_start: Vec.new<f64>(),
         track_head: Vec.new<u32>(),
         track_count: Vec.new<u32>(),
         track_y: Vec.new<f64>(),
@@ -147,6 +159,9 @@ pub fn compound_scratch_new() -> CompoundScratch {
         port_off: Vec.new<u32>(),
         port_entry: Vec.new<u32>(),
         port_pos: Vec.new<f64>(),
+        fix_side: Vec.new<u8>(),
+        fix_p: Vec.new<f64>(),
+        fix_s: Vec.new<f64>(),
         route_kind: Vec.new<u8>(),
         route_a: Vec.new<u32>(),
         route_a_end: Vec.new<u32>(),

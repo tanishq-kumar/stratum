@@ -35,7 +35,7 @@ import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "stratum-layou
 
 await initStratum({ variant: "fast" }); // or default "size" (56.8 KiB gzipped)
 
-// React Flow nodes and edges in and out (handles parentId containers, and ports in flat graphs)
+// React Flow nodes and edges in and out (handles parentId containers and ports)
 const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
   direction: "RIGHT",
   layering: "network_simplex",
@@ -49,7 +49,7 @@ const next = reactFlow(editedNodes, editedEdges, { direction: "RIGHT", previous:
 const res = layoutBuffers(widthsF64, heightsF64, srcU32, tgtU32);
 ```
 
-**`elkjs` compatible API (`stratum-layout/elk`)** for layered graphs — auto-initializes WASM on first `layout()` call, supports the common `elk.*` options, ports in flat graphs, nested `children`, and emits `sections`:
+**`elkjs` compatible API (`stratum-layout/elk`)** for layered graphs — auto-initializes WASM on first `layout()` call, supports the common `elk.*` options, ports, nested `children`, and emits `sections`:
 
 ```ts
 import ELK from "stratum-layout/elk";
@@ -236,7 +236,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 - **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches, and parallel/antiparallel multi-edge lane separation.
 - **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
 - **Edge Labels**: layer gaps and containers grow to fit labels, and Python and JS/WASM place them at the same positions.
-- **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (flat graphs in Blood core, Python, and JS/WASM).
+- **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (Blood core, Python, and JS/WASM, also in graphs with containers).
 - **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
 - **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.
 - **Proven Correctness**: `@budget(max_heap_allocs: 0)` zero-alloc proofs on warmed workspaces, `std.Tape` property-based tests, a 48-combination matrix audit, and native `x86_64` vs `wasm32` bit-for-bit parity tests.
@@ -248,7 +248,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 Stratum is built for speed, determinism, and low memory on layered graphs. Areas where heavier engines like `elkjs`, `Graphviz`, or `yFiles` currently go further (and where Stratum is headed next):
 
 - **Layered (Sugiyama) only**: No force-directed, radial, circular, or treemap algorithms — use `d3-force` or `Graphviz` for undirected network layouts.
-- **Graphs with containers**: ports, `FIRST` / `LAST` constraints and `previous` only work in flat graphs so far. With containers they are ignored.
+- **Graphs with containers**: `FIRST` / `LAST` constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 - **`elkjs` and `dagre` compatible APIs**: they cover common graphs, not everything. Some options and `Graph` methods are missing: see the [migration guide](docs/drop-in-migration.md#does-it-fit-your-app).
 - **Very long edges on graphs over `2,048` nodes**: they go around the nodes in between, but the layout does not always make room for them, so some take a detour past the outside of the layers.
 - **Small edits**: with `previous`, nodes that share a layer keep their order after an edit, but their positions can still shift to make room.
