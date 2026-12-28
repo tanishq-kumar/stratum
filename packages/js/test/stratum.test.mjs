@@ -240,6 +240,13 @@ describe("stratum-layout (Blood WASM)", () => {
     assert.equal(out.edges[0].targetPoint.y, dstNode.position.y + 30);
   });
 
+  it("writes out the paths of its WASM files, so bundlers can find them", async () => {
+    const code = await readFile(new URL("../src/wasm.mjs", import.meta.url), "utf8");
+    for (const name of ["stratum.wasm", "stratum.fast.wasm"]) {
+      assert.ok(code.includes(`new URL("../wasm/${name}", import.meta.url)`), name);
+    }
+  });
+
   it("lays out the result of reactFlow() again as if it were new", () => {
     const size = { width: 100, height: 40 };
     const nodes = [
