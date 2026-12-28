@@ -535,16 +535,24 @@ export function reactFlow(nodes, edges, options = {}) {
     return out;
   });
 
+  // Removing keys is slow, so only do it when an earlier layout wrote some.
+  const again = edges.some((e) => REACT_FLOW_EDGE_KEYS.some((key) => key in e));
   const outEdges = edges.map((e, idx) => {
     const eid = String(e.id ?? `e${idx}`);
     const re = edgeById.get(eid);
     const bends = re ? re.bends : [];
-    const out = { ...e };
-    for (const key of REACT_FLOW_EDGE_KEYS) delete out[key];
-    if (bends.length > 0) {
-      out.bends = bends;
-      out.bendPoints = bends.map(([x, y]) => ({ x, y }));
+    if (again) {
+      e = { ...e };
+      for (const key of REACT_FLOW_EDGE_KEYS) delete e[key];
     }
+    const out =
+      bends.length > 0
+        ? {
+            ...e,
+            bends,
+            bendPoints: bends.map(([x, y]) => ({ x, y })),
+          }
+        : { ...e };
     if (re?.sourcePoint) out.sourcePoint = { x: re.sourcePoint[0], y: re.sourcePoint[1] };
     if (re?.targetPoint) out.targetPoint = { x: re.targetPoint[0], y: re.targetPoint[1] };
     if (re?.labelPosition) {
