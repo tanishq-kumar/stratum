@@ -32,7 +32,8 @@ Two things to know when you update: graphs with containers that have self-loops,
 ### Changed
 
 - Built with Blood 0.0.25.
-- `stratum.wasm` grows from 56.8 to 65.2 KiB gzipped, for labels, ports and self-loops in graphs with containers.
+- `stratum.wasm` shrinks from 56.8 to 54.2 KiB gzipped and `stratum.fast.wasm` from 69.4 to 67.4 KiB, also with the new labels, ports and self-loops. The build runs Binaryen now.
+- Code that loads the `.wasm` file directly can no longer call `stratum_layout_wasm` or `stratum_layout_compound_wasm`: use `stratum_layout_ex` and `stratum_layout_compound_ex_wasm`. `stratum_max_bends` no longer has the `parallel` argument.
 - `reactFlow()` and `react_flow()` do not read `measured` of a container. Set its smallest size with `width` and `height`, or `style`.
 - Layouts are the same as in 0.2.1, except for graphs with containers that have self-loops, labels or ports, and labels that fit exactly between two others.
 

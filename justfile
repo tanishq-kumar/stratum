@@ -54,8 +54,14 @@ build-wasm:
       exit 1
     fi
     mkdir -p packages/js/wasm
-    BLOOD_WASM_LD="$WASM_LD" blood build stratum_wasm --target wasm32-unknown-unknown --emit cdylib --opt z --lto full -o packages/js/wasm/stratum.wasm
-    BLOOD_WASM_LD="$WASM_LD" blood build stratum_wasm --target wasm32-unknown-unknown --emit cdylib --opt 3 --lto full -o packages/js/wasm/stratum.fast.wasm
+    npm ci --silent --prefix packages/wasm/optimize
+    # `--symbols` lets the optimizer find functions by name. It removes the names.
+    build="blood build stratum_wasm --target wasm32-unknown-unknown --emit cdylib --lto full --symbols"
+    BLOOD_WASM_LD="$WASM_LD" $build --opt z -o packages/js/wasm/stratum.wasm
+    BLOOD_WASM_LD="$WASM_LD" $build --opt 3 -o packages/js/wasm/stratum.fast.wasm
+    node packages/wasm/optimize/optimize.mjs packages/js/wasm/stratum.wasm &
+    node packages/wasm/optimize/optimize.mjs packages/js/wasm/stratum.fast.wasm
+    wait $!
     ls -lh packages/js/wasm/stratum*.wasm
 
 # Run JS/TS WASM test suite (Node / Bun)

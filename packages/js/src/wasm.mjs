@@ -110,9 +110,7 @@ class WasmArena {
     this.pBx = 0;
     this.pBy = 0;
 
-    this.pMetrics = checkedAlloc(exports, 3 * 8, 8);
-
-    // Only used with edge labels, ports or a previous layout: `stratum_layout_ex` takes and returns C structs.
+    // Only used with edge labels or ports.
     this.lCap = 0;
     this.pLw = 0;
     this.pLh = 0;
@@ -120,6 +118,8 @@ class WasmArena {
     this.pHi = 0;
     this.pPs = 0;
     this.pPo = 0;
+
+    // `stratum_layout_ex` takes and returns C structs.
     this.pOpts = checkedAlloc(exports, OPTIONS_BYTES, 8);
     this.pBounds = checkedAlloc(exports, BOUNDS_BYTES, 8);
   }
@@ -322,18 +322,19 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   if (previous && previous.length !== n) {
     throw new Error(`previousMiddles must have one entry per node (${n})`);
   }
-  const useEx = previous != null || ((hasLabels || hasPorts) && m > 0);
+  const labelCount = hasLabels ? m : 0;
+  const portCount = hasPorts ? 2 * m : 0;
 
   arena.ensureNodes(n);
   arena.ensureEdges(m);
-  if (useEx) arena.ensureEdgeExtras(m);
+  if (labelCount + portCount > 0) arena.ensureEdgeExtras(m);
   if (m > 0) {
     new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
     new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
   }
   // The core knows the most bends this graph can need, so one layout pass is always enough.
   // Ports can add 4 bends to each edge.
-  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m, 0)) + (hasPorts ? 4 * m : 0);
+  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m)) + 2 * portCount;
   arena.ensureBends(Math.max(bendCap, 1));
 
   // Allocating may grow WASM memory, so take the buffer only now.
@@ -344,118 +345,75 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
     new Uint8Array(buf, arena.pC, n).set(constraints);
   }
 
-  let status;
-  let res;
-  if (useEx) {
-    if (hasLabels) {
-      new Float64Array(buf, arena.pLw, m).set(labelWidths);
-      new Float64Array(buf, arena.pLh, m).set(labelHeights);
-    }
-    if (previous) new Float64Array(buf, arena.pPrev, n).set(previous);
-    if (hasPorts) {
-      new Uint8Array(buf, arena.pPs, 2 * m).set(portSides);
-      new Float64Array(buf, arena.pPo, 2 * m).set(portOffsets);
-    }
-    const view = new DataView(buf);
-    view.setUint32(arena.pOpts, dir, true);
-    view.setUint32(arena.pOpts + 4, layering, true);
-    view.setUint32(arena.pOpts + 8, placement, true);
-    view.setUint32(arena.pOpts + 12, sweeps, true);
-    view.setFloat64(arena.pOpts + 16, snn, true);
-    view.setFloat64(arena.pOpts + 24, sbl, true);
-    view.setFloat64(arena.pOpts + 32, padding, true);
-    view.setUint32(arena.pOpts + 40, routing, true);
-    view.setBigUint64(arena.pOpts + 48, BigInt(seed), true);
-    exports.stratum_layout_ex(
-      arena.pBounds, // the returned struct
-      arena.pW,
-      n,
-      arena.pH,
-      n,
-      arena.pSrc,
-      m,
-      arena.pTgt,
-      m,
-      hasConstraints ? arena.pC : 0,
-      hasConstraints ? n : 0,
-      hasLabels ? arena.pLw : 0,
-      hasLabels ? m : 0,
-      hasLabels ? arena.pLh : 0,
-      hasLabels ? m : 0,
-      hasPorts ? arena.pPs : 0,
-      hasPorts ? 2 * m : 0,
-      hasPorts ? arena.pPo : 0,
-      hasPorts ? 2 * m : 0,
-      previous ? arena.pPrev : 0,
-      previous ? n : 0,
-      arena.pOpts,
-      arena.pOx,
-      n,
-      arena.pOy,
-      n,
-      arena.pBs,
-      m,
-      arena.pBl,
-      m,
-      arena.pBx,
-      bendCap,
-      arena.pBy,
-      bendCap,
-      arena.pLo,
-      m,
-      arena.pHi,
-      m,
-    );
-    // Re-read memory.buffer in case WASM memory grew during layout!
-    const bounds = new DataView(exports.memory.buffer, arena.pBounds, BOUNDS_BYTES);
-    res = {
-      width: bounds.getFloat64(0, true),
-      height: bounds.getFloat64(8, true),
-      totalBends: Number(bounds.getBigUint64(16, true)),
-    };
-    status = bounds.getInt32(24, true);
-  } else {
-      status = exports.stratum_layout_wasm(
-        arena.pW,
-        n,
-        arena.pH,
-        n,
-        arena.pSrc,
-        m,
-        arena.pTgt,
-        m,
-        hasConstraints ? arena.pC : 0,
-        hasConstraints ? n : 0,
-        dir,
-        layering,
-        placement,
-        sweeps,
-        snn,
-        sbl,
-        padding,
-        routing,
-        seed,
-        arena.pOx,
-        n,
-        arena.pOy,
-        n,
-        arena.pBs,
-        m,
-        arena.pBl,
-        m,
-        arena.pBx,
-        bendCap,
-        arena.pBy,
-        bendCap,
-        arena.pMetrics,
-        3,
-      );
-    // Re-read memory.buffer in case WASM memory grew during layout!
-    const metrics = new Float64Array(exports.memory.buffer, arena.pMetrics, 3);
-    res = { width: metrics[0], height: metrics[1], totalBends: Math.round(metrics[2]) };
+  if (labelCount > 0) {
+    new Float64Array(buf, arena.pLw, m).set(labelWidths);
+    new Float64Array(buf, arena.pLh, m).set(labelHeights);
   }
+  if (previous) new Float64Array(buf, arena.pPrev, n).set(previous);
+  if (portCount > 0) {
+    new Uint8Array(buf, arena.pPs, portCount).set(portSides);
+    new Float64Array(buf, arena.pPo, portCount).set(portOffsets);
+  }
+  const view = new DataView(buf);
+  view.setUint32(arena.pOpts, dir, true);
+  view.setUint32(arena.pOpts + 4, layering, true);
+  view.setUint32(arena.pOpts + 8, placement, true);
+  view.setUint32(arena.pOpts + 12, sweeps, true);
+  view.setFloat64(arena.pOpts + 16, snn, true);
+  view.setFloat64(arena.pOpts + 24, sbl, true);
+  view.setFloat64(arena.pOpts + 32, padding, true);
+  view.setUint32(arena.pOpts + 40, routing, true);
+  view.setBigUint64(arena.pOpts + 48, BigInt(seed), true);
+  exports.stratum_layout_ex(
+    arena.pBounds, // the returned struct
+    arena.pW,
+    n,
+    arena.pH,
+    n,
+    arena.pSrc,
+    m,
+    arena.pTgt,
+    m,
+    hasConstraints ? arena.pC : 0,
+    hasConstraints ? n : 0,
+    arena.pLw,
+    labelCount,
+    arena.pLh,
+    labelCount,
+    arena.pPs,
+    portCount,
+    arena.pPo,
+    portCount,
+    previous ? arena.pPrev : 0,
+    previous ? n : 0,
+    arena.pOpts,
+    arena.pOx,
+    n,
+    arena.pOy,
+    n,
+    arena.pBs,
+    m,
+    arena.pBl,
+    m,
+    arena.pBx,
+    bendCap,
+    arena.pBy,
+    bendCap,
+    arena.pLo,
+    labelCount,
+    arena.pHi,
+    labelCount,
+  );
+  // Re-read memory.buffer in case WASM memory grew during layout!
+  const bounds = new DataView(exports.memory.buffer, arena.pBounds, BOUNDS_BYTES);
+  const res = {
+    width: bounds.getFloat64(0, true),
+    height: bounds.getFloat64(8, true),
+    totalBends: Number(bounds.getBigUint64(16, true)),
+  };
+  const status = bounds.getInt32(24, true);
   if (status !== 0) {
-    throw new Error(`stratum_layout_${useEx ? "ex" : "wasm"} failed with status ${status}`);
+    throw new Error(`stratum_layout_ex failed with status ${status}`);
   }
   if (res.totalBends > bendCap) {
     throw new Error(`${res.totalBends} bends do not fit the buffer of ${bendCap}`);
@@ -469,7 +427,7 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const bendX = new Float64Array(outBuf, arena.pBx, res.totalBends).slice();
   const bendY = new Float64Array(outBuf, arena.pBy, res.totalBends).slice();
 
-  const labelGaps = hasLabels && m > 0
+  const labelGaps = labelCount > 0
     ? {
         labelLo: new Float64Array(outBuf, arena.pLo, m).slice(),
         labelHi: new Float64Array(outBuf, arena.pHi, m).slice(),
@@ -580,28 +538,19 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       new Uint32Array(buf, pSrc, m).set(edgeSrc);
       new Uint32Array(buf, pTgt, m).set(edgeTgt);
     }
-    const inputArgs = [];
-    const outArgs = [];
     const labelCount = hasLabels ? m : 0;
     const portCount = hasPorts ? 2 * m : 0;
-    let pLw = 0, pLh = 0, pRoom = 0, pPs = 0, pPo = 0;
-    let bendCap = 0;
-    let pBs = 0, pBl = 0, pBx = 0, pBy = 0;
-    if (routed) {
-      // Ports can add 6 bends to each edge.
-      bendCap = Number(exports.stratum_max_bends_compound(pP, n, pSrc, m, pTgt, m)) + 3 * portCount;
-      pBs = alloc(m, 4);
-      pBl = alloc(m, 4);
-      pBx = alloc(bendCap, 8);
-      pBy = alloc(bendCap, 8);
-      pLw = alloc(labelCount, 8);
-      pLh = alloc(labelCount, 8);
-      pRoom = alloc(4 * labelCount, 8);
-      pPs = alloc(portCount, 1);
-      pPo = alloc(portCount, 8);
-      inputArgs.push(pLw, labelCount, pLh, labelCount, pPs, portCount, pPo, portCount);
-      outArgs.push(pBs, m, pBl, m, pBx, bendCap, pBy, bendCap, pRoom, 4 * labelCount);
-    }
+    // Ports can add 6 bends to each edge.
+    const bendCap = Number(exports.stratum_max_bends_compound(pP, n, pSrc, m, pTgt, m)) + 3 * portCount;
+    const pBs = alloc(m, 4);
+    const pBl = alloc(m, 4);
+    const pBx = alloc(bendCap, 8);
+    const pBy = alloc(bendCap, 8);
+    const pLw = alloc(labelCount, 8);
+    const pLh = alloc(labelCount, 8);
+    const pRoom = alloc(4 * labelCount, 8);
+    const pPs = alloc(portCount, 1);
+    const pPo = alloc(portCount, 8);
 
     // Allocating may grow WASM memory, so take the buffer again.
     buf = exports.memory.buffer;
@@ -616,8 +565,9 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       new Float64Array(buf, pPo, portCount).set(portOffsets);
     }
 
-    const name = routed ? "stratum_layout_compound_ex_wasm" : "stratum_layout_compound_wasm";
-    const status = exports[name](
+    // Orthogonal routes need some room between nodes. Without routes, ask for polylines, which need none.
+    const routing = parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL");
+    const status = exports.stratum_layout_compound_ex_wasm(
       pW,
       n,
       pH,
@@ -635,10 +585,17 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       Number(options.spacingNodeNode ?? options.spacing_node_node ?? 20.0),
       Number(options.spacingBetweenLayers ?? options.spacing_node_between_layers ?? 20.0),
       Number(options.padding ?? 12.0),
-      parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL"),
+      routed ? routing : 1,
       Number(options.groupPadding ?? options.group_padding ?? 24.0),
       Number(options.groupHeaderHeight ?? options.group_header_height ?? 28.0),
-      ...inputArgs,
+      pLw,
+      labelCount,
+      pLh,
+      labelCount,
+      pPs,
+      portCount,
+      pPo,
+      portCount,
       pOx,
       n,
       pOy,
@@ -647,12 +604,21 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
       n,
       pOh,
       n,
-      ...outArgs,
+      pBs,
+      m,
+      pBl,
+      m,
+      pBx,
+      bendCap,
+      pBy,
+      bendCap,
+      pRoom,
+      4 * labelCount,
       pMetrics,
       3,
     );
     if (status !== 0) {
-      throw new Error(`${name} failed with status ${status}`);
+      throw new Error(`stratum_layout_compound_ex_wasm failed with status ${status}`);
     }
 
     const outBuf = exports.memory.buffer;
