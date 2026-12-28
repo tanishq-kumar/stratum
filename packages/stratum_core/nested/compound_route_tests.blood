@@ -603,6 +603,56 @@ test "compound loops: arches and their labels have room in every direction and r
     }
 }
 
+test "compound loops: a label is next to a loop between two ports" {
+    let none: Vec<f64> = []
+    let run: u64 = 0u64
+    while run < 64u64 {
+        let direction = (run % 4u64).to_u32()
+        let vertical = direction >= 2u32
+        let from = (run / 4u64 % 4u64 + 1u64).to_u8()
+        let to = (run / 16u64 % 4u64 + 1u64).to_u8()
+        // Between two ports on one side along the flow, the loop is in front of the node.
+        let along = if vertical { from == PORT_NORTH || from == PORT_SOUTH } else { from == PORT_EAST || from == PORT_WEST }
+        if from != to || !along {
+            let ws = workspace_new()
+            let w = Vec.filled<f64>(2u64, 200.0)
+            let h = Vec.filled<f64>(2u64, 200.0)
+            let parent: Vec<i32> = [-1i32, 0i32]
+            let src: Vec<u32> = [1u32]
+            let tgt: Vec<u32> = [1u32]
+            let c = routed_case(w, h, parent, src, tgt)
+            c.bx = Vec.filled<f64>(16u64, 0.0)
+            c.by = Vec.filled<f64>(16u64, 0.0)
+            let side: Vec<u8> = [from, to]
+            let offset: Vec<f64> = [40.0, 150.0]
+            let label = Vec.filled<f64>(1u64, 30.0)
+            let room = Vec.filled<f64>(4u64, 0.0)
+            let opts = default_options()
+            opts.direction = direction
+            c.bounds = layout_compound_ex_with_workspace(
+                mut ws, c.w, c.h, c.parent, c.src, c.tgt, opts, 24.0, 28.0, label, label, side, offset,
+                mut c.x, mut c.y, mut c.ow, mut c.oh, mut c.bs, mut c.bl, mut c.bx, mut c.by, mut room,
+            )
+            assert c.bounds.status == 0i32
+            assert route_fault_with(c, 3u64) == 0u64
+            // Some line of the loop runs within 2 pixels of the label.
+            let near = false
+            let k: u64 = 0u64
+            while k + 1u64 < c.bl[0u64].to_u64() {
+                let p0 = if vertical { c.by[k] } else { c.bx[k] }
+                let p1 = if vertical { c.by[k + 1u64] } else { c.bx[k + 1u64] }
+                let s0 = if vertical { c.bx[k] } else { c.by[k] }
+                let s1 = if vertical { c.bx[k + 1u64] } else { c.by[k + 1u64] }
+                near = near || (high(p0, p1) >= room[0u64] - 2.1 && low(p0, p1) <= room[1u64] + 2.1
+                    && high(s0, s1) >= room[2u64] - 2.1 && low(s0, s1) <= room[3u64] + 2.1)
+                k = k + 1u64
+            }
+            assert near
+        }
+        run = run + 1u64
+    }
+}
+
 test "compound ports: wrong port lengths are refused" {
     let none: Vec<f64> = []
     let no_room: Vec<f64> = []

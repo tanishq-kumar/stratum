@@ -626,6 +626,10 @@ priv fn leave_node(mut cs: CompoundScratch, x: u64, side: u8, entry: u64, target
     // From the loops of the neighbour up to the node itself.
     let lo = if fixed == FIX_AFTER { cs.s_hi[x] } else if gap == 0u64 { cs.in_s[g] } else { cs.out_s_hi[cs.lay_nodes[first + gap - 1u64].to_u64()] }
     let hi = if fixed == FIX_BEFORE { cs.s_lo[x] } else if gap == count { cs.s_hi[g] } else { cs.out_s_lo[cs.lay_nodes[first + gap].to_u64()] }
+    // The labels of the node's own loops lie past the arches.
+    let arches = arch_room(cs, x)
+    if fixed == FIX_AFTER && cs.out_s_hi[x] > cs.s_hi[x] + arches { hi = low(hi, lo + arches) }
+    if fixed == FIX_BEFORE && cs.out_s_lo[x] < cs.s_lo[x] - arches { lo = high(lo, hi - arches) }
     hi = high(hi, lo)
     let away = low((hi - lo) * 0.5, 10.0)
     let set = gap_set(cs, layer, gap)

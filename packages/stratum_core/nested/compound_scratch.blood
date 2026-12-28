@@ -12,6 +12,9 @@ pub struct CompoundScratch {
     pub loop_count: Vec<u32>
     pub loop_ported: Vec<u8>
     pub loop_label_room: Vec<f64>
+    pub loop_label_back: Vec<f64>
+    pub loop_node_w: Vec<f64>
+    pub loop_node_h: Vec<f64>
     pub loop_label_flow: Vec<f64>
     pub loop_seen: Vec<u32>
     pub parent: Vec<i32>
@@ -112,6 +115,9 @@ pub fn compound_scratch_new() -> CompoundScratch {
         loop_count: Vec.new<u32>(),
         loop_ported: Vec.new<u8>(),
         loop_label_room: Vec.new<f64>(),
+        loop_label_back: Vec.new<f64>(),
+        loop_node_w: Vec.new<f64>(),
+        loop_node_h: Vec.new<f64>(),
         loop_label_flow: Vec.new<f64>(),
         loop_seen: Vec.new<u32>(),
         parent: Vec.new<i32>(),

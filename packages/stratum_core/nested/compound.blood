@@ -308,7 +308,7 @@ pub fn place_compound(
 
     let reverse = opts.direction == 1u32 || opts.direction == 3u32
     let vertical = opts.direction == 2u32 || opts.direction == 3u32
-    plan_loops(mut cs, n, edge_src, edge_tgt, label_w, label_h, port_side, vertical)
+    plan_loops(mut cs, n, node_w, node_h, edge_src, edge_tgt, label_w, label_h, port_side, port_offset, vertical)
 
     // Fast path: no compound containers -> run standard flat layout directly.
     if max_depth == 0u32 && !keep_layers && !has_loops(cs) {
@@ -468,7 +468,7 @@ pub fn place_compound(
         e = e + 1u64
     }
     if has_labels && has_loops(cs) {
-        write_loop_labels(mut cs, edge_src, edge_tgt, label_w, label_h, vertical, out_x, out_y, mut out_label_room)
+        write_loop_labels(mut cs, edge_src, edge_tgt, label_w, label_h, port_side, port_offset, vertical, out_x, out_y, mut out_label_room)
     }
 
     StratumBounds {

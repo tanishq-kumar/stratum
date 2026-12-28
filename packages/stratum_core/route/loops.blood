@@ -117,11 +117,12 @@ pub fn route_loop(
     let along = if pad < layer_gap * 0.5 { pad } else { layer_gap * 0.5 }
     let dx = if vertical { pad } else { along }
     let dy = if vertical { along } else { pad }
-    draw_loop(b, dx, dy, from, to, vertical, 1e300, false, start, mut out_bend_x, mut out_bend_y)
+    draw_loop(b, dx, dy, from, to, vertical, 1e300, false, false, start, mut out_bend_x, mut out_bend_y)
 }
 
 // Draws a loop at distance `dx` and `dy` from its node. Ends without a port are at most `reach` from the
-// middle of their side. With `whole` the path starts and ends on the border, for at most 8 points.
+// middle of their side. With `over`, a loop between opposite sides goes past the side with the arches
+// where it can. With `whole` the path starts and ends on the border, for at most 8 points.
 pub fn draw_loop(
     b: NodeBox,
     dx: f64,
@@ -130,6 +131,7 @@ pub fn draw_loop(
     to: PortEnd,
     vertical: bool,
     reach: f64,
+    over: bool,
     whole: bool,
     start: u64,
     mut out_bend_x: [f64],
@@ -160,7 +162,15 @@ pub fn draw_loop(
     let ta = turn_of(side_a)
     let tb = turn_of(side_b)
     let turns = (tb + 4u64 - ta) % 4u64
-    if turns == 3u64 {
+    let arches = if vertical { 1u64 } else { 0u64 }
+    if over && turns == 2u64 && (ta + 3u64) % 4u64 == arches {
+        // Two corners the other way around.
+        let c = corner_after(b, ta + 3u64, dx, dy)
+        let d = corner_after(b, ta + 2u64, dx, dy)
+        put_bend(at, c.x, c.y, mut out_bend_x, mut out_bend_y)
+        put_bend(at + 1u64, d.x, d.y, mut out_bend_x, mut out_bend_y)
+        at = at + 2u64
+    } else if turns == 3u64 {
         // One corner the other way around.
         let c = corner_after(b, tb, dx, dy)
         put_bend(at, c.x, c.y, mut out_bend_x, mut out_bend_y)
