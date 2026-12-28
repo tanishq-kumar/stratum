@@ -1,0 +1,185 @@
+namespace stratum_core
+
+// Self-loops in graphs with containers.
+//
+// A loop is an arch outside its node, as in flat graphs: above it for RIGHT and LEFT and on its right for
+// DOWN and UP. The labels of the loops lie beyond the arches, one after the other. While a level gets its
+// positions, its nodes are larger by this room. Nothing else is placed there, and routes go around it.
+// Loops with ports can lead around all sides of the node, so they have room everywhere.
+
+const LOOP_CLEAR: f64 = 2.0
+const LOOP_LABEL_GAP: f64 = 4.0
+// Smallest distance between a loop and the border of its container.
+const LOOP_BORDER: f64 = 4.0
+// Half the width of the largest arch, for containers that are much larger than a node.
+const LOOP_REACH: f64 = 60.0
+
+pub fn has_loops(cs: CompoundScratch) -> bool {
+    cs.loop_count.len() > 0u64
+}
+
+// Finds the loops of every node, and what their labels need.
+pub fn plan_loops(mut cs: CompoundScratch, n: u64, edge_src: [u32], edge_tgt: [u32], label_w: [f64], label_h: [f64], port_side: [u8], vertical: bool) {
+    cs.loop_count.clear()
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let x = edge_src[e].to_u64()
+        if x < n && edge_src[e] == edge_tgt[e] {
+            if !has_loops(cs) {
+                reset_fill_u32(mut cs.loop_count, n, 0u32)
+                reset_fill_u8(mut cs.loop_ported, n, 0u8)
+                reset_fill_f64(mut cs.loop_label_room, n, 0.0)
+                reset_fill_f64(mut cs.loop_label_flow, n, 0.0)
+            }
+            cs.loop_count[x] = cs.loop_count[x] + 1u32
+            if port_side.len() > 0u64 && (port_side[2u64 * e] != PORT_NONE || port_side[2u64 * e + 1u64] != PORT_NONE) {
+                cs.loop_ported[x] = 1u8
+            }
+            if label_w.len() > 0u64 {
+                let flow = finite_or(if vertical { label_h[e] } else { label_w[e] }, 0.0)
+                let across = finite_or(if vertical { label_w[e] } else { label_h[e] }, 0.0)
+                if flow > 0.0 && across > 0.0 {
+                    cs.loop_label_room[x] = cs.loop_label_room[x] + across + LOOP_LABEL_GAP
+                    cs.loop_label_flow[x] = high(cs.loop_label_flow[x], flow + 2.0 * LOOP_CLEAR)
+                }
+            }
+        }
+        e = e + 1u64
+    }
+}
+
+// Room for the arches of node `x`, without labels.
+priv fn arch_room(cs: CompoundScratch, x: u64) -> f64 {
+    if !has_loops(cs) || cs.loop_count[x] == 0u32 { return 0.0 }
+    loop_pad(cs.loop_count[x].to_u64() - 1u64) + LOOP_CLEAR
+}
+
+// Room across the flow, on the side with the arches and on the other one.
+priv fn loop_side_room(cs: CompoundScratch, x: u64, arches: bool) -> f64 {
+    if !has_loops(cs) || cs.loop_count[x] == 0u32 { return 0.0 }
+    if arches {
+        arch_room(cs, x) + cs.loop_label_room[x]
+    } else if cs.loop_ported[x] == 1u8 {
+        arch_room(cs, x)
+    } else {
+        0.0
+    }
+}
+
+// Room before and after the node along the flow, for a node of this size.
+pub fn loop_flow_room(cs: CompoundScratch, x: u64, size: f64) -> f64 {
+    if !has_loops(cs) || cs.loop_count[x] == 0u32 { return 0.0 }
+    let around = if cs.loop_ported[x] == 1u8 { arch_room(cs, x) } else { 0.0 }
+    high(around, (cs.loop_label_flow[x] - size) * 0.5)
+}
+
+pub fn loop_room_low(cs: CompoundScratch, x: u64, vertical: bool) -> f64 { loop_side_room(cs, x, !vertical) }
+
+pub fn loop_room_high(cs: CompoundScratch, x: u64, vertical: bool) -> f64 { loop_side_room(cs, x, vertical) }
+
+// Room on both sides during the layout, so the middle of the node stays in line with its edges.
+pub fn loop_room_across(cs: CompoundScratch, x: u64) -> f64 { loop_side_room(cs, x, true) }
+
+// Gives the nodes of a level their own size back, and moves them so that no space is lost at its borders.
+// `around` is the padding outside the level. Loops may use it up to `LOOP_BORDER`.
+pub fn settle_loops(mut cs: CompoundScratch, first: u64, cn: u64, vertical: bool, start: f64, around: f64, mut bounds: StratumBounds) {
+    let usable = high(finite_or(around, 0.0) - LOOP_BORDER, 0.0)
+    let p_lo: f64 = 1e300
+    let p_hi: f64 = -1e300
+    let s_lo: f64 = 1e300
+    let s_hi: f64 = -1e300
+    let c: u64 = 0u64
+    while c < cn {
+        let x = cs.child_nodes[first + c].to_u64()
+        let along = if vertical { cs.eff_h[x] } else { cs.eff_w[x] }
+        let across = if vertical { cs.eff_w[x] } else { cs.eff_h[x] }
+        let flow = loop_flow_room(cs, x, along)
+        let side = loop_room_across(cs, x)
+        cs.ch_x[c] = cs.ch_x[c] + (if vertical { side } else { flow })
+        cs.ch_y[c] = cs.ch_y[c] + (if vertical { flow } else { side })
+        let p = if vertical { cs.ch_y[c] } else { cs.ch_x[c] }
+        let s = if vertical { cs.ch_x[c] } else { cs.ch_y[c] }
+        let more = high(flow - usable, 0.0)
+        p_lo = low(p_lo, p - more)
+        p_hi = high(p_hi, p + along + more)
+        s_lo = low(s_lo, s - high(loop_room_low(cs, x, vertical) - usable, 0.0))
+        s_hi = high(s_hi, s + across + high(loop_room_high(cs, x, vertical) - usable, 0.0))
+        c = c + 1u64
+    }
+    let move_p = start - p_lo
+    let move_s = start - s_lo
+    c = 0u64
+    while c < cn {
+        cs.ch_x[c] = cs.ch_x[c] + (if vertical { move_s } else { move_p })
+        cs.ch_y[c] = cs.ch_y[c] + (if vertical { move_p } else { move_s })
+        c = c + 1u64
+    }
+    c = 0u64
+    while c < cs.ch_label_lo.len() {
+        if cs.ch_label_hi[c] > cs.ch_label_lo[c] {
+            cs.ch_label_lo[c] = cs.ch_label_lo[c] + move_p
+            cs.ch_label_hi[c] = cs.ch_label_hi[c] + move_p
+        }
+        c = c + 1u64
+    }
+    let size_p = p_hi - p_lo + 2.0 * start
+    let size_s = s_hi - s_lo + 2.0 * start
+    bounds.width = if vertical { size_s } else { size_p }
+    bounds.height = if vertical { size_p } else { size_s }
+}
+
+// Writes the place of every loop label, in the form of `place_compound`: exactly its own size across the flow.
+pub fn write_loop_labels(mut cs: CompoundScratch, edge_src: [u32], edge_tgt: [u32], label_w: [f64], label_h: [f64], vertical: bool, out_x: [f64], out_y: [f64], mut out_label_room: [f64]) {
+    let n = cs.loop_count.len()
+    // Used from here on for the space the labels before have taken.
+    reset_fill_f64(mut cs.loop_label_room, n, 0.0)
+    let e: u64 = 0u64
+    while e < edge_src.len() {
+        let x = edge_src[e].to_u64()
+        let flow = finite_or(if vertical { label_h[e] } else { label_w[e] }, 0.0)
+        let across = finite_or(if vertical { label_w[e] } else { label_h[e] }, 0.0)
+        if x < n && edge_src[e] == edge_tgt[e] && flow > 0.0 && across > 0.0 {
+            let middle = if vertical { out_y[x] + cs.eff_h[x] * 0.5 } else { out_x[x] + cs.eff_w[x] * 0.5 }
+            let past = arch_room(cs, x) + cs.loop_label_room[x]
+            let from = if vertical { out_x[x] + cs.eff_w[x] + past } else { out_y[x] - past - across }
+            let at = 4u64 * e
+            out_label_room[at] = middle - flow * 0.5
+            out_label_room[at + 1u64] = middle + flow * 0.5
+            out_label_room[at + 2u64] = from
+            out_label_room[at + 3u64] = from + across
+            cs.loop_label_room[x] = cs.loop_label_room[x] + across + LOOP_LABEL_GAP
+        }
+        e = e + 1u64
+    }
+}
+
+// Draws the next loop of node `x`, in the box from `measure`. Returns the number of points. With `whole`
+// the first and the last one are on the border.
+pub fn write_loop(
+    mut cs: CompoundScratch,
+    e: u64,
+    x: u64,
+    port_side: [u8],
+    port_offset: [f64],
+    vertical: bool,
+    whole: bool,
+    start: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let along = cs.p_hi[x] - cs.p_lo[x]
+    let across = cs.s_hi[x] - cs.s_lo[x]
+    let b = NodeBox {
+        x: if vertical { cs.s_lo[x] } else { cs.p_lo[x] },
+        y: if vertical { cs.p_lo[x] } else { cs.s_lo[x] },
+        w: if vertical { across } else { along },
+        h: if vertical { along } else { across },
+    }
+    let from = port_end(port_side, port_offset, e, 0u64)
+    let to = port_end(port_side, port_offset, e, 1u64)
+    from.offset = offset_in_pixels(from.side, from.offset, b.w, b.h)
+    to.offset = offset_in_pixels(to.side, to.offset, b.w, b.h)
+    let pad = loop_pad(cs.loop_seen[x].to_u64())
+    cs.loop_seen[x] = cs.loop_seen[x] + 1u32
+    draw_loop(b, pad, pad, from, to, vertical, LOOP_REACH, whole, start, mut out_bend_x, mut out_bend_y)
+}

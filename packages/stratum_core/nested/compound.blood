@@ -132,7 +132,7 @@ priv fn group_by_container(mut cs: CompoundScratch, n: u64, parent_idx: [i32], e
     true
 }
 
-// Lays out the children of one container, or the top level when `g == n`.
+// Lays out the children of one container, or the top level when `g == n`. `around` is the padding outside.
 priv fn place_level(
     mut ws: LayoutWorkspace,
     mut cs: CompoundScratch,
@@ -147,18 +147,24 @@ priv fn place_level(
     port_side: [u8],
     port_offset: [f64],
     opts: StratumOptions,
+    around: f64,
 ) -> StratumBounds {
+    let vertical = opts.direction == 2u32 || opts.direction == 3u32
     let target = if g == n { -1i32 } else { g.to_i32() }
     let first = cs.child_off[g].to_u64()
     let cn = cs.child_off[g + 1u64].to_u64() - first
     cs.ch_w.clear()
     cs.ch_h.clear()
+    let looped = false
     let c: u64 = 0u64
     while c < cn {
         let node = cs.child_nodes[first + c].to_u64()
         cs.local_idx[node] = c.to_i32()
-        cs.ch_w.push(cs.eff_w[node])
-        cs.ch_h.push(cs.eff_h[node])
+        let side = loop_room_across(cs, node)
+        let flow = loop_flow_room(cs, node, if vertical { cs.eff_h[node] } else { cs.eff_w[node] })
+        if has_loops(cs) && cs.loop_count[node] > 0u32 { looped = true }
+        cs.ch_w.push(cs.eff_w[node] + 2.0 * (if vertical { side } else { flow }))
+        cs.ch_h.push(cs.eff_h[node] + 2.0 * (if vertical { flow } else { side }))
         c = c + 1u64
     }
 
@@ -194,9 +200,9 @@ priv fn place_level(
                     if has_ports {
                         // An end deeper inside a child has its port on another box.
                         cs.ch_port_side.push(if lu.to_u64() == u { port_side[2u64 * e] } else { PORT_NONE })
-                        cs.ch_port_offset.push(offset_in_pixels(port_side[2u64 * e], port_offset[2u64 * e], cs.eff_w[u], cs.eff_h[u]))
+                        cs.ch_port_offset.push(level_offset(cs, u, port_side[2u64 * e], port_offset[2u64 * e], vertical))
                         cs.ch_port_side.push(if lv.to_u64() == v { port_side[2u64 * e + 1u64] } else { PORT_NONE })
-                        cs.ch_port_offset.push(offset_in_pixels(port_side[2u64 * e + 1u64], port_offset[2u64 * e + 1u64], cs.eff_w[v], cs.eff_h[v]))
+                        cs.ch_port_offset.push(level_offset(cs, v, port_side[2u64 * e + 1u64], port_offset[2u64 * e + 1u64], vertical))
                     }
                 }
             }
@@ -214,12 +220,26 @@ priv fn place_level(
     reset_fill_f64(mut cs.ch_label_hi, cs.ch_edge.len(), 0.0)
     let no_constraints: Vec<u8> = Vec.new<u8>()
     let no_previous: Vec<f64> = Vec.new<f64>()
-    layout_flat_ex_with_workspace(
+    let bounds = layout_flat_ex_with_workspace(
         mut ws, cs.ch_w, cs.ch_h, cs.ch_src, cs.ch_tgt, no_constraints, cs.ch_label_w, cs.ch_label_h,
         cs.ch_port_side, cs.ch_port_offset, no_previous, opts,
         mut cs.ch_x, mut cs.ch_y, mut cs.ch_bend_start, mut cs.ch_bend_len, mut cs.ch_bend_x, mut cs.ch_bend_y,
         mut cs.ch_label_lo, mut cs.ch_label_hi,
     )
+    if looped {
+        settle_loops(mut cs, first, cn, vertical, finite_or(opts.padding, 12.0), around, mut bounds)
+    }
+    bounds
+}
+
+// Offset of a port on the box a node has during the layout, with the room for its loops.
+priv fn level_offset(cs: CompoundScratch, x: u64, side: u8, offset: f64, vertical: bool) -> f64 {
+    let room = if (side == PORT_NORTH || side == PORT_SOUTH) == vertical {
+        loop_room_across(cs, x)
+    } else {
+        loop_flow_room(cs, x, if vertical { cs.eff_h[x] } else { cs.eff_w[x] })
+    }
+    offset_in_pixels(side, offset, cs.eff_w[x], cs.eff_h[x]) + room
 }
 
 // A negative port offset is a share of the side: -0.25 is a quarter of it. The size of a container is not
@@ -256,7 +276,8 @@ priv fn write_label_room(cs: CompoundScratch, flow: f64, from: f64, to: f64, mut
 // `label_w` and `label_h` hold one label size per edge, or are empty. `out_label_room` then gets four
 // values per edge: the gap between two layers that holds the label, on the flow axis, and the range of
 // its container across the flow. That range is 0..0 at the top level, where labels may go anywhere.
-// All four are 0 for an edge without such a gap: a self-loop, or an edge to a container around it.
+// All four are 0 for an edge without such a gap: one to a container around it. The label of a self-loop
+// gets its own place next to the loop.
 //
 // `port_side` and `port_offset` hold two ports per edge, as for `layout_flat_ex_with_workspace`, or are
 // empty. Here a negative offset is a share of the side.
@@ -285,8 +306,12 @@ pub fn place_compound(
     let n = node_w.len()
     let max_depth = compound_depths(parent_idx, mut cs.depth)
 
+    let reverse = opts.direction == 1u32 || opts.direction == 3u32
+    let vertical = opts.direction == 2u32 || opts.direction == 3u32
+    plan_loops(mut cs, n, edge_src, edge_tgt, label_w, label_h, port_side, vertical)
+
     // Fast path: no compound containers -> run standard flat layout directly.
-    if max_depth == 0u32 && !keep_layers {
+    if max_depth == 0u32 && !keep_layers && !has_loops(cs) {
         let m = edge_src.len()
         reset_fill_u32(mut cs.ch_bend_start, m, 0u32)
         reset_fill_u32(mut cs.ch_bend_len, m, 0u32)
@@ -333,8 +358,6 @@ pub fn place_compound(
     if keep_layers {
         reset_level_layers(mut cs, n)
     }
-    let reverse = opts.direction == 1u32 || opts.direction == 3u32
-    let vertical = opts.direction == 2u32 || opts.direction == 3u32
     let has_labels = label_w.len() > 0u64
 
     let sub_opts = opts
@@ -346,7 +369,7 @@ pub fn place_compound(
         let g: u64 = 0u64
         while g < n {
             if cs.is_container[g] == 1u8 && cs.depth[g] == d_cur {
-                let cb = place_level(mut ws, mut cs, g, n, parent_idx, edge_src, edge_tgt, grouped, label_w, label_h, port_side, port_offset, sub_opts)
+                let cb = place_level(mut ws, mut cs, g, n, parent_idx, edge_src, edge_tgt, grouped, label_w, label_h, port_side, port_offset, sub_opts, group_padding)
                 if keep_layers {
                     record_level_layers(ws, mut cs, g, reverse)
                 }
@@ -392,7 +415,7 @@ pub fn place_compound(
         d_cur = d_cur - 1u32
     }
 
-    let rb = place_level(mut ws, mut cs, n, n, parent_idx, edge_src, edge_tgt, grouped, label_w, label_h, port_side, port_offset, opts)
+    let rb = place_level(mut ws, mut cs, n, n, parent_idx, edge_src, edge_tgt, grouped, label_w, label_h, port_side, port_offset, opts, opts.padding)
     if keep_layers {
         record_level_layers(ws, mut cs, n, reverse)
     }
@@ -443,6 +466,9 @@ pub fn place_compound(
             out_label_room[at + 3u64] = out_label_room[at + 3u64] + across
         }
         e = e + 1u64
+    }
+    if has_labels && has_loops(cs) {
+        write_loop_labels(mut cs, edge_src, edge_tgt, label_w, label_h, vertical, out_x, out_y, mut out_label_room)
     }
 
     StratumBounds {

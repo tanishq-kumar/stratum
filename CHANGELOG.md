@@ -17,10 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A label that fits exactly between two others stays there. A rounding error could move it far from its line.
 - `stratum-layout/elk` and `elk_json()` read port sides from `properties` too, as elkjs does and Langflow writes them. They were all placed on the right. A port without a side is now placed where its edges arrive or leave.
+- Self-loops in graphs with containers have their own room, as in flat graphs: above the node for `RIGHT` and `LEFT`, and on its right for `DOWN` and `UP`. They were squeezed between the other edges, and flat without padding. Their labels sit next to them, inside the container. `POLYLINE` and `SPLINES` now draw them too.
+- The self-loop of a node without a size no longer goes around it, through its neighbors.
 
 ### Changed
 
-- Built with Blood 0.0.25. Layouts stay the same.
+- Built with Blood 0.0.25.
+- Layouts are the same as in 0.2.1, except for graphs with containers that have self-loops, labels or ports, and labels that fit exactly between two others.
 
 ## [0.2.1] - 2026-12-28
 

@@ -9,7 +9,7 @@ const LOOP_STEP: f64 = 14.0
 const LOOP_NEAR: f64 = 4.0
 
 // How far loop number `index` of a node stands out from it.
-priv fn loop_pad(index: u64) -> f64 {
+pub fn loop_pad(index: u64) -> f64 {
     LOOP_PAD + index.to_f64() * LOOP_STEP
 }
 
@@ -117,19 +117,39 @@ pub fn route_loop(
     let along = if pad < layer_gap * 0.5 { pad } else { layer_gap * 0.5 }
     let dx = if vertical { pad } else { along }
     let dy = if vertical { along } else { pad }
+    draw_loop(b, dx, dy, from, to, vertical, 1e300, false, start, mut out_bend_x, mut out_bend_y)
+}
 
+// Draws a loop at distance `dx` and `dy` from its node. Ends without a port are at most `reach` from the
+// middle of their side. With `whole` the path starts and ends on the border, for at most 8 points.
+pub fn draw_loop(
+    b: NodeBox,
+    dx: f64,
+    dy: f64,
+    from: PortEnd,
+    to: PortEnd,
+    vertical: bool,
+    reach: f64,
+    whole: bool,
+    start: u64,
+    mut out_bend_x: [f64],
+    mut out_bend_y: [f64],
+) -> u64 {
+    let near = if whole { 0.0 } else { LOOP_NEAR }
+    let span = if vertical { b.h } else { b.w }
+    let half = if span * 0.25 < reach { span * 0.25 } else { reach }
     let side_a = if from.side != PORT_NONE { from.side } else if vertical { PORT_EAST } else { PORT_NORTH }
     let side_b = if to.side != PORT_NONE { to.side } else if vertical { PORT_EAST } else { PORT_NORTH }
     let at_a = if from.side != PORT_NONE {
         port_offset_on(from, b.w, b.h)
-    } else if vertical { b.h * 0.25 } else { b.w * 0.75 }
+    } else if vertical { span * 0.5 - half } else { span * 0.5 + half }
     let at_b = if to.side != PORT_NONE {
         port_offset_on(to, b.w, b.h)
-    } else if vertical { b.h * 0.75 } else { b.w * 0.25 }
+    } else if vertical { span * 0.5 + half } else { span * 0.5 - half }
 
     let at = start
-    if from.side == PORT_NONE {
-        let p = before_port(b, side_a, at_a, LOOP_NEAR, LOOP_NEAR)
+    if whole || from.side == PORT_NONE {
+        let p = before_port(b, side_a, at_a, near, near)
         put_bend(at, p.x, p.y, mut out_bend_x, mut out_bend_y)
         at = at + 1u64
     }
@@ -146,8 +166,9 @@ pub fn route_loop(
         put_bend(at, c.x, c.y, mut out_bend_x, mut out_bend_y)
         at = at + 1u64
     } else {
-        // Both ends at the same port: go all the way around.
-        if turns == 0u64 && at_a == at_b { turns = 4u64 }
+        // Both ends at the same port: go all the way around. Without ports they only meet on a node without a size.
+        let ported = from.side != PORT_NONE || to.side != PORT_NONE
+        if ported && turns == 0u64 && at_a == at_b { turns = 4u64 }
         let k: u64 = 0u64
         while k < turns {
             let c = corner_after(b, ta + k, dx, dy)
@@ -160,8 +181,8 @@ pub fn route_loop(
     let last = before_port(b, side_b, at_b, dx, dy)
     put_bend(at, last.x, last.y, mut out_bend_x, mut out_bend_y)
     at = at + 1u64
-    if to.side == PORT_NONE {
-        let p = before_port(b, side_b, at_b, LOOP_NEAR, LOOP_NEAR)
+    if whole || to.side == PORT_NONE {
+        let p = before_port(b, side_b, at_b, near, near)
         put_bend(at, p.x, p.y, mut out_bend_x, mut out_bend_y)
         at = at + 1u64
     }

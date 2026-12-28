@@ -8,6 +8,12 @@ pub struct CompoundScratch {
     // Input after cleanup: finite sizes, and parent pointers without cycles.
     pub in_w: Vec<f64>
     pub in_h: Vec<f64>
+    // Self-loops of every node: see compound_loops.blood. Empty for a graph without them.
+    pub loop_count: Vec<u32>
+    pub loop_ported: Vec<u8>
+    pub loop_label_room: Vec<f64>
+    pub loop_label_flow: Vec<f64>
+    pub loop_seen: Vec<u32>
     pub parent: Vec<i32>
     // Hierarchy. Levels are containers, with the top level at index n.
     pub depth: Vec<u32>
@@ -57,6 +63,9 @@ pub struct CompoundScratch {
     pub p_hi: Vec<f64>
     pub s_lo: Vec<f64>
     pub s_hi: Vec<f64>
+    // The same with the room for self-loops around each node.
+    pub out_s_lo: Vec<f64>
+    pub out_s_hi: Vec<f64>
     pub in_p: Vec<f64>
     pub in_s: Vec<f64>
     pub kids_s_end: Vec<f64>
@@ -100,6 +109,11 @@ pub fn compound_scratch_new() -> CompoundScratch {
     CompoundScratch {
         in_w: Vec.new<f64>(),
         in_h: Vec.new<f64>(),
+        loop_count: Vec.new<u32>(),
+        loop_ported: Vec.new<u8>(),
+        loop_label_room: Vec.new<f64>(),
+        loop_label_flow: Vec.new<f64>(),
+        loop_seen: Vec.new<u32>(),
         parent: Vec.new<i32>(),
         depth: Vec.new<u32>(),
         is_container: Vec.new<u8>(),
@@ -145,6 +159,8 @@ pub fn compound_scratch_new() -> CompoundScratch {
         p_hi: Vec.new<f64>(),
         s_lo: Vec.new<f64>(),
         s_hi: Vec.new<f64>(),
+        out_s_lo: Vec.new<f64>(),
+        out_s_hi: Vec.new<f64>(),
         in_p: Vec.new<f64>(),
         in_s: Vec.new<f64>(),
         kids_s_end: Vec.new<f64>(),

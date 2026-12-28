@@ -51,9 +51,11 @@ def _check(result: dict[str, Any], labeled: set[int]) -> None:
         box = edge["label_position"]
         source, target = edge["source"], edge["target"]
         shared = set(_around(source, parent_of)) & set(_around(target, parent_of))
-        # An edge to a container around its other end is inside that container, and a self-loop
-        # is beside its node. These labels have no gap of their own, so they can cross a border.
-        in_gap = source != target
+        in_gap = True
+        if source == target:
+            shared.discard(source)
+        # An edge to a container around its other end is inside that container. Its label has no
+        # gap of its own, so it can cross a border.
         for inner, outer in ((source, target), (target, source)):
             if outer in _around(inner, parent_of):
                 shared.add(outer)

@@ -340,18 +340,19 @@ test "compound routes: random pick covers its whole range" {
     assert !seen.contains(0u64)
 }
 
-test "compound routes: polylines have no points and splines have two control points" {
+test "compound routes: polylines have no points and splines have two control points, except loops" {
     let ws = workspace_new()
     let c = nested_example()
     let opts = default_options()
     opts.edge_routing = 1u32
     run_routed(mut ws, mut c, opts, 24.0, 28.0)
-    assert c.bounds.total_bends == 0u64
+    // Nine edges between two nodes, and one self-loop on node 4 and on node 3. An arch has four points.
+    assert c.bounds.total_bends == 8u64
+    assert c.bl[0u64] == 0u32 && c.bl[7u64] == 4u32 && c.bl[8u64] == 4u32
     opts.edge_routing = 2u32
     run_routed(mut ws, mut c, opts, 24.0, 28.0)
-    // Nine edges between two nodes, and one self-loop on node 4 and on node 3.
-    assert c.bounds.total_bends == 16u64
-    assert c.bl[0u64] == 2u32 && c.bl[7u64] == 0u32 && c.bl[8u64] == 0u32
+    assert c.bounds.total_bends == 24u64
+    assert c.bl[0u64] == 2u32 && c.bl[7u64] == 4u32 && c.bl[8u64] == 4u32
 }
 
 test "compound routes: a crowded container with long edges stays inside the bend limit" {
@@ -542,6 +543,62 @@ test "compound ports: every edge starts and ends at its ports, without heap allo
             }
             e = e + 1u64
         }
+        run = run + 1u64
+    }
+}
+
+test "compound loops: arches and their labels have room in every direction and routing" {
+    let run: u64 = 0u64
+    while run < 24u64 {
+        let direction = (run % 4u64).to_u32()
+        let vertical = direction >= 2u32
+        let ws = workspace_new()
+        // Container 0 holds 1 and 2, which has two loops. The container has a loop itself.
+        let w = Vec.filled<f64>(3u64, 40.0)
+        let h = Vec.filled<f64>(3u64, 30.0)
+        let parent: Vec<i32> = [-1i32, 0i32, 0i32]
+        let src: Vec<u32> = [1u32, 2u32, 2u32, 0u32]
+        let tgt: Vec<u32> = [2u32, 2u32, 2u32, 0u32]
+        let c = routed_case(w, h, parent, src, tgt)
+        let size = Vec.filled<f64>(4u64, 60.0)
+        let room = Vec.filled<f64>(16u64, 0.0)
+        let opts = default_options()
+        opts.direction = direction
+        opts.edge_routing = (run / 4u64 % 3u64).to_u32()
+        opts.padding = if run < 12u64 { 0.0 } else { 12.0 }
+        run_labeled(mut ws, mut c, opts, size, size, mut room)
+        run_labeled_zero_alloc(mut ws, mut c, opts, size, size, mut room)
+        assert c.bounds.status == 0i32
+        if opts.edge_routing == 0u32 { assert route_fault(c) == 0u64 }
+
+        let e: u64 = 1u64
+        while e < 4u64 {
+            let x = c.src[e].to_u64()
+            let edge = if vertical { c.x[x] + c.ow[x] } else { c.y[x] }
+            // How far the arch stands out, and the highest place of the container around it.
+            let out: f64 = 0.0
+            let k = c.bs[e].to_u64()
+            assert c.bl[e] == 4u32
+            while k < (c.bs[e] + c.bl[e]).to_u64() {
+                out = high(out, if vertical { c.bx[k] - edge } else { edge - c.by[k] })
+                assert c.bx[k] >= 0.0 && c.by[k] >= 0.0 && c.bx[k] <= c.bounds.width && c.by[k] <= c.bounds.height
+                k = k + 1u64
+            }
+            assert abs_f64(out - (if e == 2u64 { 32.0 } else { 18.0 })) < 1e-9
+            // The label is past every arch, and inside the container or the drawing.
+            let from = room[4u64 * e + 2u64]
+            let to = room[4u64 * e + 3u64]
+            assert abs_f64(to - from - 60.0) < 1e-9
+            assert if vertical { from >= edge + out } else { to <= edge - out }
+            if x != 0u64 {
+                assert if vertical { to <= c.x[0u64] + c.ow[0u64] } else { from >= c.y[0u64] + 28.0 }
+            } else {
+                assert if vertical { to <= c.bounds.width } else { from >= 0.0 }
+            }
+            e = e + 1u64
+        }
+        // The labels of two loops on one node do not overlap.
+        assert room[6u64] >= room[11u64] || room[10u64] >= room[7u64]
         run = run + 1u64
     }
 }

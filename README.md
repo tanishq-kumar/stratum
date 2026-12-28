@@ -233,7 +233,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement, and is
 - **Long-Edge Routing**: long edges get their own space between nodes. On graphs over `2,048` nodes, edges past the dummy node limit are routed around the nodes in between.
 - **P3 Crossing Minimization**: alternating two-sided barycenter sweeps + exact adjacent-swap transpose post-pass + the best of several starting orders, with zero allocations.
 - **P4 Coordinate Assignment**: balanced simple placement and 4-pass Brandes–Köpf alignment/compaction/legalization across all 4 directions (`RIGHT`, `LEFT`, `DOWN`, `UP`).
-- **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches, and parallel/antiparallel multi-edge lane separation.
+- **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches with their own room, and parallel/antiparallel multi-edge lane separation.
 - **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
 - **Edge Labels**: layer gaps and containers grow to fit labels, and Python and JS/WASM place them at the same positions.
 - **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (Blood core, Python, and JS/WASM, also in graphs with containers).
