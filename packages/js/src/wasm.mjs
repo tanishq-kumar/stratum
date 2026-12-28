@@ -201,6 +201,12 @@ let _instance = null;
 let _arena = null;
 let _variant = null;
 
+// Bundlers only find files that are written out like this.
+const builtInWasm = (variant) =>
+  variant === "fast"
+    ? new URL("../wasm/stratum.fast.wasm", import.meta.url)
+    : new URL("../wasm/stratum.wasm", import.meta.url);
+
 /**
  * Initialize the Stratum Blood WebAssembly engine.
  * Idempotent when called repeatedly with the same variant and no custom source.
@@ -227,8 +233,7 @@ export async function initStratum(input) {
   } else if (source && typeof source.arrayBuffer === "function") {
     wasmMod = await WebAssembly.compile(await source.arrayBuffer());
   } else {
-    const fileName = variant === "fast" ? "stratum.fast.wasm" : "stratum.wasm";
-    const wasmUrl = source ? new URL(source, import.meta.url) : new URL(`../wasm/${fileName}`, import.meta.url);
+    const wasmUrl = source ? new URL(source, import.meta.url) : builtInWasm(variant);
     if (wasmUrl.protocol === "file:") {
       const { readFile } = await import("node:fs/promises");
       const bytes = await readFile(wasmUrl);

@@ -229,11 +229,48 @@ export function layoutCompound(
   }
 ): LayoutResult;
 
+/** What `reactFlow` writes on a node. */
+export type ReactFlowNodeResult = {
+  /** Relative to the parent. */
+  position: { x: number; y: number };
+  /** The size. For a container, the size that fits its children. */
+  measured: { width: number; height: number };
+  /** In the coordinates of `position`. Other fields of the ports are kept. */
+  ports?: (PositionedPort & { offset?: number })[];
+};
+
+/** What `reactFlow` writes on an edge, in absolute coordinates. */
+export type ReactFlowEdgeResult = {
+  bends?: [number, number][];
+  bendPoints?: { x: number; y: number }[];
+  /** Missing for `POLYLINE` and `SPLINES` edges without ports. */
+  sourcePoint?: { x: number; y: number };
+  targetPoint?: { x: number; y: number };
+  /** The center of the label. */
+  labelX?: number;
+  labelY?: number;
+  labelPosition?: LabelPosition;
+};
+
+/**
+ * The result can be laid out again. Only `width` and `height`, or `style`, set the smallest size of a
+ * container; `measured` does not.
+ */
 export function reactFlow<N extends Record<string, unknown>, E extends Record<string, unknown>>(
   nodes: N[],
   edges: E[],
-  options?: LayoutOptions & { defaultWidth?: number; defaultHeight?: number }
-): { nodes: N[]; edges: E[]; width: number; height: number };
+  options?: LayoutOptions & {
+    defaultWidth?: number;
+    defaultHeight?: number;
+    groupPadding?: number;
+    groupHeaderHeight?: number;
+  }
+): {
+  nodes: (N & ReactFlowNodeResult)[];
+  edges: (E & ReactFlowEdgeResult)[];
+  width: number;
+  height: number;
+};
 
 export const fromXyflow: typeof reactFlow;
 

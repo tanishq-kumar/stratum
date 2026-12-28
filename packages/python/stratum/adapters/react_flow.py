@@ -8,6 +8,18 @@ from typing import Any, TypedDict
 from stratum.compound import layout_compound
 from stratum.layout import layout
 from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
+from stratum.ports import PortSpec
+
+# What ``react_flow`` writes on edges. Not every layout gives all of them.
+_EDGE_KEYS = (
+    "bends",
+    "bendPoints",
+    "sourcePoint",
+    "targetPoint",
+    "labelX",
+    "labelY",
+    "labelPosition",
+)
 
 
 class ReactFlowNode(TypedDict, total=False):
@@ -40,9 +52,11 @@ def _node_size(
     node: Mapping[str, Any],
     default_w: float = 100.0,
     default_h: float = 40.0,
+    is_container: bool = False,
 ) -> tuple[float, float]:
+    # For a container ``measured`` is the outcome of the layout before, not a size it needs.
     measured = node.get("measured")
-    if isinstance(measured, Mapping):
+    if not is_container and isinstance(measured, Mapping):
         w = measured.get("width")
         h = measured.get("height")
         if w is not None and h is not None:
@@ -61,6 +75,12 @@ def _node_size(
             return float(sw), float(sh)
 
     return default_w, default_h
+
+
+def _port_fields(port: PortSpec | Mapping[str, Any]) -> dict[str, Any]:
+    if isinstance(port, PortSpec):
+        return {} if port.offset is None else {"offset": port.offset}
+    return dict(port)
 
 
 def react_flow(
@@ -94,19 +114,23 @@ def react_flow(
     - Preserves all extra node/edge fields (``data``, ``type``, ``parentId``, handles).
     - Writes ``node["position"] = {"x": x, "y": y}`` and ``node["measured"]``.
     - Writes ``edge["bends"]`` and ``edge["bendPoints"]`` when orthogonal bends are produced.
+    - The result can be laid out again. Ports keep their ``offset`` and other fields, and what an
+      earlier layout wrote on an edge is replaced or removed. Containers fit their children again:
+      only ``width`` and ``height``, or ``style``, set their smallest size.
     """
     if not nodes:
         return [], [dict(e) for e in edges]
 
     generic_nodes: list[dict[str, Any]] = []
-    has_parents = False
+    containers = {str(n["parentId"]) for n in nodes if n.get("parentId") is not None}
+    has_parents = bool(containers)
     for n in nodes:
-        w, h = _node_size(n, default_width, default_height)
+        is_container = str(n["id"]) in containers
+        w, h = _node_size(n, default_width, default_height, is_container)
         entry: dict[str, Any] = {"id": str(n["id"]), "width": w, "height": h}
         pid = n.get("parentId")
         if pid is not None:
             entry["parentId"] = str(pid)
-            has_parents = True
         if "ports" in n:
             entry["ports"] = n["ports"]
         if "layerConstraint" in n:
@@ -190,13 +214,16 @@ def react_flow(
         out["position"] = {"x": x, "y": y}
         out["measured"] = {"width": w, "height": h}
         if nid in ports_by_node_id:
-            out["ports"] = ports_by_node_id[nid]
+            out["ports"] = [
+                {**_port_fields(raw), **placed}
+                for raw, placed in zip(n["ports"], ports_by_node_id[nid], strict=True)
+            ]
         out_nodes.append(out)
 
     out_edges: list[dict[str, Any]] = []
     for idx, e in enumerate(edges):
         eid = str(e.get("id", f"e{idx}"))
-        out = dict(e)
+        out = {k: v for k, v in e.items() if k not in _EDGE_KEYS}
         res_e = edge_by_id.get(eid)
         bends = res_e["bends"] if res_e is not None else []
         if bends:

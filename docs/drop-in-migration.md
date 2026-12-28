@@ -129,6 +129,6 @@ const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
 });
 ```
 
-- Automatically reads `measured` -> `width`/`height` -> `style` -> defaults.
+- Automatically reads `measured` -> `width`/`height` -> `style` -> defaults. For containers `measured` is not read, so they can shrink.
 - Automatically runs native Blood compound layout when any node has `parentId`.
-- Resolves explicit `ports` and `sourceHandle`/`targetHandle` into `edge.sourcePoint` / `edge.targetPoint` and `edge.bendPoints`.
+- Resolves explicit `ports` and `sourceHandle`/`targetHandle` into `edge.sourcePoint` / `edge.targetPoint` and `edge.bendPoints`. The [React Flow guide](react-flow.md) shows how to draw them.
