@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Built with Blood 0.0.26. `stratum.wasm` shrinks from 54.2 to 51.2 KiB gzipped, and `stratum.fast.wasm` grows from 67.4 to 69.5 KiB.
+
 ## [0.2.2] - 2026-12-29
 
 Labels, ports and self-loops now work in graphs with containers, and `stratum-layout` loads in the dev server of Vite 8. Vite 5 to 7 need one line in their config.
