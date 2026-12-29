@@ -40,19 +40,22 @@ function givenPath({ sourcePoint, bends, targetPoint }) {
 
 // The last result in the order of the nodes and edges of this call, for the core.
 function lastRoutes(previous, state, graph) {
-  const { ids, parents, edgeIds, ends, settings } = graph;
+  const { ids, parents, edgeIds, settings } = graph;
   const n = ids.length;
   const m = edgeIds.length;
+  if (state && Object.keys(settings).some((key) => settings[key] !== state.graph.settings[key])) return null;
+  // While someone drags a node, the nodes and edges are the same ones in every call.
+  const sameGroups = state && graph.nodeIndex === state.graph.nodeIndex && parents.every((p, i) => p === state.graph.parents[i]);
+  if (sameGroups && edgeIds.length === state.lens.length && edgeIds.every((_, e) => graph.before[e] === e)) return state;
+
   const places = new Float64Array(4 * n).fill(NaN);
   const lens = new Uint32Array(m);
   const paths = new Array(m);
   let changed = true;
 
   if (state) {
-    if (Object.keys(settings).some((key) => settings[key] !== state.graph.settings[key])) return null;
     const old = state.graph;
     // An edge may cross the groups around its ends. If a node joins or leaves one, check all paths.
-    const sameGroups = n === old.ids.length && ids.every((id, i) => id === old.ids[i] && parents[i] === old.parents[i]);
     const nested = parents.some((p) => p >= 0) || old.parents.some((p) => p >= 0);
     if (sameGroups || !nested) {
       ids.forEach((id, i) => {
@@ -62,8 +65,8 @@ function lastRoutes(previous, state, graph) {
     }
     changed = !sameGroups;
     for (let e = 0; e < m; e++) {
-      const k = old.edgeIndex.get(edgeIds[e]);
-      if (k === undefined || old.ends[k] !== ends[e]) continue;
+      const k = graph.before[e];
+      if (k < 0) continue;
       lens[e] = state.lens[k];
       paths[e] = state.out.subarray(state.starts[k], state.starts[k + 1]);
     }
@@ -91,6 +94,10 @@ function lastRoutes(previous, state, graph) {
   }
   return { lens, out };
 }
+
+// The place of every id in its list. If the list is the same as before, this is the same object.
+const indexOf = (ids, oldIds, oldIndex) =>
+  oldIndex && ids.length === oldIds.length && ids.every((id, i) => id === oldIds[i]) ? oldIndex : new Map(ids.map((id, i) => [id, i]));
 
 const samePath = (a, from, b, start, length) => {
   for (let i = 0; i < length; i++) if (a[from + i] !== b[start + i]) return false;
@@ -126,12 +133,14 @@ const sameBox = (a, b) => a === b || (a && b && a.x === b.x && a.y === b.y && a.
  * With `previous`, the last result, edges that still fit stay exactly the same, and are the same objects.
  */
 export function routeEdges(nodes, edges, options = {}) {
+  const state = options.previous ? recall(options.previous) : undefined;
+  const old = state?.graph;
   const n = nodes.length;
   const m = edges.length;
   const direction = parseDirection(options.direction ?? "RIGHT");
   const spacing = Number(options.spacingEdgeNode ?? 10);
   const ids = nodes.map((node) => String(node.id));
-  const nodeIndex = new Map(ids.map((id, i) => [id, i]));
+  const nodeIndex = indexOf(ids, old?.ids, old?.nodeIndex);
   if (nodeIndex.size < n) throw new Error(`duplicate node id: ${ids.find((id, i) => nodeIndex.get(id) !== i)}`);
 
   const widths = nodes.map((node) => nodeSize(node.width, 100));
@@ -161,11 +170,14 @@ export function routeEdges(nodes, edges, options = {}) {
   const edgeIds = edges.map((edge, e) => String(edge.id ?? `e${e}`));
   const graph = {
     ids, nodeIndex, nodes: places, parents, sources, targets, edgeIds,
-    edgeIndex: new Map(edgeIds.map((id, e) => [id, e])),
-    ends: edges.map((edge) => JSON.stringify([String(edge.source), String(edge.target)])),
+    edgeIndex: indexOf(edgeIds, old?.edgeIds, old?.edgeIndex),
     settings: { direction, flowOnly: Boolean(options.flowOnly), gap: Number.isFinite(spacing) && spacing >= 0 ? spacing : 10 },
   };
-  const state = options.previous ? recall(options.previous) : undefined;
+  // For each edge its place in the last result, or -1 for a new one.
+  graph.before = edgeIds.map((id, e) => {
+    const k = old?.edgeIndex.get(id);
+    return k !== undefined && old.ids[old.sources[k]] === ids[sources[e]] && old.ids[old.targets[k]] === ids[targets[e]] ? k : -1;
+  });
   const before = options.previous && m > 0 ? lastRoutes(options.previous, state, graph) : null;
   const ports = edgePortSpecs(nodes, edges, sources, targets, widths, heights);
   const { lens, out } = m > 0
@@ -180,9 +192,8 @@ export function routeEdges(nodes, edges, options = {}) {
     const length = 2 * (lens[e] & POINTS);
     const from = starts[e];
     starts[e + 1] = from + length;
-    const k = state?.graph.edgeIndex.get(edgeIds[e]);
-    const same = k !== undefined && state.graph.ends[k] === graph.ends[e]
-      && state.starts[k + 1] - state.starts[k] === length && samePath(out, from, state.out, state.starts[k], length);
+    const k = graph.before[e];
+    const same = k >= 0 && state.starts[k + 1] - state.starts[k] === length && samePath(out, from, state.out, state.starts[k], length);
     if (same) last[e] = state.edges[k];
     const result = { id: edgeIds[e], source: ids[sources[e]], target: ids[targets[e]] };
     if (same) {
@@ -235,7 +246,8 @@ export function routeReactFlow(nodes, edges, options = {}) {
   };
   const boxes = nodes.map((node) => {
     const [width, height] = resolveReactFlowSize(node, defaultW, defaultH, false);
-    return { id: node.id, ...placeOf(String(node.id)), width, height, ports: node.ports, parentId: node.parentId };
+    const { x, y } = placeOf(String(node.id));
+    return { id: node.id, x, y, width, height, ports: node.ports, parentId: node.parentId };
   });
 
   const state = options.previous ? recall(options.previous) : undefined;
