@@ -10,7 +10,7 @@ Packages: `stratum-layout` on npm, `strtm` on PyPI (imported as `stratum`).
 - React Flow auto layout, also with groups (`parentId`), including edges between a node in a group and one outside.
 - Ports, edge labels, self-loops, parallel edges, and edges that go around other nodes.
 
-Do not use it for force-directed, radial, circular or tree-map layouts, or to draw graphs. It has APIs compatible with common use of elkjs and dagre, but not every option of them.
+Layered is the only layout algorithm today. For graphs without a direction (such as social networks), or for force-directed, radial or circular layouts, use another library for now. Stratum does not draw graphs. It has APIs compatible with common use of elkjs and dagre, but not every option of them.
 
 ## JavaScript and TypeScript
 
