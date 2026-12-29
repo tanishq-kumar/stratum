@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576.0" height="198.0" viewBox="0 0 576.0 198.0">
+<defs>
+  <marker id="stratum-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc1f3a"/>
+  </marker>
+</defs>
+<rect width="576.0" height="198.0" fill="#080808"/>
+<g transform="translate(16.0,16.0)">
+  <path d="M 56.0,29.0 L 106.0,29.0 L 106.0,83.0 L 164.0,83.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 164.0,83.0 L 216.0,83.0 L 216.0,83.0 L 272.0,83.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 272.0,83.0 L 326.0,83.0 L 326.0,56.0 L 380.0,56.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 380.0,56.0 L 436.0,56.0 L 436.0,83.0 L 488.0,83.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 56.0,83.0 L 114.0,83.0 L 114.0,83.0 L 164.0,83.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 56.0,137.0 L 106.0,137.0 L 106.0,83.0 L 164.0,83.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 380.0,110.0 L 432.0,110.0 L 432.0,83.0 L 488.0,83.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <rect x="12.0" y="12.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="56.0" y="33.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">flour</text>
+  <rect x="120.0" y="66.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="164.0" y="87.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">dough</text>
+  <rect x="228.0" y="66.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="272.0" y="87.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">bake</text>
+  <rect x="336.0" y="39.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="380.0" y="60.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">bread</text>
+  <rect x="12.0" y="66.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="56.0" y="87.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">water</text>
+  <rect x="12.0" y="120.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="56.0" y="141.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">yeast</text>
+  <rect x="336.0" y="93.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="380.0" y="114.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">butter</text>
+  <rect x="444.0" y="66.0" width="88.0" height="34.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="488.0" y="87.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">sandwich</text>
+</g>
+</svg>

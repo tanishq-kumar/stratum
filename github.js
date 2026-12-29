@@ -1,5 +1,7 @@
 // The link to GitHub: letters and a small git branch, all one pool of blood. It drips, and reaches for the pointer.
-const [W, H] = [236, 72];
+// The shapes are drawn 236 by 72 and shown at K of that size.
+const K = 0.7;
+const [W, H] = [165, 50];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 const INK = [[52, 4, 14], [122, 10, 28], [220, 31, 58], [255, 104, 122], [255, 232, 234]];
 const DROPS = [[16, 14, 6.5], [16, 50, 6.5], [42, 22, 6.5]]; // the commits: x, y and size
@@ -36,10 +38,10 @@ export async function bleed(link) {
   // What does not move: the letters and the wires of the branch.
   const still = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) {
-    const [x, y] = [i % W, Math.floor(i / W)];
+    const [x, y] = [(i % W) / K, Math.floor(i / W) / K];
     let d = (pixels.data[i * 4] - 128) / 10;
     if (x < 62) {
-      d = Math.min(12, line(x, y, 16, 14, 16, 50, 1.8, 1.8));
+      d = Math.min(d, line(x, y, 16, 14, 16, 50, 1.8, 1.8));
       for (let k = 1; k < BRANCH.length; k++) d = Math.min(d, line(x, y, ...BRANCH[k - 1], ...BRANCH[k], 1.8, 1.8));
     }
     still[i] = d;
@@ -65,18 +67,20 @@ export async function bleed(link) {
     const size = [beat(1), beat(0), beat(1)];
     // Plain loops from here on: this runs for every dot, many times a second.
     const hot = hand.on > 0.01;
-    for (let x = 0; x < W; x++) swayY[x] = Math.sin(x * 0.13 + time * 1.7);
-    for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) swayY[x] = Math.sin((x / K) * 0.13 + time * 1.7);
+    for (let row = 0, i = 0; row < H; row++) {
+      const y = row / K;
       const swayX = Math.sin(y * 0.23 + time * 2.1);
-      for (let x = 0; x < W; x++, i++) {
+      for (let col = 0; col < W; col++, i++) {
+        const x = col / K;
         // The surface sways, more so under the pointer.
         const far = hot ? (x - hand.x) ** 2 + (y - hand.y) ** 2 : 1e9;
         const near = far < 4000 ? hand.on * Math.exp(-far / 900) : 0;
         let d = still[i];
         if (d < 8) {
           const sway = 0.45 + near * 2.2;
-          const sx = Math.min(Math.max(x + swayX * sway, 0), W - 1.001);
-          const sy = Math.min(Math.max(y + swayY[x] * sway, 0), H - 1.001);
+          const sx = Math.min(Math.max(col + swayX * sway * K, 0), W - 1.001);
+          const sy = Math.min(Math.max(row + swayY[col] * sway * K, 0), H - 1.001);
           const x0 = sx | 0;
           const y0 = sy | 0;
           const j = y0 * W + x0;
@@ -112,8 +116,8 @@ export async function bleed(link) {
         if (d >= 0) { data[o + 3] = 0; continue; }
         // A round edge, lit from the top left, with a wet shine.
         const edge = 1 - Math.min(-d / 5, 1);
-        const nx = ((field[x + 1 < W ? i + 1 : i] - field[x ? i - 1 : i]) / 2) * edge;
-        const ny = ((field[y + 1 < H ? i + W : i] - field[y ? i - W : i]) / 2) * edge;
+        const nx = ((field[x + 1 < W ? i + 1 : i] - field[x ? i - 1 : i]) / 2) * K * edge;
+        const ny = ((field[y + 1 < H ? i + W : i] - field[y ? i - W : i]) / 2) * K * edge;
         const nz = Math.sqrt(Math.max(1 - nx * nx - ny * ny, 0));
         const light = Math.max(0, nx * -0.42 + ny * -0.66 + nz * 0.62);
         const shine = Math.max(0, nx * -0.27 + ny * -0.42 + nz * 0.87) ** 40 * (edge > 0.25 ? 1 : 0.25);
@@ -146,7 +150,7 @@ export async function bleed(link) {
   const go = () => { if (!frame && visible && !calm.matches) frame = requestAnimationFrame(tick); };
   link.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
-    [hand.tx, hand.ty] = [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H];
+    [hand.tx, hand.ty] = [((e.clientX - r.left) / r.width) * (W / K), ((e.clientY - r.top) / r.height) * (H / K)];
     if (!hand.want) [hand.x, hand.y] = [hand.tx, hand.ty];
     hand.want = 1;
   });

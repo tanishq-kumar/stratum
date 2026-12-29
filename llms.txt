@@ -74,6 +74,8 @@ result["nodes"][0]["x"]
 
 ## Docs
 
+- [Guide](https://tanishq-kumar.github.io/stratum/guide.md): start here. Every option, common mistakes, and tested examples in JavaScript and Python for trees, groups, ports, labels, growing graphs, React Flow, NetworkX, DOT, PyTorch, ONNX, the terminal and C
+- [Guide with live graphs](https://tanishq-kumar.github.io/stratum/guide.html): the same examples for people, with code that you can change in the page
 - [README](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/README.md): all languages, benchmarks and current limits
 - [React Flow guide](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/react-flow.md): full example with groups, ports, routed edges and labels
 - [Moving from elkjs or dagre](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/drop-in-migration.md): what works and what does not
