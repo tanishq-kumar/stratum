@@ -119,9 +119,21 @@ class WasmArena {
     this.pPs = 0;
     this.pPo = 0;
 
+    // One block for everything that routing reads and writes.
+    this.rCap = 0;
+    this.pRoute = 0;
+
     // `stratum_layout_ex` takes and returns C structs.
     this.pOpts = checkedAlloc(exports, OPTIONS_BYTES, 8);
     this.pBounds = checkedAlloc(exports, BOUNDS_BYTES, 8);
+  }
+
+  ensureRoute(bytes) {
+    if (bytes <= this.rCap) return;
+    if (this.rCap > 0) this.exports.blood_free(this.pRoute, this.rCap);
+    this.rCap = 0;
+    this.pRoute = checkedAlloc(this.exports, bytes, 8);
+    this.rCap = bytes;
   }
 
   ensureEdgeExtras(m) {
@@ -650,10 +662,10 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
 
 /**
  * `stratum_place_labels` of the core, where the format of every input is described. `sizes` is the
- * offset, the size of the canvas and the padding. Returns the places in `out`, and in `canvas` how far
+ * offset, the size of the canvas and the padding. With `canMove`, a label may move the drawing. Returns the places in `out`, and in `canvas` how far
  * the drawing has to move and its new size.
  */
-export function placeLabels(nodes, parents, lines, labels, points, vertical, sizes) {
+export function placeLabels(nodes, parents, lines, labels, points, vertical, sizes, canMove) {
   const { exports } = getWasmRuntime();
   const canvas = new Float64Array(4);
   const out = new Float64Array(labels.length);
@@ -664,9 +676,60 @@ export function placeLabels(nodes, parents, lines, labels, points, vertical, siz
   const copy = (a, i) => new a.constructor(exports.memory.buffer, at[i], a.length);
   inputs.forEach((a, i) => copy(a, i + 1).set(a));
   const args = all.flatMap((a, i) => [at[i], a.length]);
-  exports.stratum_place_labels(at[0], ...args.slice(2, 12), vertical ? 1 : 0, ...sizes, ...args.slice(12));
+  exports.stratum_place_labels(at[0], ...args.slice(2, 12), vertical ? 1 : 0, ...sizes, canMove ? 1 : 0, ...args.slice(12));
   canvas.set(copy(canvas, 0));
   out.set(copy(out, 6));
   all.forEach((a, i) => at[i] && exports.blood_free(at[i], a.byteLength));
   return { out, canvas };
+}
+
+/**
+ * Paths for edges between nodes that keep their places, as `route_fixed` in the core. `nodes` holds x, y,
+ * width and height of each node, `edges` the source and target of each edge, and `ports` two sides and
+ * offsets per edge, or null. `before` is an earlier outcome for the same edges, or null.
+ *
+ * Returns `out`, a copy of `nodes` followed by x and y of all points, and `lens`, the number of points of
+ * each edge with the flags of the core.
+ */
+export function runRoutes(nodes, edges, parents, ports, { direction, flowOnly, gap, dragging }, before) {
+  const { exports, arena } = getWasmRuntime();
+  const n = nodes.length;
+  const m = edges.length / 2;
+  const p = ports ? 2 * m : 0;
+  let cap = n + 24 * m;
+  for (;;) {
+    if (before) cap = Math.max(cap, before.out.length);
+    // The parts with the largest numbers come first, so that all of them are aligned.
+    arena.ensureRoute(8 * (n + p + cap) + 4 * (3 * m + parents.length) + p + 8);
+    const pNodes = arena.pRoute;
+    const pOffsets = pNodes + 8 * n;
+    const pOut = pOffsets + 8 * p;
+    const pEdges = pOut + 8 * cap;
+    const pLens = pEdges + 8 * m;
+    const pParents = pLens + 4 * m;
+    const pSides = pParents + 4 * parents.length;
+    const buf = exports.memory.buffer;
+    new Float64Array(buf, pNodes, n).set(nodes);
+    new Uint32Array(buf, pEdges, 2 * m).set(edges);
+    new Int32Array(buf, pParents, parents.length).set(parents);
+    if (ports) {
+      new Float64Array(buf, pOffsets, p).set(ports.offsets);
+      new Uint8Array(buf, pSides, p).set(ports.sides);
+    }
+    if (before) {
+      new Float64Array(buf, pOut, before.out.length).set(before.out);
+      new Uint32Array(buf, pLens, m).set(before.lens);
+    }
+    const total = exports.stratum_route_fixed(
+      pNodes, n, pEdges, 2 * m, pParents, parents.length, pSides, p, pOffsets, p,
+      direction, flowOnly ? 1 : 0, gap, before ? before.out.length : 0, dragging ? 1 : 0, pLens, m, pOut, cap,
+    );
+    if (total < 0) throw new Error(`stratum_route_fixed failed with status ${total}`);
+    if (total <= cap) {
+      // The memory may have grown.
+      const after = exports.memory.buffer;
+      return { lens: new Uint32Array(after, pLens, m).slice(), out: new Float64Array(after, pOut, total).slice() };
+    }
+    cap = total;
+  }
 }

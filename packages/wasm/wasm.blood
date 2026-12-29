@@ -135,7 +135,7 @@ pub fn stratum_layout_compound_ex_wasm(
 }
 
 // Places edge labels after a layout, as `stratum_core.place_labels`: the comment there has the format of every
-// input. `vertical` is 1 for the directions down and up. The drawing can always move.
+// input. `vertical` is 1 for the directions down and up, and `can_move` if a label may move the drawing.
 @export("stratum_place_labels")
 pub fn stratum_place_labels(
     nodes: [f64],
@@ -149,12 +149,13 @@ pub fn stratum_place_labels(
     width: f64,
     height: f64,
     padding: f64,
+    can_move: u32,
     mut out: [f64],
 ) -> stratum_core.LabelCanvas {
     let ls = stratum_core.label_scratch_new()
     stratum_core.place_labels(
         mut ls, nodes, parents, lines, labels, points, vertical != 0,
-        offset_x, offset_y, width, height, padding, true, mut out,
+        offset_x, offset_y, width, height, padding, can_move != 0, mut out,
     )
 }
 

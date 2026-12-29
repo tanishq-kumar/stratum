@@ -37,10 +37,10 @@ export function labelSize(label, width, height) {
 /**
  * Place the labels of a finished layout and write them to its edges, in place. `sizes` has the
  * `labelSize` of each edge, `roomOf(i)` the four values of its room, and `parents` is empty without
- * containers. A label closer than the padding to the left or top edge moves the whole result.
+ * containers. A label closer than the padding to the left or top edge moves the whole result, if `canMove`.
  * Returns the canvas `[width, height]`.
  */
-export function addLabels(nodes, edges, { sizes, roomOf, parents = [], edgeSrc, edgeTgt, vertical, offset, size, padding }) {
+export function addLabels(nodes, edges, { sizes, roomOf, parents = [], edgeSrc, edgeTgt, vertical, offset = [0, 0], size = [0, 0], padding, canMove = true }) {
   const [lines, labels, points] = [[], [], []];
   const labeled = edges.filter((_, i) => sizes[i]);
   const center = (p) => [p.x + p.width * 0.5, p.y + p.height * 0.5];
@@ -52,7 +52,7 @@ export function addLabels(nodes, edges, { sizes, roomOf, parents = [], edgeSrc, 
     lines.push(u, v, points.length / 2);
   });
   const boxes = nodes.flatMap((p) => [p.x, p.y, p.width, p.height]);
-  const { out, canvas } = placeLabels(boxes, parents, lines, labels, points, vertical, [...offset, ...size, Number(padding ?? 12.0)]);
+  const { out, canvas } = placeLabels(boxes, parents, lines, labels, points, vertical, [...offset, ...size, Number(padding ?? 12.0)], canMove);
   labeled.forEach((e, k) => {
     const [x, y, width, height, cx, cy] = out.subarray(6 * k);
     e.labelPosition = { x, y, width, height, cx, cy };

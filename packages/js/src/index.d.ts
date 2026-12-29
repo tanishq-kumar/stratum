@@ -274,6 +274,65 @@ export function reactFlow<N extends Record<string, unknown>, E extends Record<st
 
 export const fromXyflow: typeof reactFlow;
 
+/** A node that keeps its place. All positions are absolute, also those of nodes in a group. */
+export interface PlacedNodeInput {
+  id: string | number;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  parentId?: string | number | null;
+  ports?: PortSpec[];
+}
+
+export interface RoutedEdge extends PositionedEdge {
+  /** On the borders of the two nodes. */
+  sourcePoint: [number, number];
+  targetPoint: [number, number];
+}
+
+export interface RouteOptions {
+  /** Where most edges go. Ends without a port prefer the sides that fit it. Default: `RIGHT`. */
+  direction?: Direction;
+  /** Ends without a port only use the sides that fit `direction`. Default: false. */
+  flowOnly?: boolean;
+  /** The space that edges leave around nodes where there is room. Default: 10. */
+  spacingEdgeNode?: number;
+  /**
+   * Set this for every step of a drag, so that a call always takes about the same time. If it is not
+   * enough for a difficult edge, that edge may cross a node until the first call without `dragging`.
+   */
+  dragging?: boolean;
+}
+
+/**
+ * Finds a path for every edge, and leaves all nodes where they are. Edges go around the nodes and
+ * groups that they do not belong to, wherever there is a way.
+ *
+ * `previous` is the last result. Its edges stay the same objects if nothing about them changes.
+ */
+export function routeEdges(
+  nodes: PlacedNodeInput[],
+  edges: EdgeInput[],
+  options?: RouteOptions & { previous?: { edges: PositionedEdge[] } | PositionedEdge[] | null }
+): { edges: RoutedEdge[] };
+
+/**
+ * `routeEdges` for React Flow. It returns copies of the edges, with the fields that `reactFlow` writes.
+ * `dragging` is only needed if your nodes do not have the `dragging` field of React Flow.
+ */
+export function routeReactFlow<E extends Record<string, unknown>>(
+  nodes: Record<string, unknown>[],
+  edges: E[],
+  options?: RouteOptions & {
+    previous?: { edges: Record<string, unknown>[] } | Record<string, unknown>[] | null;
+    defaultWidth?: number;
+    defaultHeight?: number;
+  }
+): {
+  edges: (E & ReactFlowEdgeResult & Required<Pick<ReactFlowEdgeResult, "sourcePoint" | "targetPoint">>)[];
+};
+
 export function jsonCanvas<T extends Record<string, unknown>>(
   canvas: T,
   options?: LayoutOptions
