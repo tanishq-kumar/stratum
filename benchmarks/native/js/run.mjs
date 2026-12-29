@@ -1,4 +1,5 @@
-// Times one engine in Node: stratum-wasm, elkjs or dagre.
+// Times one engine in Node: stratum-wasm, stratum-elk, stratum-dagre, elkjs or dagre.
+// stratum-elk and stratum-dagre get the same graph objects as elkjs and dagre.
 // Usage: node run.mjs <engine> <graph.txt> <warmups> <iters>
 // A graph that takes over 4 s is laid out once.
 import { readFileSync } from "node:fs";
@@ -22,37 +23,55 @@ const engines = {
   },
   async elkjs() {
     const { default: ELK } = await import("elkjs/lib/elk.bundled.js");
-    const elk = new ELK();
-    const layoutOptions = {
-      "elk.algorithm": "layered",
-      "elk.direction": "RIGHT",
-      "elk.layered.layering.strategy": "NETWORK_SIMPLEX",
-      "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-      "elk.edgeRouting": "ORTHOGONAL",
-      "elk.spacing.nodeNode": "20",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "20",
-    };
-    const build = () => ({
-      id: "root",
-      layoutOptions,
-      children: Array.from(widths, (width, i) => ({ id: `n${i}`, width, height: heights[i] })),
-      edges: Array.from(src, (s, i) => ({ id: `e${i}`, sources: [`n${s}`], targets: [`n${tgt[i]}`] })),
-    });
-    return { build, layout: (g) => elk.layout(g) };
+    return forElk(new ELK());
+  },
+  async "stratum-elk"() {
+    const { default: ELK } = await import("../../../packages/js/src/elk.mjs");
+    const elk = new ELK({ variant: "fast" });
+    await elk.layout({ id: "root", children: [], edges: [] }); // loads the WASM file
+    return forElk(elk);
   },
   async dagre() {
     const { default: dagre } = await import("@dagrejs/dagre");
-    const build = () => {
-      const g = new dagre.graphlib.Graph({ multigraph: true });
-      g.setGraph({ rankdir: "LR", ranker: "network-simplex", nodesep: 20, ranksep: 20 });
-      g.setDefaultEdgeLabel(() => ({}));
-      widths.forEach((width, i) => g.setNode(String(i), { width, height: heights[i] }));
-      src.forEach((s, i) => g.setEdge(String(s), String(tgt[i]), {}, String(i)));
-      return g;
-    };
-    return { build, layout: (g) => dagre.layout(g) };
+    return forDagre(dagre);
+  },
+  async "stratum-dagre"() {
+    const { default: dagre } = await import("../../../packages/js/src/dagre.mjs");
+    await dagre.initStratum({ variant: "fast" });
+    return forDagre(dagre);
   },
 };
+
+function forElk(elk) {
+  const layoutOptions = {
+    "elk.algorithm": "layered",
+    "elk.direction": "RIGHT",
+    "elk.layered.layering.strategy": "NETWORK_SIMPLEX",
+    "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
+    "elk.edgeRouting": "ORTHOGONAL",
+    "elk.spacing.nodeNode": "20",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "20",
+  };
+  const build = () => ({
+    id: "root",
+    layoutOptions,
+    children: Array.from(widths, (width, i) => ({ id: `n${i}`, width, height: heights[i] })),
+    edges: Array.from(src, (s, i) => ({ id: `e${i}`, sources: [`n${s}`], targets: [`n${tgt[i]}`] })),
+  });
+  return { build, layout: (g) => elk.layout(g) };
+}
+
+function forDagre(dagre) {
+  const build = () => {
+    const g = new dagre.graphlib.Graph({ multigraph: true });
+    g.setGraph({ rankdir: "LR", ranker: "network-simplex", nodesep: 20, ranksep: 20 });
+    g.setDefaultEdgeLabel(() => ({}));
+    widths.forEach((width, i) => g.setNode(String(i), { width, height: heights[i] }));
+    src.forEach((s, i) => g.setEdge(String(s), String(tgt[i]), {}, String(i)));
+    return g;
+  };
+  return { build, layout: (g) => dagre.layout(g) };
+}
 
 const { build, layout } = await engines[engine]();
 const run = async () => {

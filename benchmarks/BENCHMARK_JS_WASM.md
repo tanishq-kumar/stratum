@@ -18,7 +18,7 @@ Head-to-head benchmark comparing **Stratum Blood Native CLI**, **Stratum Blood W
 | `dagre/dist/dagre.min.js` | 283,803 | 277.2 | 65,295 | 63.8 |
 | `elkjs/lib/elk.bundled.js` | 1,649,276 | 1,610.6 | 481,319 | 470.0 |
 
-`stratum.wasm` is **8.7× smaller gzipped** (12.4× smaller raw) than `elkjs`. Next to `dagre` it is 1.2× smaller gzipped and 2.1× smaller raw.
+These files do not do the same work. `elkjs` contains many layout algorithms, and Stratum and `dagre` only a layered one. So the size of `elkjs` says little about its layered part.
 
 ## Native Blood CLI (`./build/bin/stratum bench <n>`)
 

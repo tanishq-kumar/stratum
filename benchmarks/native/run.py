@@ -36,7 +36,9 @@ ENGINES: dict[str, list[str]] = {
     "stratum": [str(ROOT / "build/native/stratum_race")],
     "stratum-wasm": [*JS, "stratum-wasm"],
     "layerd": [str(ROOT / "build/layerd-target/release/layerd-native-bench")],
+    "stratum-elk": [*JS, "stratum-elk"],
     "elkjs": [*JS, "elkjs"],
+    "stratum-dagre": [*JS, "stratum-dagre"],
     "dagre": [*JS, "dagre"],
 }
 TIMEOUT_S = 60
