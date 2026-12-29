@@ -308,3 +308,56 @@ test "fixed routes: an edge between a group and a node inside of it stays inside
     assert route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, mut lens, mut out) == 12i32
     assert out[8..12] == [0.0, 50.0, 120.0, 50.0]
 }
+
+test "fixed routes: while a node is dragged, paths that need no change stay the same" (seed: u64, mut random: std.Tape) {
+    let nodes = scattered_nodes(15u64, mut random)
+    let m: u64 = 10u64
+    let edges = random_edges(15u64, m, mut random)
+    // The last edge is far away from the others.
+    edges[18u64] = 15u32
+    edges[19u64] = 16u32
+    let far: Vec<f64> = [5000.0, 0.0, 80.0, 40.0, 5200.0, 90.0, 80.0, 40.0]
+    let i: u64 = 0u64
+    while i < 8u64 {
+        nodes.push(far[i])
+        i = i + 1u64
+    }
+    let ws = fixed_scratch_new()
+    let lens = Vec.filled<u32>(m, 0u32)
+    let out = Vec.filled<f64>(2000u64, 0.0)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    let last = out[used.to_u64() - 8u64..used.to_u64()].to_vec()
+    let step: u64 = 0u64
+    while step < 20u64 {
+        nodes[0u64] = nodes[0u64] + 9.0
+        nodes[1u64] = nodes[1u64] + 5.0
+        used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+        assert lens[9u64] == 4u32
+        assert out[used.to_u64() - 8u64..used.to_u64()] == last
+        step = step + 1u64
+    }
+}
+
+test "fixed routes: a path keeps its turns until another one is clearly shorter" {
+    let ws = fixed_scratch_new()
+    // The edge has to pass the node in the middle above or below.
+    let nodes: Vec<f64> = [0.0, 80.0, 100.0, 40.0, 400.0, 80.0, 100.0, 40.0, 200.0, 0.0, 100.0, 210.0]
+    let edges: Vec<u32> = [0u32, 1u32]
+    let lens: Vec<u32> = [0u32]
+    let out = Vec.filled<f64>(80u64, 0.0)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    assert lens[0u64] == 6u32 && out[17u64] == -10.0
+    // Now the way below is 20 pixels shorter, and then 220.
+    nodes[1u64] = 95.0
+    nodes[5u64] = 85.0
+    let new_lens: Vec<u32> = [0u32]
+    let new_out = Vec.filled<f64>(80u64, 0.0)
+    route_all(mut ws, nodes, edges, 0i32, mut new_lens, mut new_out)
+    assert new_out[17u64] == 220.0
+    used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+    assert lens[0u64] == 6u32 && out[17u64] == -10.0
+    nodes[1u64] = 145.0
+    nodes[5u64] = 135.0
+    used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+    assert lens[0u64] == 6u32 && out[17u64] == 220.0
+}
