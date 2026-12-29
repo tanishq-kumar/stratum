@@ -322,7 +322,7 @@ priv fn add_walls(mut ws: FixedScratch, u: u64, gap: f64) {
     let cols = ws.line_count[0u64].to_u64()
     // Nothing to do for most nodes outside of the grid.
     let at = 8u64 * u
-    if ws.boxes[at] + gap <= ws.lines[0u64] || ws.boxes[at + 2u64] + gap + ws.lines[cols - 1u64] <= 0.0 || ws.boxes[at + 1u64] + gap <= ws.lines[FIXED_LINES] || no_wall(ws, u) { return }
+    if ws.boxes[at] + gap <= ws.lines[0u64] || ws.boxes[at + 2u64] + gap + ws.lines[cols - 1u64] <= 0.0 || ws.boxes[at + 1u64] + gap <= ws.lines[FIXED_LINES] || ws.boxes[at + 3u64] + gap + ws.lines[FIXED_LINES - 1u64 + ws.line_count[1u64].to_u64()] <= 0.0 || no_wall(ws, u) { return }
     find_room(mut ws, u, gap)
     let col0 = find_line(ws, 0u64, border_at(ws, u, 6u64), true)
     let row0 = find_line(ws, 1u64, border_at(ws, u, 7u64), true)
