@@ -60,7 +60,7 @@
     <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
     <pre id="said" aria-label="What the code printed"></pre>
     <p id="problem" hidden></p>
-    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
     <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
     <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="an AI agent at work: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
 
@@ -112,12 +112,73 @@ nodes, edges, last = [], [], <i>None</i>
     edges += [{<b>"source"</b>: s, <b>"target"</b>: name} <i>for</i> s <i>in</i> sources]
     last = stratum.layout(
         nodes, edges, direction=<b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, spacing_node_between_layers=32<button type="button" class="flip" data-key="keep" data-n="2"><span>, previous=last</span><span hidden class=gone>, previous=last</span></button>
-    )</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    )</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="an AI agent at work: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <s>// what the agent reports: a step, and the steps it came from</s>
+    <i>let</i> names: Vec&lt;str&gt; = [
+        <b>"fix the bug"</b>, <b>"search code"</b>, <b>"read logs"</b>, <b>"open file"</b>, <b>"find cause"</b>,
+        <b>"ask a human"</b>, <b>"edit code"</b>, <b>"write tests"</b><span class="more" data-with="tool" hidden>, <b>"check types"</b></span><button type="button" class="put" data-key="tool" data-n="2" aria-pressed="false">one more tool</button>, <b>"done"</b>,
+    ]
+    <i>let</i> all_from: Vec&lt;u32&gt; = [0, 0, 1, 2, 3, 0, 4, 5, 6, <span class="more" data-with="tool" hidden>6, </span>7]
+    <i>let</i> all_to: Vec&lt;u32&gt; = [1, 2, 3, 4, 4, 5, 6, 6, 7, <button type="button" class="flip" data-key="tool" data-n="2"><span>8</span><span hidden>8, 9</span></button>]
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button> <s>// 0 right, 2 down</s>
+    options.spacing_between_layers = 32.0
+
+    <s>// you own the memory that the answer goes into</s>
+    <i>let</i> bends = stratum_core.max_bend_count(names.len(), all_from, all_to)
+    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(all_from.len(), 0)
+    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(all_from.len(), 0)
+    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> no_ends: Vec&lt;u8&gt; = []
+    <i>let</i> no_sides: Vec&lt;u8&gt; = []
+    <i>let</i> none: Vec&lt;f64&gt; = []
+    <i>let</i> room_start = Vec.new&lt;f64&gt;()
+    <i>let</i> room_end = Vec.new&lt;f64&gt;()
+    <i>let</i> workspace = stratum_core.workspace_new()
+
+    <i>let</i> widths = Vec.new&lt;f64&gt;()
+    <i>let</i> heights = Vec.new&lt;f64&gt;()
+    <i>let</i> from = Vec.new&lt;u32&gt;()
+    <i>let</i> to = Vec.new&lt;u32&gt;()
+
+    <i>for</i> step <i>in</i> 0..names.len() {
+        <s>// where the middle of each box was, across the flow. a new box has none</s>
+        <i>let</i> previous = Vec.new&lt;f64&gt;()
+        <i>for</i> i <i>in</i> 0..step {
+            previous.push(<button type="button" class="flip" data-key="dir" data-n="2"><span>y[i] + heights[i] / 2.0</span><span hidden>x[i] + widths[i] / 2.0</span></button>)
+        }
+        previous.push(0.0 / 0.0)
+
+        widths.push(116.0)
+        heights.push(34.0)
+        while from.len() &lt; all_to.len() &amp;&amp; all_to[from.len()].to_u64() == step {
+            to.push(all_to[from.len()])
+            from.push(all_from[from.len()])
+        }
+        <i>let</i> _ = stratum_core.layout_flat_ex_with_workspace(
+            <i>mut</i> workspace, widths, heights, from, to, no_ends,
+            none, none, no_sides, none, <button type="button" class="flip" data-key="keep" data-n="2"><span>previous</span><span hidden>none</span></button>, options,
+            <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+            <i>mut</i> room_start, <i>mut</i> room_end,
+        )
+    }
+
+    <i>for</i> i <i>in</i> 0..names.len() {
+        std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
     </div>
     <h2>What is going on</h2>
-    <ol class="points"><li><h3>lay out again on every step</h3><p>a layout of a graph like this takes well under a millisecond. there is no need to wait or to save up steps.</p></li><li><h3>hand in the last one</h3><p><code>previous</code> is the last result. boxes that share a layer keep their order.</p></li><li><h3>what can still move</h3><p>boxes shift to make room, but they do not trade places. animate <code>x</code> and <code>y</code>, and it looks calm.</p></li><li><h3>only the color changed?</h3><p>when a step turns from running to done, nothing needs a new layout. only draw it again.</p></li></ol>
+    <ol class="points"><li><h3>lay out again on every step</h3><p>a layout of a graph like this takes well under a millisecond. there is no need to wait or to save up steps.</p></li><li><h3>hand in the last one</h3><p><code>previous</code> is the last result. boxes that share a layer keep their order.</p></li><li><h3>what can still move</h3><p>boxes shift to make room, but they do not trade places. animate <code>x</code> and <code>y</code>, and it looks calm.</p></li><li><h3>only the color changed?</h3><p>when a step turns from running to done, nothing needs a new layout. only draw it again.</p></li><li><h3>in Blood</h3><p><code>previous</code> is one number for each box: where its middle was, across the flow.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\n// what the agent reports: a step, and the steps it came from\nconst run = [\n  [\"fix the bug\", []],\n  [\"search code\", [\"fix the bug\"]],\n  [\"read logs\", [\"fix the bug\"]],\n  [\"open file\", [\"search code\"]],\n  [\"find cause\", [\"read logs\", \"open file\"]],\n  [\"ask a human\", [\"fix the bug\"]],\n  [\"edit code\", [\"find cause\", \"ask a human\"]],\n  [\"write tests\", [\"edit code\"]],\u00ab+tool:one more tool:\n  [\"check types\", [\"edit code\"]],\u00bb\n  [\"done\", [\"write tests\"]],\n];\n\nconst nodes = [];\nconst edges = [];\nlet last;\n\nfor (const [id, from] of run) {\n  nodes.push({ id, width: 116, height: 34 });\n  for (const source of from) edges.push({ source, target: id });\n  last = layout(nodes, edges, { direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingBetweenLayers: 32\u00abkeep:, previous: last|\u00bb });\n}","py":"import stratum\n\n# what the agent reports: a step, and the steps it came from\nrun = [\n    (\"fix the bug\", []),\n    (\"search code\", [\"fix the bug\"]),\n    (\"read logs\", [\"fix the bug\"]),\n    (\"open file\", [\"search code\"]),\n    (\"find cause\", [\"read logs\", \"open file\"]),\n    (\"ask a human\", [\"fix the bug\"]),\n    (\"edit code\", [\"find cause\", \"ask a human\"]),\n    (\"write tests\", [\"edit code\"]),\u00ab+tool:one more tool:\n    (\"check types\", [\"edit code\"]),\u00bb\n    (\"done\", [\"write tests\"]),\n]\n\nnodes, edges, last = [], [], None\n\nfor name, sources in run:\n    nodes.append({\"id\": name, \"width\": 116, \"height\": 34})\n    edges += [{\"source\": s, \"target\": name} for s in sources]\n    last = stratum.layout(\n        nodes, edges, direction=\"\u00abdir:RIGHT|DOWN\u00bb\", spacing_node_between_layers=32\u00abkeep:, previous=last|\u00bb\n    )"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\n// what the agent reports: a step, and the steps it came from\nconst run = [\n  [\"fix the bug\", []],\n  [\"search code\", [\"fix the bug\"]],\n  [\"read logs\", [\"fix the bug\"]],\n  [\"open file\", [\"search code\"]],\n  [\"find cause\", [\"read logs\", \"open file\"]],\n  [\"ask a human\", [\"fix the bug\"]],\n  [\"edit code\", [\"find cause\", \"ask a human\"]],\n  [\"write tests\", [\"edit code\"]],\u00ab+tool:one more tool:\n  [\"check types\", [\"edit code\"]],\u00bb\n  [\"done\", [\"write tests\"]],\n];\n\nconst nodes = [];\nconst edges = [];\nlet last;\n\nfor (const [id, from] of run) {\n  nodes.push({ id, width: 116, height: 34 });\n  for (const source of from) edges.push({ source, target: id });\n  last = layout(nodes, edges, { direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingBetweenLayers: 32\u00abkeep:, previous: last|\u00bb });\n}","py":"import stratum\n\n# what the agent reports: a step, and the steps it came from\nrun = [\n    (\"fix the bug\", []),\n    (\"search code\", [\"fix the bug\"]),\n    (\"read logs\", [\"fix the bug\"]),\n    (\"open file\", [\"search code\"]),\n    (\"find cause\", [\"read logs\", \"open file\"]),\n    (\"ask a human\", [\"fix the bug\"]),\n    (\"edit code\", [\"find cause\", \"ask a human\"]),\n    (\"write tests\", [\"edit code\"]),\u00ab+tool:one more tool:\n    (\"check types\", [\"edit code\"]),\u00bb\n    (\"done\", [\"write tests\"]),\n]\n\nnodes, edges, last = [], [], None\n\nfor name, sources in run:\n    nodes.append({\"id\": name, \"width\": 116, \"height\": 34})\n    edges += [{\"source\": s, \"target\": name} for s in sources]\n    last = stratum.layout(\n        nodes, edges, direction=\"\u00abdir:RIGHT|DOWN\u00bb\", spacing_node_between_layers=32\u00abkeep:, previous=last|\u00bb\n    )","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    // what the agent reports: a step, and the steps it came from\n    let names: Vec<str> = [\n        \"fix the bug\", \"search code\", \"read logs\", \"open file\", \"find cause\",\n        \"ask a human\", \"edit code\", \"write tests\"\u00ab+tool:one more tool:, \"check types\"\u00bb, \"done\",\n    ]\n    let all_from: Vec<u32> = [0, 0, 1, 2, 3, 0, 4, 5, 6, \u00ab&tool:6, \u00bb7]\n    let all_to: Vec<u32> = [1, 2, 3, 4, 4, 5, 6, 6, 7, \u00abtool:8|8, 9\u00bb]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.spacing_between_layers = 32.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), all_from, all_to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(all_from.len(), 0)\n    let bend_len = Vec.filled<u32>(all_from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n    let no_ends: Vec<u8> = []\n    let no_sides: Vec<u8> = []\n    let none: Vec<f64> = []\n    let room_start = Vec.new<f64>()\n    let room_end = Vec.new<f64>()\n    let workspace = stratum_core.workspace_new()\n\n    let widths = Vec.new<f64>()\n    let heights = Vec.new<f64>()\n    let from = Vec.new<u32>()\n    let to = Vec.new<u32>()\n\n    for step in 0..names.len() {\n        // where the middle of each box was, across the flow. a new box has none\n        let previous = Vec.new<f64>()\n        for i in 0..step {\n            previous.push(\u00abdir:y[i] + heights[i] / 2.0|x[i] + widths[i] / 2.0\u00bb)\n        }\n        previous.push(0.0 / 0.0)\n\n        widths.push(116.0)\n        heights.push(34.0)\n        while from.len() < all_to.len() && all_to[from.len()].to_u64() == step {\n            to.push(all_to[from.len()])\n            from.push(all_from[from.len()])\n        }\n        let _ = stratum_core.layout_flat_ex_with_workspace(\n            mut workspace, widths, heights, from, to, no_ends,\n            none, none, no_sides, none, \u00abkeep:previous|none\u00bb, options,\n            mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n            mut room_start, mut room_end,\n        )\n    }\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="lines.html"><small>before</small>line styles</a><a class="on" href="crawler.html"><small>next</small>a site being crawled</a></nav>
   </main>
 </div>

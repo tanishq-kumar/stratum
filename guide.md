@@ -43,6 +43,19 @@ Every example below was run with version 0.2.2. Where an example has more than o
 | groupPadding | group_padding | pixels | 24 | space inside a group |
 | groupHeaderHeight | group_header_height | pixels | 28 | room for the name of a group |
 
+In Blood, start with `stratum_core.default_options()` and change its fields:
+
+| Field | Values | Default | What it does |
+| --- | --- | --- | --- |
+| direction | 0 right, 1 left, 2 down, 3 up | 0 | where the graph flows to |
+| layering | 0 longest path, 1 network simplex | 0 | which layer a box goes on |
+| node_placement | 0 simple, 1 brandes koepf | 0 | where a box sits inside its layer |
+| edge_routing | 0 corners, 1 straight, 2 curves | 0 | how the lines run |
+| crossing_sweeps | a number | 7 | how long to look for fewer crossings |
+| spacing_node_node | pixels | 20.0 | space between boxes in one layer |
+| spacing_between_layers | pixels | 20.0 | space between layers |
+| padding | pixels | 12.0 | space around the whole graph |
+
 On a box:
 
 | JavaScript | Python | What it is |
@@ -215,6 +228,43 @@ const edges = steps.map(([source, target]) => ({ source, target }));
 layout(nodes, edges, { direction: "RIGHT", spacingNodeNode: 24, spacingBetweenLayers: 44 });
 ```
 
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["breakfast", "leave", "coffee", "alarm", "get dressed", "pack bag", "shower"]
+    let widths = Vec.filled<f64>(names.len(), 116.0)
+    let heights = Vec.filled<f64>(names.len(), 36.0)
+
+    // a line goes from one box to another, by their place in the list
+    let from: Vec<u32> = [3, 3, 6, 2, 4, 5, 3, 0]
+    let to: Vec<u32> = [2, 6, 4, 0, 1, 1, 5, 1]
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 2 down
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 44.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+}
+```
+
 ### Direction and space
 
 Live: https://tanishq-kumar.github.io/stratum/guide/space.html
@@ -281,6 +331,43 @@ result = stratum.layout(
     padding=12,
 )
 print("the graph is", result["width"], "by", result["height"])
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["idea", "script", "casting", "locations", "filming", "editing", "music", "cinema"]
+    let widths = Vec.filled<f64>(names.len(), 100.0)
+    let heights = Vec.filled<f64>(names.len(), 36.0)
+    let from: Vec<u32> = [0, 1, 1, 2, 3, 4, 4, 5, 6]
+    let to: Vec<u32> = [1, 2, 3, 4, 4, 5, 6, 7, 7]
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 1 left, 2 down, 3 up
+    options.spacing_node_node = 20.0
+    options.spacing_between_layers = 36.0
+    options.padding = 12.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let size = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+    std.sys.Stdio.write_out("the graph is ${size.width} by ${size.height}\n")?
+}
 ```
 
 ### A tree, from the top down
@@ -392,6 +479,7 @@ real processes go back, and repeat a step. and lines often need a word on them.
 - where to write it: `labelPosition` is the box for the text, with its center in `cx` and `cy`.
 - your own font: the size is a guess for 12 pixel text. set `labelWidth` and `labelHeight` if yours is different.
 - loops and ways back: a line may point to its own box, or back to an earlier one. there is nothing to switch on.
+- in Blood: you get the gap between the layers for each text, and place it there yourself. JavaScript and Python also place the text, and move the graph a little so that every label fits.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -441,6 +529,63 @@ result = stratum.layout(
     nodes, edges, direction="RIGHT", spacing_node_node=30, spacing_node_between_layers=30
 )
 print(result["edges"][0]["label_position"])
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["new", "in work", "testing", "solved"]
+    let widths = Vec.filled<f64>(names.len(), 100.0)
+    let heights = Vec.filled<f64>(names.len(), 56.0)
+    let from: Vec<u32> = [0, 1, 1, 2, 2]
+    let to: Vec<u32> = [1, 1, 2, 1, 3]
+    let labels: Vec<str> = ["pick up", "retry", "try it", "still broken", "works"]
+
+    // how much room each text needs, in pixels
+    let label_widths = Vec.new<f64>()
+    for label in labels {
+        label_widths.push(label.len().to_f64() * 7.2 + 12.0)
+    }
+    let label_heights = Vec.filled<f64>(labels.len(), 20.0)
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 2 down
+    options.spacing_node_node = 30.0
+    options.spacing_between_layers = 30.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+    let room_start = Vec.filled<f64>(from.len(), 0.0)
+    let room_end = Vec.filled<f64>(from.len(), 0.0)
+
+    // what this graph does not use stays empty
+    let no_ends: Vec<u8> = []
+    let no_sides: Vec<u8> = []
+    let none: Vec<f64> = []
+    let workspace = stratum_core.workspace_new()
+
+    let _ = stratum_core.layout_flat_ex_with_workspace(
+        mut workspace, widths, heights, from, to, no_ends,
+        label_widths, label_heights, no_sides, none, none, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+        mut room_start, mut room_end,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+    // the text of a line goes into the gap between two layers
+    for e in 0..labels.len() {
+        std.sys.Stdio.write_out("${labels[e]}: from ${room_start[e]} to ${room_end[e]}\n")?
+    }
+}
 ```
 
 ### Boxes inside boxes
@@ -560,6 +705,7 @@ in a picture editor every wire plugs into its own socket. name the sockets, and 
 - use it in a line: `sourcePort` and `targetPort` are the ids of the ports.
 - fewer crossings: boxes are ordered by the ports they use. swap the two inputs and see the boxes trade places.
 - what comes back: each port gets an `x` and `y`, and each line a `sourcePoint` and `targetPoint`.
+- in Blood: ports belong to the lines: two for each, one for the start and one for the end.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -629,6 +775,54 @@ edges = [
 result = stratum.layout(
     nodes, edges, direction="RIGHT", spacing_node_node=30, spacing_node_between_layers=40
 )
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["photo", "find edges", "blur", "blend", "save"]
+    let widths: Vec<f64> = [90.0, 120.0, 90.0, 96.0, 80.0]
+    let heights: Vec<f64> = [36.0, 36.0, 36.0, 60.0, 36.0]
+    let from: Vec<u32> = [0, 0, 2, 1, 3]
+    let to: Vec<u32> = [2, 1, 3, 3, 4]
+
+    // two ports for each line, where it starts and where it ends
+    // 1 top, 2 bottom, 3 right, 4 left, and the pixels from the top or left corner
+    let sides: Vec<u8> = [3, 4, 3, 4, 3, 4, 3, 4, 3, 4]
+    let offsets: Vec<f64> = [18.0, 18.0, 18.0, 18.0, 18.0, 16.0, 18.0, 44.0, 30.0, 18.0]
+
+    let options = stratum_core.default_options()
+    options.spacing_node_node = 30.0
+    options.spacing_between_layers = 40.0
+
+    // you own the memory that the answer goes into. ports need 4 more bends per line
+    let bends = stratum_core.max_bend_count(names.len(), from, to) + 4 * from.len()
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    // what this graph does not use stays empty
+    let no_ends: Vec<u8> = []
+    let none: Vec<f64> = []
+    let room_start = Vec.new<f64>()
+    let room_end = Vec.new<f64>()
+    let workspace = stratum_core.workspace_new()
+
+    let _ = stratum_core.layout_flat_ex_with_workspace(
+        mut workspace, widths, heights, from, to, no_ends,
+        none, none, sides, offsets, none, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+        mut room_start, mut room_end,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+}
 ```
 
 ### Keep some boxes first or last
@@ -803,6 +997,55 @@ result = stratum.layout(
 )
 ```
 
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = [
+        "algebra", "coding", "calculus", "statistics", "databases", "machine learning", "final project",
+    ]
+    let widths = Vec.new<f64>()
+    for name in names {
+        widths.push(name.len().to_f64() * 9.0 + 24.0)
+    }
+    let heights = Vec.filled<f64>(names.len(), 34.0)
+    let from: Vec<u32> = [0, 0, 1, 2, 3, 1, 5, 4]
+    let to: Vec<u32> = [2, 3, 4, 5, 5, 5, 6, 6]
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 2 down
+    options.edge_routing = 2 // 0 corners, 1 straight, 2 curves
+    options.spacing_node_node = 26.0
+    options.spacing_between_layers = 60.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+
+    // the bends of a line are next to each other in bend_x and bend_y
+    for e in 0..from.len() {
+        for k in 0..bend_len[e].to_u64() {
+            let at = bend_start[e].to_u64() + k
+            std.sys.Stdio.write_out("line $e bends at ${bend_x[at]}, ${bend_y[at]}\n")?
+        }
+    }
+}
+```
+
 ### An AI agent at work
 
 Live: https://tanishq-kumar.github.io/stratum/guide/agent.html
@@ -813,6 +1056,7 @@ the graph grows while the agent works. people are already reading it, so what is
 - hand in the last one: `previous` is the last result. boxes that share a layer keep their order.
 - what can still move: boxes shift to make room, but they do not trade places. animate `x` and `y`, and it looks calm.
 - only the color changed?: when a step turns from running to done, nothing needs a new layout. only draw it again.
+- in Blood: `previous` is one number for each box: where its middle was, across the flow.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -867,6 +1111,70 @@ for name, sources in run:
     last = stratum.layout(
         nodes, edges, direction="RIGHT", spacing_node_between_layers=32, previous=last
     )
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    // what the agent reports: a step, and the steps it came from
+    let names: Vec<str> = [
+        "fix the bug", "search code", "read logs", "open file", "find cause",
+        "ask a human", "edit code", "write tests", "done",
+    ]
+    let all_from: Vec<u32> = [0, 0, 1, 2, 3, 0, 4, 5, 6, 7]
+    let all_to: Vec<u32> = [1, 2, 3, 4, 4, 5, 6, 6, 7, 8]
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 2 down
+    options.spacing_between_layers = 32.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), all_from, all_to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(all_from.len(), 0)
+    let bend_len = Vec.filled<u32>(all_from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+    let no_ends: Vec<u8> = []
+    let no_sides: Vec<u8> = []
+    let none: Vec<f64> = []
+    let room_start = Vec.new<f64>()
+    let room_end = Vec.new<f64>()
+    let workspace = stratum_core.workspace_new()
+
+    let widths = Vec.new<f64>()
+    let heights = Vec.new<f64>()
+    let from = Vec.new<u32>()
+    let to = Vec.new<u32>()
+
+    for step in 0..names.len() {
+        // where the middle of each box was, across the flow. a new box has none
+        let previous = Vec.new<f64>()
+        for i in 0..step {
+            previous.push(y[i] + heights[i] / 2.0)
+        }
+        previous.push(0.0 / 0.0)
+
+        widths.push(116.0)
+        heights.push(34.0)
+        while from.len() < all_to.len() && all_to[from.len()].to_u64() == step {
+            to.push(all_to[from.len()])
+            from.push(all_from[from.len()])
+        }
+        let _ = stratum_core.layout_flat_ex_with_workspace(
+            mut workspace, widths, heights, from, to, no_ends,
+            none, none, no_sides, none, previous, options,
+            mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+            mut room_start, mut room_end,
+        )
+    }
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+}
 ```
 
 ### A website, found page by page
@@ -936,6 +1244,68 @@ for i in range(1, pages):
         spacing_node_between_layers=40,
         previous=last,
     )
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let pages: u64 = 30
+    let seed: u64 = 7
+
+    let options = stratum_core.default_options()
+    options.direction = 2 // 2 down, 0 right
+    options.layering = 1 // network simplex
+    options.node_placement = 1 // brandes koepf
+    options.spacing_between_layers = 40.0
+
+    let workspace = stratum_core.workspace_new()
+    let no_ends: Vec<u8> = []
+    let no_sides: Vec<u8> = []
+    let none: Vec<f64> = []
+    let room_start = Vec.new<f64>()
+    let room_end = Vec.new<f64>()
+
+    let x = Vec.filled<f64>(pages, 0.0)
+    let y = Vec.filled<f64>(pages, 0.0)
+    let widths: Vec<f64> = [44.0]
+    let heights: Vec<f64> = [28.0]
+    let from = Vec.new<u32>()
+    let to = Vec.new<u32>()
+
+    for page in 1..pages {
+        // where the middle of each box was, across the flow. a new box has none
+        let previous = Vec.new<f64>()
+        for i in 0..page {
+            previous.push(x[i] + widths[i] / 2.0)
+        }
+        previous.push(0.0 / 0.0)
+
+        // a link from one of the first 12 pages
+        seed = seed * 16807 % 2147483647
+        let known = if page < 12 { page } else { 12 }
+        from.push((seed.to_f64() / 2147483647.0 * known.to_f64()).to_u32())
+        to.push(page.to_u32())
+        widths.push(44.0)
+        heights.push(28.0)
+
+        let bends = stratum_core.max_bend_count(widths.len(), from, to)
+        let bend_start = Vec.filled<u32>(from.len(), 0)
+        let bend_len = Vec.filled<u32>(from.len(), 0)
+        let bend_x = Vec.filled<f64>(bends, 0.0)
+        let bend_y = Vec.filled<f64>(bends, 0.0)
+        let _ = stratum_core.layout_flat_ex_with_workspace(
+            mut workspace, widths, heights, from, to, no_ends,
+            none, none, no_sides, none, previous, options,
+            mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+            mut room_start, mut room_end,
+        )
+    }
+
+    for i in 0..pages {
+        std.sys.Stdio.write_out("page $i: ${x[i]}, ${y[i]}\n")?
+    }
+}
 ```
 
 ### React Flow
@@ -1017,7 +1387,7 @@ Stratum gives you numbers. here is all it takes to turn them into a picture, for
 
 - lines first, then boxes: each line runs from the middle of one box to the middle of the next. boxes are drawn on top, so the ends are hidden.
 - the size is known: `width` and `height` of the result go right into the `viewBox`.
-- in Python it is one call: `to_svg()` draws it for you, with arrows, in three themes.
+- in Python it is one call: `to_svg()` draws it for you, in three themes.
 - names from people: in your own app, escape `<` and `&` in the names before you put them into an SVG.
 
 ```js
@@ -1076,6 +1446,56 @@ result = stratum.layout(
 
 with open("letter.svg", "w") as f:
     f.write(stratum.to_svg(result, theme="blood"))
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["write", "stamp", "post box", "plane", "train", "home"]
+    let widths = Vec.filled<f64>(names.len(), 96.0)
+    let heights = Vec.filled<f64>(names.len(), 40.0)
+    let from: Vec<u32> = [0, 1, 2, 2, 3, 4]
+    let to: Vec<u32> = [1, 2, 3, 4, 5, 5]
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 2 down
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 36.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let size = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${size.width} ${size.height}' font-family='monospace' font-size='14'>\n"
+
+    for e in 0..from.len() {
+        let a = from[e].to_u64()
+        let b = to[e].to_u64()
+        svg.push("<polyline points='${x[a] + 48.0},${y[a] + 20.0}")
+        for k in 0..bend_len[e].to_u64() {
+            let at = bend_start[e].to_u64() + k
+            svg.push(" ${bend_x[at]},${bend_y[at]}")
+        }
+        svg.push(" ${x[b] + 48.0},${y[b] + 20.0}' fill='none' stroke='#ff4258' stroke-width='2'/>\n")
+    }
+    for i in 0..names.len() {
+        svg.push("<rect x='${x[i]}' y='${y[i]}' width='96' height='40' rx='4' fill='#1c1a19' stroke='#ff4258'/>\n")
+        svg.push("<text x='${x[i] + 48.0}' y='${y[i] + 25.0}' text-anchor='middle' fill='#ffffff'>${names[i]}</text>\n")
+    }
+    svg.push("</svg>\n")
+    std.sys.Stdio.write_out(svg)?
+}
 ```
 
 ### Tidy an Obsidian canvas
@@ -1181,6 +1601,45 @@ result = stratum.layout_buffers(
     stratum.LayoutOptions(direction="RIGHT"),
 )
 print("the last box is at", result.x[-1], result.y[-1])
+```
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let count: u64 = 2000
+    let widths = Vec.filled<f64>(count, 60.0)
+    let heights = Vec.filled<f64>(count, 24.0)
+
+    // every box points at a later one, close to it
+    let from = Vec.new<u32>()
+    let to = Vec.new<u32>()
+    for i in 1..count {
+        let back = i * 7919 % 40 + 1
+        from.push(if back > i { 0 } else { (i - back).to_u32() })
+        to.push(i.to_u32())
+    }
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 2 down
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(count, from, to)
+    let x = Vec.filled<f64>(count, 0.0)
+    let y = Vec.filled<f64>(count, 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    let last = count - 1
+    std.sys.Stdio.write_out("the last box: ${x[last]}, ${y[last]}\n")?
+}
 ```
 
 ### A NetworkX graph

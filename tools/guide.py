@@ -149,7 +149,7 @@ def lesson(x):
 
 def table(rows, head):
     top = "".join(f'<th scope="col">{h}</th>' for h in head)
-    line = lambda row: "".join(f'<th scope="row"><code>{esc(c)}</code></th>' if i == 0 else f'<td data-name="{head[i]}">{"<code>" + esc(c) + "</code>" if i == 1 else c}</td>' for i, c in enumerate(row))
+    line = lambda row: "".join(f'<th scope="row"><code>{esc(c)}</code></th>' if i == 0 else f'<td data-name="{head[i]}">{"<code>" + esc(c) + "</code>" if head[i] == "python" else c}</td>' for i, c in enumerate(row))
     return f'<div class="wide"><table><thead><tr>{top}</tr></thead><tbody>' + "\n".join(f"<tr>{line(x)}</tr>" for x in rows) + "</tbody></table></div>"
 
 
@@ -158,9 +158,12 @@ def reference():
     options = [(a, b, c, d, f'{e}. <a href="{f}.html">see it</a>') for a, b, c, d, e, f in r.OPTIONS]
     shell("options", "Every option", "All options of Stratum in JavaScript and Python, what goes on a box and a line, and what comes back.", f"""    <p class="where">look it up</p>
     <h1>Every option</h1>
-    <p class="lead">JavaScript and Python have the same options. only the spelling is different.</p>
+    <p class="lead">JavaScript and Python have the same options. only the spelling is different. <a href="#in-blood">Blood</a> uses numbers.</p>
     <h2>Options</h2>
     {table(options, ("javascript", "python", "values", "default", "what it does"))}
+    <h2 id="in-blood">Options in Blood</h2>
+    <p>start with <code>stratum_core.default_options()</code>, then change its fields.</p>
+    {table(r.IN_BLOOD, ("blood", "values", "default", "what it does"))}
     <h2>On a box</h2>
     {table(r.NODE, three)}
     <h2>On a line</h2>
@@ -216,6 +219,10 @@ Every example below was run with version 0.2.2. Where an example has more than o
 ## Options
 
 {rows([x[:5] for x in r.OPTIONS], ("JavaScript", "Python", "Values", "Default", "What it does"))}
+
+In Blood, start with `stratum_core.default_options()` and change its fields:
+
+{rows(r.IN_BLOOD, ("Field", "Values", "Default", "What it does"))}
 
 On a box:
 

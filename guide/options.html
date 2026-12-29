@@ -48,7 +48,7 @@
   <main id="lesson">
     <p class="where">look it up</p>
     <h1>Every option</h1>
-    <p class="lead">JavaScript and Python have the same options. only the spelling is different.</p>
+    <p class="lead">JavaScript and Python have the same options. only the spelling is different. <a href="#in-blood">Blood</a> uses numbers.</p>
     <h2>Options</h2>
     <div class="wide"><table><thead><tr><th scope="col">javascript</th><th scope="col">python</th><th scope="col">values</th><th scope="col">default</th><th scope="col">what it does</th></tr></thead><tbody><tr><th scope="row"><code>direction</code></th><td data-name="python"><code>direction</code></td><td data-name="values">RIGHT, LEFT, DOWN, UP</td><td data-name="default">RIGHT</td><td data-name="what it does">where the graph flows to. <a href="space.html">see it</a></td></tr>
 <tr><th scope="row"><code>spacingNodeNode</code></th><td data-name="python"><code>spacing_node_node</code></td><td data-name="values">pixels</td><td data-name="default">20</td><td data-name="what it does">space between boxes in one layer. <a href="space.html">see it</a></td></tr>
@@ -60,6 +60,16 @@
 <tr><th scope="row"><code>previous</code></th><td data-name="python"><code>previous</code></td><td data-name="values">the last result</td><td data-name="default">none</td><td data-name="what it does">keeps the order of boxes after an edit. only without groups. <a href="agent.html">see it</a></td></tr>
 <tr><th scope="row"><code>groupPadding</code></th><td data-name="python"><code>group_padding</code></td><td data-name="values">pixels</td><td data-name="default">24</td><td data-name="what it does">space inside a group. <a href="groups.html">see it</a></td></tr>
 <tr><th scope="row"><code>groupHeaderHeight</code></th><td data-name="python"><code>group_header_height</code></td><td data-name="values">pixels</td><td data-name="default">28</td><td data-name="what it does">room for the name of a group. <a href="groups.html">see it</a></td></tr></tbody></table></div>
+    <h2 id="in-blood">Options in Blood</h2>
+    <p>start with <code>stratum_core.default_options()</code>, then change its fields.</p>
+    <div class="wide"><table><thead><tr><th scope="col">blood</th><th scope="col">values</th><th scope="col">default</th><th scope="col">what it does</th></tr></thead><tbody><tr><th scope="row"><code>direction</code></th><td data-name="values">0 right, 1 left, 2 down, 3 up</td><td data-name="default">0</td><td data-name="what it does">where the graph flows to</td></tr>
+<tr><th scope="row"><code>layering</code></th><td data-name="values">0 longest path, 1 network simplex</td><td data-name="default">0</td><td data-name="what it does">which layer a box goes on</td></tr>
+<tr><th scope="row"><code>node_placement</code></th><td data-name="values">0 simple, 1 brandes koepf</td><td data-name="default">0</td><td data-name="what it does">where a box sits inside its layer</td></tr>
+<tr><th scope="row"><code>edge_routing</code></th><td data-name="values">0 corners, 1 straight, 2 curves</td><td data-name="default">0</td><td data-name="what it does">how the lines run</td></tr>
+<tr><th scope="row"><code>crossing_sweeps</code></th><td data-name="values">a number</td><td data-name="default">7</td><td data-name="what it does">how long to look for fewer crossings</td></tr>
+<tr><th scope="row"><code>spacing_node_node</code></th><td data-name="values">pixels</td><td data-name="default">20.0</td><td data-name="what it does">space between boxes in one layer</td></tr>
+<tr><th scope="row"><code>spacing_between_layers</code></th><td data-name="values">pixels</td><td data-name="default">20.0</td><td data-name="what it does">space between layers</td></tr>
+<tr><th scope="row"><code>padding</code></th><td data-name="values">pixels</td><td data-name="default">12.0</td><td data-name="what it does">space around the whole graph</td></tr></tbody></table></div>
     <h2>On a box</h2>
     <div class="wide"><table><thead><tr><th scope="col">javascript</th><th scope="col">python</th><th scope="col">what it is</th></tr></thead><tbody><tr><th scope="row"><code>id</code></th><td data-name="python"><code>id</code></td><td data-name="what it is">the name you use in edges</td></tr>
 <tr><th scope="row"><code>width, height</code></th><td data-name="python"><code>width, height</code></td><td data-name="what it is">the size of the box, in pixels</td></tr>

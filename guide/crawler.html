@@ -60,7 +60,7 @@
     <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
     <pre id="said" aria-label="What the code printed"></pre>
     <p id="problem" hidden></p>
-    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
     <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
     <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="a site being crawled: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
 
@@ -114,12 +114,71 @@ nodes, edges, last = [{<b>"id"</b>: <b>"/"</b>, <b>"width"</b>: 44, <b>"height"<
         node_placement=<b>"brandes_koepf"</b>,
         spacing_node_between_layers=40,
         previous=last,
-    )</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    )</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="a site being crawled: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <i>let</i> pages: u64 = <button type="button" class="flip" data-key="pages" data-n="2"><span>30</span><span hidden>60</span></button>
+    <i>let</i> seed: u64 = <button type="button" class="flip" data-key="site" data-n="3"><span>7</span><span hidden>3</span><span hidden>12</span></button>
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>2</span><span hidden>0</span></button> <s>// 2 down, 0 right</s>
+    options.layering = 1 <s>// network simplex</s>
+    options.node_placement = 1 <s>// brandes koepf</s>
+    options.spacing_between_layers = 40.0
+
+    <i>let</i> workspace = stratum_core.workspace_new()
+    <i>let</i> no_ends: Vec&lt;u8&gt; = []
+    <i>let</i> no_sides: Vec&lt;u8&gt; = []
+    <i>let</i> none: Vec&lt;f64&gt; = []
+    <i>let</i> room_start = Vec.new&lt;f64&gt;()
+    <i>let</i> room_end = Vec.new&lt;f64&gt;()
+
+    <i>let</i> x = Vec.filled&lt;f64&gt;(pages, 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(pages, 0.0)
+    <i>let</i> widths: Vec&lt;f64&gt; = [44.0]
+    <i>let</i> heights: Vec&lt;f64&gt; = [28.0]
+    <i>let</i> from = Vec.new&lt;u32&gt;()
+    <i>let</i> to = Vec.new&lt;u32&gt;()
+
+    <i>for</i> page <i>in</i> 1..pages {
+        <s>// where the middle of each box was, across the flow. a new box has none</s>
+        <i>let</i> previous = Vec.new&lt;f64&gt;()
+        <i>for</i> i <i>in</i> 0..page {
+            previous.push(<button type="button" class="flip" data-key="dir" data-n="2"><span>x[i] + widths[i] / 2.0</span><span hidden>y[i] + heights[i] / 2.0</span></button>)
+        }
+        previous.push(0.0 / 0.0)
+
+        <s>// a link from one of the first 12 pages</s>
+        seed = seed * 16807 % 2147483647
+        <i>let</i> known = if page &lt; 12 { page } else { 12 }
+        from.push((seed.to_f64() / 2147483647.0 * known.to_f64()).to_u32())
+        to.push(page.to_u32())
+        widths.push(44.0)
+        heights.push(28.0)
+
+        <i>let</i> bends = stratum_core.max_bend_count(widths.len(), from, to)
+        <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
+        <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
+        <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+        <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+        <i>let</i> _ = stratum_core.layout_flat_ex_with_workspace(
+            <i>mut</i> workspace, widths, heights, from, to, no_ends,
+            none, none, no_sides, none, previous, options,
+            <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+            <i>mut</i> room_start, <i>mut</i> room_end,
+        )
+    }
+
+    <i>for</i> i <i>in</i> 0..pages {
+        std.sys.Stdio.write_out(<b>"page $i: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
     </div>
     <h2>What is going on</h2>
     <ol class="points"><li><h3>full layouts</h3><p>nothing is patched. the whole graph is laid out again for every page, so it never gets messy over time.</p></li><li><h3>in a real app</h3><p>call it when a message comes in. if hundreds arrive at once, do one layout per frame.</p></li><li><h3>very big graphs</h3><p>above a few thousand boxes, use <a href="big.html">plain arrays</a>, or run it in a worker.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst pages = \u00abpages:30|60\u00bb;\nlet seed = \u00absite:7|3|12\u00bb;\nconst random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;\n\nconst nodes = [{ id: \"/\", width: 44, height: 28 }];\nconst edges = [];\nlet last;\n\nfor (let i = 1; i < pages; i++) {\n  const id = `/${i}`;\n  const parent = nodes[Math.floor(random() * Math.min(i, 12))].id;\n  nodes.push({ id, width: 44, height: 28 });\n  edges.push({ source: parent, target: id });\n  last = layout(nodes, edges, {\n    direction: \"\u00abdir:DOWN|RIGHT\u00bb\",\n    layering: \"network_simplex\",\n    nodePlacement: \"brandes_koepf\",\n    spacingBetweenLayers: 40,\n    previous: last,\n  });\n}\n\nconsole.log(nodes.length, \"pages\");","py":"import stratum\n\npages, seed = \u00abpages:30|60\u00bb, \u00absite:7|3|12\u00bb\n\n\ndef random():\n    global seed\n    seed = seed * 16807 % 2147483647\n    return seed / 2147483647\n\n\nnodes, edges, last = [{\"id\": \"/\", \"width\": 44, \"height\": 28}], [], None\n\nfor i in range(1, pages):\n    parent = nodes[int(random() * min(i, 12))][\"id\"]\n    nodes.append({\"id\": f\"/{i}\", \"width\": 44, \"height\": 28})\n    edges.append({\"source\": parent, \"target\": f\"/{i}\"})\n    last = stratum.layout(\n        nodes,\n        edges,\n        direction=\"\u00abdir:DOWN|RIGHT\u00bb\",\n        layering=\"network_simplex\",\n        node_placement=\"brandes_koepf\",\n        spacing_node_between_layers=40,\n        previous=last,\n    )"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst pages = \u00abpages:30|60\u00bb;\nlet seed = \u00absite:7|3|12\u00bb;\nconst random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;\n\nconst nodes = [{ id: \"/\", width: 44, height: 28 }];\nconst edges = [];\nlet last;\n\nfor (let i = 1; i < pages; i++) {\n  const id = `/${i}`;\n  const parent = nodes[Math.floor(random() * Math.min(i, 12))].id;\n  nodes.push({ id, width: 44, height: 28 });\n  edges.push({ source: parent, target: id });\n  last = layout(nodes, edges, {\n    direction: \"\u00abdir:DOWN|RIGHT\u00bb\",\n    layering: \"network_simplex\",\n    nodePlacement: \"brandes_koepf\",\n    spacingBetweenLayers: 40,\n    previous: last,\n  });\n}\n\nconsole.log(nodes.length, \"pages\");","py":"import stratum\n\npages, seed = \u00abpages:30|60\u00bb, \u00absite:7|3|12\u00bb\n\n\ndef random():\n    global seed\n    seed = seed * 16807 % 2147483647\n    return seed / 2147483647\n\n\nnodes, edges, last = [{\"id\": \"/\", \"width\": 44, \"height\": 28}], [], None\n\nfor i in range(1, pages):\n    parent = nodes[int(random() * min(i, 12))][\"id\"]\n    nodes.append({\"id\": f\"/{i}\", \"width\": 44, \"height\": 28})\n    edges.append({\"source\": parent, \"target\": f\"/{i}\"})\n    last = stratum.layout(\n        nodes,\n        edges,\n        direction=\"\u00abdir:DOWN|RIGHT\u00bb\",\n        layering=\"network_simplex\",\n        node_placement=\"brandes_koepf\",\n        spacing_node_between_layers=40,\n        previous=last,\n    )","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let pages: u64 = \u00abpages:30|60\u00bb\n    let seed: u64 = \u00absite:7|3|12\u00bb\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:2|0\u00bb // 2 down, 0 right\n    options.layering = 1 // network simplex\n    options.node_placement = 1 // brandes koepf\n    options.spacing_between_layers = 40.0\n\n    let workspace = stratum_core.workspace_new()\n    let no_ends: Vec<u8> = []\n    let no_sides: Vec<u8> = []\n    let none: Vec<f64> = []\n    let room_start = Vec.new<f64>()\n    let room_end = Vec.new<f64>()\n\n    let x = Vec.filled<f64>(pages, 0.0)\n    let y = Vec.filled<f64>(pages, 0.0)\n    let widths: Vec<f64> = [44.0]\n    let heights: Vec<f64> = [28.0]\n    let from = Vec.new<u32>()\n    let to = Vec.new<u32>()\n\n    for page in 1..pages {\n        // where the middle of each box was, across the flow. a new box has none\n        let previous = Vec.new<f64>()\n        for i in 0..page {\n            previous.push(\u00abdir:x[i] + widths[i] / 2.0|y[i] + heights[i] / 2.0\u00bb)\n        }\n        previous.push(0.0 / 0.0)\n\n        // a link from one of the first 12 pages\n        seed = seed * 16807 % 2147483647\n        let known = if page < 12 { page } else { 12 }\n        from.push((seed.to_f64() / 2147483647.0 * known.to_f64()).to_u32())\n        to.push(page.to_u32())\n        widths.push(44.0)\n        heights.push(28.0)\n\n        let bends = stratum_core.max_bend_count(widths.len(), from, to)\n        let bend_start = Vec.filled<u32>(from.len(), 0)\n        let bend_len = Vec.filled<u32>(from.len(), 0)\n        let bend_x = Vec.filled<f64>(bends, 0.0)\n        let bend_y = Vec.filled<f64>(bends, 0.0)\n        let _ = stratum_core.layout_flat_ex_with_workspace(\n            mut workspace, widths, heights, from, to, no_ends,\n            none, none, no_sides, none, previous, options,\n            mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n            mut room_start, mut room_end,\n        )\n    }\n\n    for i in 0..pages {\n        std.sys.Stdio.write_out(\"page $i: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="agent.html"><small>before</small>an AI agent at work</a><a class="on" href="react-flow.html"><small>next</small>react flow</a></nav>
   </main>
 </div>

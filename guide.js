@@ -108,7 +108,8 @@ function play({ frames: list, said = [], error, svg, saved: from }) {
   clearTimeout(timer);
   // An SVG that the code printed is shown as a picture.
   const drawn = svg ?? said.find((s) => s.startsWith("<svg"));
-  const out = said.filter((s) => s !== drawn).join("\n");
+  // What the JavaScript printed says nothing about the other languages.
+  const out = from || lang === "js" ? said.filter((s) => s !== drawn).join("\n") : "";
   const picture = $("#picture");
   picture.hidden = !drawn;
   lab.classList.toggle("drawn", Boolean(drawn));

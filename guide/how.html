@@ -60,7 +60,7 @@
     <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
     <pre id="said" aria-label="What the code printed"></pre>
     <p id="problem" hidden></p>
-    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
     <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
     <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="how it thinks: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
 
@@ -81,12 +81,46 @@
 <i>const</i> nodes = names.map((id) =&gt; ({ id, width: 116, height: 36 }));
 <i>const</i> edges = steps.map(([source, target]) =&gt; ({ source, target }));
 
-layout(nodes, edges, { direction: <b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, spacingNodeNode: 24, spacingBetweenLayers: 44 });</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+layout(nodes, edges, { direction: <b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, spacingNodeNode: 24, spacingBetweenLayers: 44 });</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="how it thinks: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <i>let</i> names: Vec&lt;str&gt; = [<b>"breakfast"</b>, <b>"leave"</b>, <b>"coffee"</b>, <b>"alarm"</b>, <b>"get dressed"</b>, <b>"pack bag"</b>, <b>"shower"</b>]
+    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 116.0)
+    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 36.0)
+
+    <s>// a line goes from one box to another, by their place in the list</s>
+    <i>let</i> from: Vec&lt;u32&gt; = [3, 3, 6, 2, 4, 5, 3, 0]
+    <i>let</i> to: Vec&lt;u32&gt; = [2, 6, 4, 0, 1, 1, 5, 1]
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button> <s>// 0 right, 2 down</s>
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 44.0
+
+    <s>// you own the memory that the answer goes into</s>
+    <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
+    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+
+    <i>let</i> _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+    )
+
+    <i>for</i> i <i>in</i> 0..names.len() {
+        std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
     </div>
     <h2>What is going on</h2>
     <ol class="points"><li><h3>layers</h3><p>each box goes one step after the boxes that lead to it. that is why the direction of a line matters.</p></li><li><h3>order</h3><p>inside a layer, boxes trade places until as few lines as possible cross.</p></li><li><h3>places</h3><p>each box moves close to the boxes it is connected to, and never on top of another.</p></li><li><h3>lines</h3><p>lines go through the gaps between the layers, around boxes they do not belong to.</p></li><li><h3>the same every time</h3><p>the same input gives the same picture, on every computer and in every language. nothing is random.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst steps = [\n  [\"alarm\", \"coffee\"],\n  [\"alarm\", \"shower\"],\n  [\"shower\", \"get dressed\"],\n  [\"coffee\", \"breakfast\"],\n  [\"get dressed\", \"leave\"],\n  [\"pack bag\", \"leave\"],\n  [\"alarm\", \"pack bag\"],\n  [\"breakfast\", \"leave\"],\n];\n\nconst names = [\"breakfast\", \"leave\", \"coffee\", \"alarm\", \"get dressed\", \"pack bag\", \"shower\"];\nconst nodes = names.map((id) => ({ id, width: 116, height: 36 }));\nconst edges = steps.map(([source, target]) => ({ source, target }));\n\nlayout(nodes, edges, { direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingNodeNode: 24, spacingBetweenLayers: 44 });"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst steps = [\n  [\"alarm\", \"coffee\"],\n  [\"alarm\", \"shower\"],\n  [\"shower\", \"get dressed\"],\n  [\"coffee\", \"breakfast\"],\n  [\"get dressed\", \"leave\"],\n  [\"pack bag\", \"leave\"],\n  [\"alarm\", \"pack bag\"],\n  [\"breakfast\", \"leave\"],\n];\n\nconst names = [\"breakfast\", \"leave\", \"coffee\", \"alarm\", \"get dressed\", \"pack bag\", \"shower\"];\nconst nodes = names.map((id) => ({ id, width: 116, height: 36 }));\nconst edges = steps.map(([source, target]) => ({ source, target }));\n\nlayout(nodes, edges, { direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingNodeNode: 24, spacingBetweenLayers: 44 });","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"breakfast\", \"leave\", \"coffee\", \"alarm\", \"get dressed\", \"pack bag\", \"shower\"]\n    let widths = Vec.filled<f64>(names.len(), 116.0)\n    let heights = Vec.filled<f64>(names.len(), 36.0)\n\n    // a line goes from one box to another, by their place in the list\n    let from: Vec<u32> = [3, 3, 6, 2, 4, 5, 3, 0]\n    let to: Vec<u32> = [2, 6, 4, 0, 1, 1, 5, 1]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.spacing_node_node = 24.0\n    options.spacing_between_layers = 44.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="index.html"><small>before</small>start here</a><a class="on" href="space.html"><small>next</small>direction and space</a></nav>
   </main>
 </div>

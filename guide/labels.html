@@ -60,7 +60,7 @@
     <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
     <pre id="said" aria-label="What the code printed"></pre>
     <p id="problem" hidden></p>
-    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
     <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
     <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="labels and loops: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
 
@@ -105,12 +105,66 @@ edges = [{<b>"source"</b>: a, <b>"target"</b>: b, <b>"label"</b>: text} <i>for</
 result = stratum.layout(
     nodes, edges, direction=<b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, spacing_node_node=30, spacing_node_between_layers=30
 )
-print(result[<b>"edges"</b>][0][<b>"label_position"</b>])</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+print(result[<b>"edges"</b>][0][<b>"label_position"</b>])</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="labels and loops: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <i>let</i> names: Vec&lt;str&gt; = [<b>"new"</b>, <b>"in work"</b>, <b>"testing"</b>, <b>"solved"</b>]
+    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 100.0)
+    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 56.0)
+    <i>let</i> from: Vec&lt;u32&gt; = [0, 1, 1, 2, 2]
+    <i>let</i> to: Vec&lt;u32&gt; = [1, 1, 2, 1, 3]
+    <i>let</i> labels: Vec&lt;str&gt; = [<b>"pick up"</b>, <b>"<button type="button" class="flip" data-key="again" data-n="2"><span>retry</span><span hidden>try once more</span></button>"</b>, <b>"try it"</b>, <b>"still broken"</b>, <b>"<button type="button" class="flip" data-key="text" data-n="2"><span>works</span><span hidden>works for the customer</span></button>"</b>]
+
+    <s>// how much room each text needs, in pixels</s>
+    <i>let</i> label_widths = Vec.new&lt;f64&gt;()
+    <i>for</i> label <i>in</i> labels {
+        label_widths.push(label.len().to_f64() * 7.2 + 12.0)
+    }
+    <i>let</i> label_heights = Vec.filled&lt;f64&gt;(labels.len(), 20.0)
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button> <s>// 0 right, 2 down</s>
+    options.spacing_node_node = 30.0
+    options.spacing_between_layers = 30.0
+
+    <s>// you own the memory that the answer goes into</s>
+    <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
+    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> room_start = Vec.filled&lt;f64&gt;(from.len(), 0.0)
+    <i>let</i> room_end = Vec.filled&lt;f64&gt;(from.len(), 0.0)
+
+    <s>// what this graph does not use stays empty</s>
+    <i>let</i> no_ends: Vec&lt;u8&gt; = []
+    <i>let</i> no_sides: Vec&lt;u8&gt; = []
+    <i>let</i> none: Vec&lt;f64&gt; = []
+    <i>let</i> workspace = stratum_core.workspace_new()
+
+    <i>let</i> _ = stratum_core.layout_flat_ex_with_workspace(
+        <i>mut</i> workspace, widths, heights, from, to, no_ends,
+        label_widths, label_heights, no_sides, none, none, options,
+        <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+        <i>mut</i> room_start, <i>mut</i> room_end,
+    )
+
+    <i>for</i> i <i>in</i> 0..names.len() {
+        std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+    <s>// the text of a line goes into the gap between two layers</s>
+    <i>for</i> e <i>in</i> 0..labels.len() {
+        std.sys.Stdio.write_out(<b>"${labels[e]}: from ${room_start[e]} to ${room_end[e]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
     </div>
     <h2>What is going on</h2>
-    <ol class="points"><li><h3>labels get room</h3><p>give a line a <code>label</code>, and the layers move apart until the text fits.</p></li><li><h3>where to write it</h3><p><code>labelPosition</code> is the box for the text, with its center in <code>cx</code> and <code>cy</code>.</p></li><li><h3>your own font</h3><p>the size is a guess for 12 pixel text. set <code>labelWidth</code> and <code>labelHeight</code> if yours is different.</p></li><li><h3>loops and ways back</h3><p>a line may point to its own box, or back to an earlier one. there is nothing to switch on.</p></li></ol>
+    <ol class="points"><li><h3>labels get room</h3><p>give a line a <code>label</code>, and the layers move apart until the text fits.</p></li><li><h3>where to write it</h3><p><code>labelPosition</code> is the box for the text, with its center in <code>cx</code> and <code>cy</code>.</p></li><li><h3>your own font</h3><p>the size is a guess for 12 pixel text. set <code>labelWidth</code> and <code>labelHeight</code> if yours is different.</p></li><li><h3>loops and ways back</h3><p>a line may point to its own box, or back to an earlier one. there is nothing to switch on.</p></li><li><h3>in Blood</h3><p>you get the gap between the layers for each text, and place it there yourself. JavaScript and Python also place the text, and move the graph a little so that every label fits.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst steps = [\n  [\"new\", \"in work\", \"pick up\"],\n  [\"in work\", \"in work\", \"\u00abagain:retry|try once more\u00bb\"],\n  [\"in work\", \"testing\", \"try it\"],\n  [\"testing\", \"in work\", \"still broken\"],\n  [\"testing\", \"solved\", \"\u00abtext:works|works for the customer\u00bb\"],\n];\n\nconst nodes = [\"new\", \"in work\", \"testing\", \"solved\"].map((id) => ({\n  id, width: 100, height: 56,\n}));\nconst edges = steps.map(([source, target, label]) => ({ source, target, label }));\n\nconst result = layout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingNodeNode: 30, spacingBetweenLayers: 30,\n});\n\n// labelPosition has x, y, width and height, and the center in cx and cy\nconst { cx, cy } = result.edges[0].labelPosition;\nconsole.log(\"put 'pick up' at\", cx, cy);","py":"import stratum\n\nsteps = [\n    (\"new\", \"in work\", \"pick up\"),\n    (\"in work\", \"in work\", \"\u00abagain:retry|try once more\u00bb\"),\n    (\"in work\", \"testing\", \"try it\"),\n    (\"testing\", \"in work\", \"still broken\"),\n    (\"testing\", \"solved\", \"\u00abtext:works|works for the customer\u00bb\"),\n]\n\nnodes = [\n    {\"id\": n, \"width\": 100, \"height\": 56}\n    for n in [\"new\", \"in work\", \"testing\", \"solved\"]\n]\nedges = [{\"source\": a, \"target\": b, \"label\": text} for a, b, text in steps]\n\nresult = stratum.layout(\n    nodes, edges, direction=\"\u00abdir:RIGHT|DOWN\u00bb\", spacing_node_node=30, spacing_node_between_layers=30\n)\nprint(result[\"edges\"][0][\"label_position\"])"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst steps = [\n  [\"new\", \"in work\", \"pick up\"],\n  [\"in work\", \"in work\", \"\u00abagain:retry|try once more\u00bb\"],\n  [\"in work\", \"testing\", \"try it\"],\n  [\"testing\", \"in work\", \"still broken\"],\n  [\"testing\", \"solved\", \"\u00abtext:works|works for the customer\u00bb\"],\n];\n\nconst nodes = [\"new\", \"in work\", \"testing\", \"solved\"].map((id) => ({\n  id, width: 100, height: 56,\n}));\nconst edges = steps.map(([source, target, label]) => ({ source, target, label }));\n\nconst result = layout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingNodeNode: 30, spacingBetweenLayers: 30,\n});\n\n// labelPosition has x, y, width and height, and the center in cx and cy\nconst { cx, cy } = result.edges[0].labelPosition;\nconsole.log(\"put 'pick up' at\", cx, cy);","py":"import stratum\n\nsteps = [\n    (\"new\", \"in work\", \"pick up\"),\n    (\"in work\", \"in work\", \"\u00abagain:retry|try once more\u00bb\"),\n    (\"in work\", \"testing\", \"try it\"),\n    (\"testing\", \"in work\", \"still broken\"),\n    (\"testing\", \"solved\", \"\u00abtext:works|works for the customer\u00bb\"),\n]\n\nnodes = [\n    {\"id\": n, \"width\": 100, \"height\": 56}\n    for n in [\"new\", \"in work\", \"testing\", \"solved\"]\n]\nedges = [{\"source\": a, \"target\": b, \"label\": text} for a, b, text in steps]\n\nresult = stratum.layout(\n    nodes, edges, direction=\"\u00abdir:RIGHT|DOWN\u00bb\", spacing_node_node=30, spacing_node_between_layers=30\n)\nprint(result[\"edges\"][0][\"label_position\"])","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"new\", \"in work\", \"testing\", \"solved\"]\n    let widths = Vec.filled<f64>(names.len(), 100.0)\n    let heights = Vec.filled<f64>(names.len(), 56.0)\n    let from: Vec<u32> = [0, 1, 1, 2, 2]\n    let to: Vec<u32> = [1, 1, 2, 1, 3]\n    let labels: Vec<str> = [\"pick up\", \"\u00abagain:retry|try once more\u00bb\", \"try it\", \"still broken\", \"\u00abtext:works|works for the customer\u00bb\"]\n\n    // how much room each text needs, in pixels\n    let label_widths = Vec.new<f64>()\n    for label in labels {\n        label_widths.push(label.len().to_f64() * 7.2 + 12.0)\n    }\n    let label_heights = Vec.filled<f64>(labels.len(), 20.0)\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.spacing_node_node = 30.0\n    options.spacing_between_layers = 30.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n    let room_start = Vec.filled<f64>(from.len(), 0.0)\n    let room_end = Vec.filled<f64>(from.len(), 0.0)\n\n    // what this graph does not use stays empty\n    let no_ends: Vec<u8> = []\n    let no_sides: Vec<u8> = []\n    let none: Vec<f64> = []\n    let workspace = stratum_core.workspace_new()\n\n    let _ = stratum_core.layout_flat_ex_with_workspace(\n        mut workspace, widths, heights, from, to, no_ends,\n        label_widths, label_heights, no_sides, none, none, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n        mut room_start, mut room_end,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n    // the text of a line goes into the gap between two layers\n    for e in 0..labels.len() {\n        std.sys.Stdio.write_out(\"${labels[e]}: from ${room_start[e]} to ${room_end[e]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="tree.html"><small>before</small>tree</a><a class="on" href="groups.html"><small>next</small>groups</a></nav>
   </main>
 </div>
