@@ -47,8 +47,9 @@ const FIXED_KEEP: f64 = 60.0
 // Between parallel edges, and from the middle of a side to the ends of a loop.
 const FIXED_APART: f64 = 8.0
 const FIXED_LOOP: f64 = 20.0
-// For an edge that has to cross a node anyway.
+// For an edge that has to cross a node anyway. A search with lower walls is shorter.
 const FIXED_LOW_WALL: f64 = 3000.0
+const FIXED_DRAG_LOW_WALL: f64 = 300.0
 // Too large for the number of a node.
 const FIXED_NO_STEP: u64 = 4294967296
 const FIXED_NEVER: f64 = 1e300
@@ -593,7 +594,7 @@ priv fn search_path(mut ws: FixedScratch, gap: f64) -> bool {
                     let length = ws.lines[to_col] - x + ws.lines[FIXED_LINES + to_row] - y
                     if length < 0.0 { length = 0.0 - length }
                     if wall > 0u64 {
-                        length = length + (if high { FIXED_WALL } else { FIXED_LOW_WALL })
+                        length = length + (if high { FIXED_WALL } else if ws.dragging { FIXED_DRAG_LOW_WALL } else { FIXED_LOW_WALL })
                         if ws.near_count < known + FIXED_STEP { add_near(mut ws, wall - 1u64) }
                     }
                     reach_state(mut ws, to_col, to_row, next, cost + length + (if next == way { 0.0 } else { bend }), way)
