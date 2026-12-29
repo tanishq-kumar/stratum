@@ -14,6 +14,7 @@
 <link rel="me" href="https://bsky.app/profile/tanishq.life">
 <link rel="canonical" href="https://tanishq-kumar.github.io/stratum/models.html">
 <link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-large.png">
 <meta property="og:type" content="website">
@@ -49,7 +50,7 @@
   <nav aria-label="Pages"><a href="index.html#playground">playground</a><a href="models.html" aria-current="page">model graphs</a><a href="https://github.com/tanishq-kumar/stratum">github</a><button id="theme" type="button"><i class="icon"></i></button></nav>
 </header>
 <main>
-  <p id="problem" hidden>this page could not start. it needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
+  <p id="problem" hidden></p>
   <section class="play" aria-labelledby="h-models">
     <div class="head">
       <h1 id="h-models">Model graphs</h1>
@@ -82,6 +83,15 @@
       <label class="along"><span class="unseen">Move along the graph</span><span class="tube"><input id="along" type="range" min="0" max="1000" value="0"></span><output id="where"></output></label>
       <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="status" role="status"></span></p>
       <p class="note" id="note"></p>
+  </section>
+
+  <section class="band about" aria-labelledby="h-about">
+    <div class="rail"><h2 id="h-about">What you see</h2></div>
+    <div class="body uses">
+      <p>these graphs show how data moves through well-known AI models: GPT-2 small, Llama 3 8B, Mixtral 8x7B, the Transformer from 2017, ResNet-50 and U-Net. each box is one main operation, such as a query, a matmul or a softmax, and each arrow carries the result to the next one. they follow the published designs.</p>
+      <p>the three benchmark graphs, gpt2-10, large-dataflow and transformer-x64, have 2,047 to 31,590 boxes. they are the ones timed in the <a href="https://github.com/tanishq-kumar/stratum#benchmarks">benchmark</a>.</p>
+      <p>Stratum lays them out in your browser each time you pick one. nothing here is a saved picture.</p>
+    </div>
   </section>
 </main>
 <footer>

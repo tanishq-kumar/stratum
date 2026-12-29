@@ -14,6 +14,7 @@
 <link rel="me" href="https://bsky.app/profile/tanishq.life">
 <link rel="canonical" href="https://tanishq-kumar.github.io/stratum/">
 <link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-large.png">
 <meta property="og:type" content="website">
@@ -62,7 +63,7 @@
     </fieldset>
     <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
     <p class="links"><a href="models.html">see the graphs of GPT-2, Llama 3 and more</a></p>
-    <p id="problem" hidden>this page could not start. it needs WebGL 2 and WebAssembly, which this browser or device does not offer.</p>
+    <p id="problem" hidden></p>
   </section>
 
   <section class="band" id="edits" aria-labelledby="h-memory">
@@ -160,6 +161,47 @@
     </div>
     <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="own-status" role="status"></span></p>
     <p class="note">double-click a box to rename it. nothing leaves your browser.</p>
+  </section>
+
+  <section class="band" id="code-example" aria-labelledby="h-use">
+    <div class="rail">
+      <h2 id="h-use">In your code</h2>
+      <p>give it boxes and arrows. it gives back positions, routes and label places.</p>
+      <p>you draw them, with React Flow, SVG, canvas or anything else.</p>
+    </div>
+    <div class="body uses">
+      <h3 id="use-flow">with React Flow</h3>
+      <pre class="sample" role="region" aria-labelledby="use-flow" tabindex="0"><code><i>import</i> { initStratum, reactFlow } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum(); <s>// once, before the first layout</s>
+
+<i>const</i> next = reactFlow(nodes, edges, {
+  direction: <b>"RIGHT"</b>,
+});
+setNodes(next.nodes);
+setEdges(next.edges);</code></pre>
+      <p class="note">nodes with a <code>parentId</code> go inside their group. the <a href="https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md">guide</a> shows ports, routed edges and labels.</p>
+      <h3 id="use-plain">with anything else</h3>
+      <pre class="sample" role="region" aria-labelledby="use-plain" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> { nodes, edges } = layout(
+  [
+    { id: <b>"build"</b>, width: 120, height: 40 },
+    { id: <b>"test"</b>, width: 120, height: 40 },
+  ],
+  [{ source: <b>"build"</b>, target: <b>"test"</b> }],
+  { direction: <b>"RIGHT"</b> },
+);
+nodes[0].x; <s>// nodes have x and y, edges have bends</s></code></pre>
+      <div class="fit">
+        <div><h3>good for</h3>
+          <ul><li>workflow and node editors</li><li>pipelines, build steps and data flows</li><li>model graphs and dependency graphs</li><li>groups inside groups, ports and edge labels</li></ul></div>
+        <div><h3>not for</h3>
+          <ul><li>networks without a direction, like friends of friends</li><li>radial, circular or force layouts</li><li>drawing. it only works out where things go</li></ul></div>
+      </div>
+    </div>
   </section>
 </main>
 <footer>

@@ -223,6 +223,7 @@ try {
   document.documentElement.dataset.ready = "1";
 } catch (e) {
   console.error(e);
+  $("#problem").textContent = "this page could not start. it needs WebGL 2 and WebAssembly, which this browser or device does not offer.";
   $("#problem").hidden = false;
 }
 drip();

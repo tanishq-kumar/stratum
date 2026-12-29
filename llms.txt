@@ -1,0 +1,82 @@
+# Stratum
+
+> A layered (Sugiyama) graph layout engine. It takes nodes with sizes and edges, and returns node positions, edge routes and label places. It does not draw anything. Written in Blood; used from JavaScript/TypeScript (WebAssembly, no dependencies), Python, C and Blood. MIT license.
+
+Packages: `stratum-layout` on npm, `strtm` on PyPI (imported as `stratum`).
+
+## When to use it
+
+- Graphs with a direction: workflow and node editors, pipelines, data flows, model graphs, dependency graphs.
+- React Flow auto layout, also with groups (`parentId`), including edges between a node in a group and one outside.
+- Ports, edge labels, self-loops, parallel edges, and edges that go around other nodes.
+
+Do not use it for force-directed, radial, circular or tree-map layouts, or to draw graphs. It has APIs compatible with common use of elkjs and dagre, but not every option of them.
+
+## JavaScript and TypeScript
+
+```bash
+npm install stratum-layout
+```
+
+```js
+import { initStratum, layout } from "stratum-layout";
+
+await initStratum(); // once, before the first layout; layout() itself is synchronous
+
+const { nodes, edges, width, height } = layout(
+  [
+    { id: "a", width: 120, height: 40 },
+    { id: "b", width: 120, height: 40 },
+  ],
+  [{ id: "ab", source: "a", target: "b", label: "yes" }],
+  { direction: "RIGHT", spacingNodeNode: 30, spacingBetweenLayers: 40 },
+);
+// nodes[i]: { id, x, y, width, height }, x and y are the top left corner
+// edges[i]: { id, source, target, bends: [[x, y], ...], labelPosition? }
+```
+
+React Flow:
+
+```js
+import { initStratum, reactFlow } from "stratum-layout";
+
+await initStratum();
+const next = reactFlow(nodes, edges, { direction: "RIGHT" });
+setNodes(next.nodes); // position is relative to the parent, as React Flow expects
+setEdges(next.edges);
+```
+
+## Python
+
+```bash
+pip install strtm
+```
+
+```python
+import stratum
+
+result = stratum.layout(
+    [{"id": "a", "width": 120, "height": 40}, {"id": "b", "width": 120, "height": 40}],
+    [{"source": "a", "target": "b"}],
+    direction="RIGHT",
+)
+result["nodes"][0]["x"]
+```
+
+## Common mistakes
+
+- Calling `layout()` or `reactFlow()` before `await initStratum()` throws "Stratum WASM is not initialized".
+- `layout()` ignores groups. Use `reactFlow()` or `layoutCompound()` for nodes with a `parentId`.
+- React Flow draws its own edges. To show Stratum's routes, use a custom edge with `sourcePoint`, `bendPoints` and `targetPoint`: see the React Flow guide.
+- Give a React Flow group its size when you draw it: `style: { ...node.style, ...node.measured }`.
+- With the dev server of Vite 5, 6 or 7, add `optimizeDeps: { exclude: ["stratum-layout"] }` to the Vite config.
+- `previous` keeps the order of nodes after an edit, but only in graphs without groups. Positions can still shift.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/README.md): all languages, benchmarks and current limits
+- [React Flow guide](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/react-flow.md): full example with groups, ports, routed edges and labels
+- [Moving from elkjs or dagre](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/drop-in-migration.md): what works and what does not
+- [TypeScript types](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/packages/js/src/index.d.ts): every option and result
+- [Changelog](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/CHANGELOG.md)
+- [Live demo](https://tanishq-kumar.github.io/stratum/)
