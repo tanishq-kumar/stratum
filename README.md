@@ -10,7 +10,7 @@
   <a href="#current-limitations">Limitations</a>
 </p>
 
-**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.5 MB native CLI, zero-copy Python C-ABI bindings, and a 54.5 KiB zero-import WebAssembly JS/TS library.**
+**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.6 MB native CLI, zero-copy Python C-ABI bindings, and a 54.5 KiB zero-import WebAssembly JS/TS library.**
 
 **[See the live demo](https://tanishq-kumar.github.io/stratum/)**: edit graphs and watch them lay out in your browser.
 
@@ -151,7 +151,7 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 <a href="https://builtwithblood.com/p/tanishq-kumar/stratum"><img src="https://builtwithblood.com/badge/tanishq-kumar/stratum" height="24" alt="Listed on Built with Blood"></a>
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.2.3 --path packages/stratum_core --caps Scheduler
+blood pkg add github:tanishq-kumar/stratum@v0.2.4 --path packages/stratum_core --caps Scheduler
 ```
 
 `Scheduler` is for running separate parts of a graph in parallel.
@@ -208,7 +208,7 @@ One Blood core (`packages/stratum_core/`) powers four integration surfaces with 
 |---|---|---|---|
 | **JS / TypeScript** | `npm install stratum-layout` | React Flow / xyflow, Obsidian Canvas, web apps, Node/Bun/Deno | [`import { initStratum, reactFlow } from "stratum-layout"`](#1-javascript--typescript-react-flow-elkjs--dagre-compatible-apis-obsidian-canvas) |
 | **Python** | `pip install strtm` | ML/data pipelines, NetworkX, ELK/DOT/JSON Canvas backends | [`import stratum`](#2-python-sdk--adapters) |
-| **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (about `0.5 MB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
+| **Native CLI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) (about `0.6 MB`) | Shell pipelines, CI diagram rendering | [`stratum layout graph.json --svg out.svg`](#3-native-blood-cli) |
 | **C-ABI** | [Download](https://github.com/tanishq-kumar/stratum/releases/latest) `libstratum` and `stratum.h`, in the same archive as the CLI | Rust, Go, C/C++, Zig, Swift hosts | Link `libstratum.so`, `libstratum.dylib` or `stratum.dll` |
 
 The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C library are ready-made for Linux (glibc 2.28 or newer) and Windows, both on `x86_64` and `arm64`, and for macOS 15 or newer on Apple silicon. Python 3.11 or newer is needed, and nothing is compiled on your machine. To work on Stratum itself, see [Build & Test from Source](#build--test-from-source).
