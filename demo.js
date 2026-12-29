@@ -217,7 +217,9 @@ for (const input of uses) {
 try {
   await initStratum({ variant: "fast" });
   memory();
-  playground(narrow, OPTIONS);
+  const play = playground(narrow, OPTIONS);
+  const full = $("#open-full");
+  for (const type of ["pointerdown", "focus"]) full.addEventListener(type, () => { full.href = `playground.html${play.asked() === undefined ? "" : play.pack()}`; });
   await wires();
   document.documentElement.dataset.ready = "1";
 } catch (e) {

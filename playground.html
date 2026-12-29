@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playground - Stratum</title>
+<meta name="description" content="Draw a graph by hand or as text, with groups, words on wires, ports and curved wires. Stratum lays it out in your browser, and gives you the code for JavaScript, Python and Blood.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/playground.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Playground - Stratum">
+<meta property="og:description" content="Draw a graph by hand or as text, with groups, words on wires, ports and curved wires. Stratum lays it out in your browser, and gives you the code for JavaScript, Python and Blood.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/playground.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="theme.js"></script>
+<link rel="preload" href="fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="stage.js">
+<link rel="modulepreload" href="liquid.js">
+<link rel="modulepreload" href="blood.js">
+<link rel="modulepreload" href="geometry.js">
+<link rel="modulepreload" href="./packages/js/src/index.mjs">
+<link rel="modulepreload" href="./packages/js/src/wasm.mjs">
+<link rel="modulepreload" href="./packages/js/src/labels.mjs">
+<link rel="modulepreload" href="./packages/js/src/borders.mjs">
+<link rel="preload" href="./packages/js/wasm/stratum.fast.wasm" as="fetch" crossorigin>
+<link rel="modulepreload" href="playground.js">
+<script type="module" src="play.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebApplication", "@id": "https://tanishq-kumar.github.io/stratum/playground.html#app", "url": "https://tanishq-kumar.github.io/stratum/playground.html", "name": "Stratum playground", "description": "Draw a graph by hand or as text, with groups, words on wires, ports and curved wires. Stratum lays it out in your browser, and gives you the code for JavaScript, Python and Blood.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "browserRequirements": "Needs JavaScript and WebAssembly", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "image": "https://tanishq-kumar.github.io/stratum/card.png"}]}</script>
+</head>
+<body id="top" class="viewer">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="index.html"><img class="drip" src="logo.png" width="800" height="200" alt="Stratum"><img class="still" src="logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="playground.html" aria-current="page">playground</a><a href="models.html">model graphs</a><a href="changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<main>
+  <p id="problem" hidden></p>
+  <section class="play full" id="playground" aria-labelledby="h-own">
+    <div class="head">
+      <h1 id="h-own">Playground</h1>
+      <fieldset class="tabs"><legend class="unseen">Examples</legend>
+        <label><input type="radio" name="sample" data-sample="shop" checked>web shop</label>
+        <label><input type="radio" name="sample" data-sample="ticket">ticket</label>
+        <label><input type="radio" name="sample" data-sample="attention">attention</label>
+        <label><input type="radio" name="sample" data-sample="10k">10,000 nodes</label>
+      </fieldset>
+      <div class="actions" role="group" aria-label="Edit the graph">
+        <button id="refresh" type="button" hidden><i class="icon loop"></i>new graph</button>
+        <button id="tidy" type="button" hidden disabled><i class="icon graph"></i>auto layout</button>
+        <label><input id="free" type="checkbox" role="switch"><i class="switch"></i>free move</label>
+        <button id="undo" type="button" disabled><i class="icon back"></i>undo</button>
+        <button id="clear" type="button"><i class="icon cross"></i>clear</button>
+      </div>
+    </div>
+    <p class="try">build a graph by hand or as text. <span id="own-hint">drag a box in, or drop it on a wire.</span></p>
+    <div class="bench">
+      <div class="tray">
+        <span class="cue">drag in</span><span class="cue many">10,000 nodes are too many to edit by hand.</span>
+        <div class="chips" role="group" aria-label="Boxes to add">
+          <button class="key" type="button" data-chip="input">input</button>
+          <button class="key" type="button" data-chip="step">step</button>
+          <button class="key" type="button" data-chip="check">check</button>
+          <button class="key" type="button" data-chip="store">store</button>
+          <button class="key" type="button" data-chip="output">output</button>
+        </div>
+        <div class="knobs">
+          <div><span id="k-direction">flow</span><span class="values" role="radiogroup" aria-labelledby="k-direction"><label><input type="radio" name="k-direction" data-knob="direction" value="RIGHT" checked><b>right</b></label><label><input type="radio" name="k-direction" data-knob="direction" value="DOWN"><b>down</b></label></span></div>
+          <div><span id="k-wires">wires</span><span class="values" role="radiogroup" aria-labelledby="k-wires"><label><input type="radio" name="k-wires" data-knob="wires" value="ORTHOGONAL" checked><b>square</b></label><label><input type="radio" name="k-wires" data-knob="wires" value="SPLINES"><b>curved</b></label><label><input type="radio" name="k-wires" data-knob="wires" value="POLYLINE"><b>straight</b></label></span></div>
+          <div><span id="k-ends">wire ends</span><span class="values" role="radiogroup" aria-labelledby="k-ends"><label><input type="radio" name="k-ends" data-knob="ends" value="shared" checked><b>shared</b></label><label><input type="radio" name="k-ends" data-knob="ends" value="apart"><b>apart</b></label></span></div>
+          <div><span id="k-space">space</span><span class="values" role="radiogroup" aria-labelledby="k-space"><label><input type="radio" name="k-space" data-knob="space" value="tight"><b>tight</b></label><label><input type="radio" name="k-space" data-knob="space" value="normal" checked><b>normal</b></label><label><input type="radio" name="k-space" data-knob="space" value="roomy"><b>roomy</b></label></span></div>
+        </div>
+      </div>
+      <div class="text">
+        <label for="graph">text</label>
+        <div class="paper"><pre id="ink-text" aria-hidden="true"></pre><textarea id="graph" placeholder="build -> test" spellcheck="false" autocapitalize="off" aria-describedby="own-status"></textarea></div>
+      </div>
+      <div class="stage" id="own" tabindex="0" role="group" aria-label="Your graph. Plus and minus zoom, and arrow keys move it when zoomed in. Tab goes to its boxes.">
+        <canvas aria-hidden="true"></canvas><div class="labels"></div><div class="notes" aria-hidden="true"></div>
+        <div class="menu" id="menu" role="group" aria-label="Selected box" hidden>
+          <button id="after" type="button">add after</button>
+          <button id="connect" type="button">connect</button>
+          <button id="group" type="button">group</button>
+          <button id="rename" type="button">rename</button>
+          <button id="remove" type="button">remove</button>
+        </div>
+        <div class="menu" id="wire-menu" role="group" aria-label="Selected wire" hidden>
+          <button id="say" type="button">word</button>
+          <button id="turn" type="button">turn around</button>
+          <button id="cut-wire" type="button">remove</button>
+        </div>
+        <button id="port" type="button" tabindex="-1" aria-label="Connect to another box" hidden></button>
+        <div class="tools" role="group" aria-label="Zoom">
+          <button id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+          <span id="level">100%</span>
+          <button id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 12 12"><path d="M1 6h10M6 1v10"/></svg></button>
+          <button id="fit" type="button" aria-label="Show the whole graph" title="show the whole graph"><svg viewBox="0 0 12 12"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="own-status" role="status"></span></p>
+    <p class="note"><span id="own-note">double-click a box to rename it.</span> nothing leaves your browser.</p>
+    <div class="take">
+      <div class="head"><h2 id="h-code">Use it in your app</h2>
+        <fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset>
+        <div class="actions"><button type="button" id="copy-link"><i class="icon arrow"></i><span role="status">copy link</span></button><button type="button" id="copy"><i class="icon graph"></i><span role="status">copy code</span></button></div>
+      </div>
+      <pre class="sample" id="made" tabindex="0" aria-label="The code for this graph"><code></code></pre>
+      <p class="note">the link holds the whole graph. it goes to nobody but the people you send it to.</p>
+    </div>
+    <div class="spell">
+      <h2>Write it as text</h2>
+      <dl class="terms">
+        <div><dt><code>build -&gt; test -&gt; ship</code></dt><dd>boxes with wires between them</dd></div>
+        <div><dt><code>test -&gt; build: failed</code></dt><dd>a word on the last wire of the line</dd></div>
+        <div><dt><code>checks: build, test</code></dt><dd>a group. a group can also be in another group</dd></div>
+        <div><dt><code>notes</code></dt><dd>a box on its own</dd></div>
+      </dl>
+      <h2>With the keyboard</h2>
+      <dl class="terms">
+        <div><dt>tab, then the arrow keys</dt><dd>go to the boxes, and from one to the next</dd></div>
+        <div><dt>enter</dt><dd>selects a box, and renames it when it is selected</dd></div>
+        <div><dt>delete</dt><dd>removes the selected box or wire</dd></div>
+        <div><dt>plus, minus, 0</dt><dd>zoom in, zoom out, and show everything</dd></div>
+      </dl>
+      <p class="note">each setting is explained in <a href="guide/options.html">every option</a>.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="changelog.html">changelog</a></li><li><a href="llms.txt">llms.txt</a></li></ul>
+</footer>
+</body>
+</html>

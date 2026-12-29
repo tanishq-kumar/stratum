@@ -373,7 +373,7 @@ for x in r.LESSONS:
     lesson(x)
 reference()
 text()
-places = ["", *(f"guide/{'' if i == 'index' else i + '.html'}" for i in ORDER), "models.html", "changelog.html"]
+places = ["", *(f"guide/{'' if i == 'index' else i + '.html'}" for i in ORDER), "playground.html", "models.html", "changelog.html"]
 day = re.search(r"<lastmod>(.*?)</lastmod>", (ROOT / "sitemap.xml").read_text())[1]
 (ROOT / "sitemap.xml").write_text(
     '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Stratum by Tanishq Kumar: https://tanishq.life/ and https://x.com/tanishqlife -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

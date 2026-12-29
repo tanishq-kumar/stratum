@@ -87,5 +87,6 @@ result["nodes"][0]["x"]
 - [TypeScript types](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/packages/js/src/index.d.ts): every option and result
 - [Changelog](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/CHANGELOG.md): every change
 - [Changelog with examples](https://tanishq-kumar.github.io/stratum/changelog.html): a support agent, a pull request, a sales pipeline and a dependency graph
-- [Live demo](https://tanishq-kumar.github.io/stratum/): stable edits, wire routing and a playground
+- [Live demo](https://tanishq-kumar.github.io/stratum/): stable edits, wire routing and a small playground
+- [Playground](https://tanishq-kumar.github.io/stratum/playground.html): draw a graph by hand or as text, with groups, edge labels, ports and line styles, and copy it as JavaScript, Python or Blood code
 - [Model graphs](https://tanishq-kumar.github.io/stratum/models.html): GPT-2, Llama 3, Mixtral, the 2017 Transformer, ResNet-50 and U-Net, laid out in the browser

@@ -86,3 +86,17 @@ export function swapped(before, after, vertical) {
   }
   return { pairs, ids };
 }
+
+/** The points along a curve that two points pull, without its ends. */
+export const bezier = (p) => Array.from({ length: 23 }, (_, i) => {
+  const t = (i + 1) / 24;
+  const u = 1 - t;
+  return [0, 1].map((k) => u ** 3 * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t ** 3 * p[3][k]);
+});
+/** With curved lines, two bends pull each edge from one end to the other. */
+export function curves(r) {
+  const nodes = byId(r);
+  for (const e of r.edges) {
+    if (e.bends.length === 2) e.bends = bezier([e.sourcePoint ?? middle(nodes.get(e.source)), ...e.bends, e.targetPoint ?? middle(nodes.get(e.target))]);
+  }
+}

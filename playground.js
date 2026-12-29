@@ -1,77 +1,21 @@
-import { layout } from "./packages/js/src/index.mjs";
+import { layout, layoutCompound } from "./packages/js/src/index.mjs";
+import { bezier, curves } from "./geometry.js";
+import { id, read, write } from "./graph-text.js";
+import { draw } from "./notes.js";
 import { explore } from "./explore.js";
 import { Stage } from "./stage.js";
 
 const $ = (s) => document.querySelector(s);
+const WIRES = ["ORTHOGONAL", "SPLINES", "POLYLINE"];
+const SPACE = { tight: [10, 18], normal: [20, 28], roomy: [40, 56] };
+const widthOf = (name) => Math.max(56, name.length * 8 + 24);
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 const SAMPLES = {
   attention: "embed -> query -> attend\nembed -> key -> attend\nembed -> value -> attend\nembed -> mask -> attend\nattend -> add\nembed -> add\nadd -> mlp -> logits\nadd -> logits",
   release: "commit -> build -> test -> publish\ncommit -> lint -> publish\nbuild -> sign -> publish\npublish -> npm\npublish -> pypi\npublish -> notes\ncommit -> notes",
+  shop: "browser -> api: https\napi -> auth -> redis\napi -> orders -> postgres\norders -> queue -> worker\nworker -> email: receipt\nworker -> worker: retry\nworker -> postgres\nservices: api, auth, orders, worker\ndata: postgres, redis, queue\ncloud: services, data",
+  ticket: "new -> in work: pick up\nin work -> testing: try it\ntesting -> in work: still broken\ntesting -> solved: works\nsolved -> new: it is back\nin work -> in work: retry",
 };
-
-/** A graph here is { nodes: [name], edges: [[from, to]] }. */
-function read(text) {
-  const nodes = new Set();
-  const edges = new Map();
-  text.split("\n").forEach((line, i) => {
-    if (!line.trim()) return;
-    const names = line.split("->").map((s) => s.trim());
-    if (names.some((s) => !s)) throw new Error(`line ${i + 1} needs a name on both sides of each arrow.`);
-    names.forEach((s) => nodes.add(s));
-    for (let k = 1; k < names.length; k++) edges.set(`${names[k - 1]}>${names[k]}`, [names[k - 1], names[k]]);
-  });
-  if (!nodes.size) throw new Error("type a line like: build -> test");
-  return { nodes: [...nodes], edges: [...edges.values()] };
-}
-
-/** The graph as text. Lines of `was`, the text so far, stay as they are. Only what changed is written again. */
-function write({ nodes, edges }, was = "") {
-  const key = (a, b) => `${a}>${b}`;
-  const now = new Set(edges.map((e) => key(...e)));
-  const split = (line) => line.split("->").map((n) => n.trim());
-  const pairs = (line) => line.slice(1).map((b, i) => key(line[i], b));
-  const old = new Set(was.split("\n").flatMap((line) => pairs(split(line))));
-  const lines = [];
-  for (const raw of was.split("\n")) {
-    const names = split(raw);
-    if (names.every((n) => nodes.includes(n)) && pairs(names).every((k) => now.has(k))) { lines.push(raw); continue; }
-    let line = [];
-    const end = () => { if (line.length > 1) lines.push(line.join(" -> ")); };
-    for (const n of names.filter((n) => nodes.includes(n))) {
-      const last = line.at(-1);
-      // A new box on this wire goes in here.
-      const mid = line.length && !now.has(key(last, n)) && nodes.find((m) => [key(last, m), key(m, n)].every((k) => now.has(k) && !old.has(k)));
-      if (mid) {
-        line.push(mid);
-        if ([...line, n].join(" -> ").length > 25) { end(); line = [mid]; }
-        line.push(n);
-      } else if (!line.length || now.has(key(last, n))) line.push(n);
-      else { end(); line = [n]; }
-    }
-    end();
-  }
-  const written = new Set(lines.flatMap((line) => pairs(split(line))));
-  const left = edges.filter((e) => !written.has(key(...e)));
-  // A new edge continues a line that ends where it starts, if it fits.
-  for (let i = 0; i < left.length; i++) {
-    const at = lines.findIndex((line) => split(line).at(-1) === left[i][0] && `${line} -> ${left[i][1]}`.length <= 25);
-    if (at >= 0) { lines[at] += ` -> ${left[i][1]}`; left.splice(i, 1); i = -1; }
-  }
-  while (left.length) {
-    const start = left.findIndex(([a]) => !left.some(([, b]) => b === a));
-    let [edge] = left.splice(Math.max(start, 0), 1);
-    const line = [...edge];
-    for (;;) {
-      const next = left.findIndex(([a]) => a === line.at(-1));
-      if (next < 0 || [...line, left[next][1]].join(" -> ").length > 25) break;
-      [edge] = left.splice(next, 1);
-      line.push(edge[1]);
-    }
-    lines.push(line.join(" -> "));
-  }
-  const used = new Set(lines.flatMap(split));
-  return [...lines, ...nodes.filter((n) => !used.has(n))].join("\n").trim();
-}
 
 /** 10,000 nodes in layers of changing width. Every seed gives another graph. */
 function tenThousand(seed) {
@@ -98,19 +42,23 @@ function tenThousand(seed) {
   return { nodes, edges: [...edges.values()] };
 }
 /** Keeps every box where it is, or where `at` puts it, and draws the wires again only where a box moved. */
-function hold({ nodes, edges }, last, at, down, view) {
+function hold({ nodes, edges, labels, groups }, last, at, { down, style, redo, view }) {
   const old = new Map(last.nodes.map((n) => [n.id, n]));
   const put = new Map();
   let box = last.box;
   for (const id of nodes) {
-    const size = { width: Math.max(56, id.length * 8 + 24), height: 32 };
-    if (old.has(id)) put.set(id, { ...old.get(id), ...size, ...at[id] });
+    const size = { width: widthOf(id), height: 32 };
+    if (old.has(id)) {
+      const n = { ...old.get(id), ...size, ...at[id], parentId: undefined };
+      if (n.ports) n.ports = redo ? undefined : n.ports.map((p) => ({ ...p, x: p.x + n.x - old.get(id).x, y: p.y + n.y - old.get(id).y }));
+      put.set(id, n);
+    }
     else if (at[id]) put.set(id, { id, ...size, ...at[id] });
   }
   for (const id of nodes) {
     if (put.has(id)) continue;
     // A new box without a place goes after the box that leads to it, where there is room.
-    const n = { id, width: Math.max(56, id.length * 8 + 24), height: 32 };
+    const n = { id, width: widthOf(id), height: 32 };
     const from = put.get(edges.find((e) => e[1] === id && put.has(e[0]))?.[0]);
     const to = put.get(edges.find((e) => e[0] === id && put.has(e[1]))?.[1]);
     const near = from ?? to;
@@ -127,23 +75,55 @@ function hold({ nodes, edges }, last, at, down, view) {
       box = [-most((o) => -o.x), -most((o) => -o.y), most((o) => o.x + o.width), most((o) => o.y + o.height)];
     }
   }
+  // A group goes around what is in it. Groups in groups come first.
+  const round = new Map();
+  const wrap = (group) => {
+    const all = groups.get(group).map((m) => (groups.has(m) ? round.get(m) ?? wrap(m) : put.get(m)));
+    const [x, y] = [Math.min(...all.map((o) => o.x)) - 24, Math.min(...all.map((o) => o.y)) - 52];
+    const n = { id: group, x, y, width: Math.max(...all.map((o) => o.x + o.width)) + 24 - x, height: Math.max(...all.map((o) => o.y + o.height)) + 24 - y };
+    round.set(group, n);
+    return n;
+  };
+  for (const group of groups.keys()) if (!round.has(group)) wrap(group);
+  for (const [group, members] of groups) for (const m of members) (round.get(m) ?? put.get(m)).parentId = group;
   const same = (id) => { const [a, b] = [old.get(id), put.get(id)]; return a && a.x === b.x && a.y === b.y && a.width === b.width; };
   const wires = new Map(last.edges.map((e) => [e.id, e]));
   return {
-    byHand: true, box, nodes: [...put.values()],
+    byHand: true, box, nodes: [...[...round.values()].reverse(), ...put.values()],
     edges: edges.map(([a, b]) => {
-      const kept = wires.get(`${a}>${b}`);
-      return kept && same(a) && same(b) ? kept : { id: `${a}>${b}`, source: a, target: b, ...elbow(put.get(a), put.get(b), down) };
+      const key = `${a}>${b}`;
+      const kept = wires.get(key);
+      const label = labels.get(key);
+      if (!redo && kept && same(a) && same(b) && (kept.label ?? "") === (label ?? "")) return kept;
+      const port = (n, end) => { const p = n.ports?.find((p) => p.id === `${key}${end}`); return p && (down ? p.x - n.x : p.y - n.y); };
+      const [from, to] = [put.get(a), put.get(b)];
+      const e = { id: key, source: a, target: b, label, ...elbow(from, to, down, style, port(from, "/s"), port(to, "/t")) };
+      if (label) { const [cx, cy] = half([e.sourcePoint, ...e.bends, e.targetPoint]); e.labelPosition = { cx, cy }; }
+      return e;
     }),
   };
 }
-/** A wire with square corners from one box to another. It goes around both when the second is behind the first. */
-function elbow(a, b, down) {
+/** The point in the middle of a path. */
+function half(path) {
+  const len = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+  let left = len.reduce((a, b) => a + b, 0) / 2;
+  for (let i = 0; i < len.length; i++) {
+    if (left <= len[i] && len[i]) return [0, 1].map((k) => path[i][k] + ((path[i + 1][k] - path[i][k]) * left) / len[i]);
+    left -= len[i];
+  }
+  return path[0];
+}
+/** A wire from one box to another. With square corners it goes around both when the second is behind the first. */
+function elbow(a, b, down, style, out, into) {
   const turn = (n) => (down ? { x: n.y, y: n.x, w: n.height, h: n.width } : { x: n.x, y: n.y, w: n.width, h: n.height });
   const [s, t] = [turn(a), turn(b)];
-  const [x0, y0, x1, y1] = [s.x + s.w, s.y + s.h / 2, t.x, t.y + t.h / 2];
+  const [x0, y0, x1, y1] = [s.x + s.w, s.y + (out ?? s.h / 2), t.x, t.y + (into ?? t.h / 2)];
   let bends;
-  if (x1 - x0 >= 20) bends = Math.abs(y1 - y0) < 1 ? [] : [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1]];
+  if (style === "POLYLINE" && a !== b) bends = [];
+  else if (style === "SPLINES" && a !== b) {
+    const k = Math.max(24, Math.abs(x1 - x0) / 2);
+    bends = bezier([[x0, y0], [x0 + k, y0], [x1 - k, y1], [x1, y1]]);
+  } else if (x1 - x0 >= 20) bends = Math.abs(y1 - y0) < 1 ? [] : [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1]];
   else {
     const apart = t.y > s.y + s.h + 12 ? (s.y + s.h + t.y) / 2 : s.y > t.y + t.h + 12 ? (t.y + t.h + s.y) / 2 : Math.max(s.y + s.h, t.y + t.h) + 14;
     bends = [[x0 + 14, y0], [x0 + 14, apart], [x1 - 14, apart], [x1 - 14, y1]];
@@ -182,7 +162,8 @@ function follow(e, { move, drop, end }) {
   addEventListener("keydown", (ev) => { if (ev.key === "Escape") done(); }, options);
 }
 
-export function playground(narrow, OPTIONS) {
+/** Starts the playground. `onchange` is called after every change. */
+export function playground(narrow, OPTIONS, onchange) {
   const stage = new Stage($("#own"), { grid: 24, foot: 48 });
   const { root } = stage;
   const text = $("#graph");
@@ -194,9 +175,16 @@ export function playground(narrow, OPTIONS) {
   const ink = $("#ink-text");
   const free = $("#free"); // on: boxes stay where they are put
   const tidy = $("#tidy");
+  const wireMenu = $("#wire-menu");
+  const knobs = document.querySelectorAll("[data-knob]"); // only on the page of the playground
+  const knob = { direction: null, wires: "ORTHOGONAL", space: "normal", ends: "shared" };
+  const down = () => (knob.direction ? knob.direction === "DOWN" : narrow.matches);
   let graph = null; // null while the 10,000 nodes are on show
   let shown = null;
   let picked = null;
+  let wire = null; // the selected wire
+  let many = null; // the 10,000 nodes
+  let asked = null; // what the layout was called with
   let over = null;
   let linking = null; // the box a new wire starts from, after a click on its dot
   let active = null; // the box that the Tab key goes to
@@ -205,40 +193,66 @@ export function playground(narrow, OPTIONS) {
 
   const place = (e) => { const r = root.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const within = ([x, y]) => x >= 0 && y >= 0 && x <= stage.w && y <= stage.h;
-  const id = ([a, b]) => `${a}>${b}`;
 
   // Laying out and showing.
 
-  function run(nodes, edges, previous) {
-    const options = { ...OPTIONS, direction: narrow.matches ? "DOWN" : "RIGHT", previous };
-    let r = layout(nodes, edges, options);
+  const count = (n, m) => `${plural(n, "node")}, ${plural(m, "edge")}`;
+  /** What the layout gets: groups, boxes and wires, with a port for every wire if they are apart. */
+  function ask({ nodes, edges, labels, groups }) {
+    const owner = new Map([...groups].flatMap(([g, members]) => members.map((m) => [m, g])));
+    return {
+      nodes: [...[...groups.keys()].map((g) => ({ id: g, parentId: owner.get(g) })), ...nodes.map((n) => ({ id: n, parentId: owner.get(n), width: widthOf(n), height: 32 }))],
+      edges: edges.map((e) => { const label = labels.get(id(e)); return { id: id(e), source: e[0], target: e[1], ...(label ? { label } : {}) }; }),
+    };
+  }
+  /** Gives every wire its own place on its boxes, in the order in which the other ends lie. */
+  function apart({ nodes, edges }, options) {
+    const at = new Map((nodes.some((n) => n.parentId) ? layoutCompound : layout)(nodes, edges, options).nodes.map((n) => [n.id, options.direction === "DOWN" ? n.x + n.width / 2 : n.y + n.height / 2]));
+    const [out, into] = options.direction === "DOWN" ? ["SOUTH", "NORTH"] : ["EAST", "WEST"];
+    const side = (n, mine, other, end, side) => edges.filter((e) => e[mine] === n.id).sort((a, b) => at.get(a[other]) - at.get(b[other])).map((e) => ({ id: `${e.id}${end}`, side }));
+    return {
+      nodes: nodes.map((n) => { const ports = [...side(n, "source", "target", "/s", out), ...side(n, "target", "source", "/t", into)]; return ports.length ? { ...n, ports } : n; }),
+      edges: edges.map((e) => ({ ...e, sourcePort: `${e.id}/s`, targetPort: `${e.id}/t` })),
+    };
+  }
+  function run(graph, previous) {
+    const [spacingNodeNode, spacingBetweenLayers] = SPACE[knob.space];
+    const options = { ...OPTIONS, direction: down() ? "DOWN" : "RIGHT", spacingNodeNode, spacingBetweenLayers, edgeRouting: knob.wires };
+    if (knob.ends === "apart" && graph.nodes.length < 1000) graph = apart(graph, options);
+    const { nodes, edges } = graph;
+    const nested = nodes.some((n) => n.parentId);
+    asked = { nodes, edges, options };
+    // The engine places groups anew every time, so there `previous` has no use.
+    const call = nested ? () => layoutCompound(nodes, edges, options) : () => layout(nodes, edges, { ...options, previous });
+    let r = call();
     // Browsers round their clocks, so time many runs together.
     let runs = 0;
     const t0 = performance.now();
     let t1 = t0;
-    while (runs < 5 || (t1 - t0 < 40 && runs < 5000)) { r = layout(nodes, edges, options); runs++; t1 = performance.now(); }
+    while (runs < 5 || (t1 - t0 < 40 && runs < 5000)) { r = call(); runs++; t1 = performance.now(); }
     const ms = (t1 - t0) / runs;
     $("#ms").textContent = `${ms < 0.01 ? "<0.01" : ms < 10 ? ms.toFixed(2) : ms.toFixed(0)} ms`;
-    message.textContent = `${plural(nodes.length, "node")}, ${plural(edges.length, "edge")}. layout only, average of ${plural(runs, "run")} in this browser.`;
+    r.nodes.forEach((n, i) => { n.parentId = nodes[i].parentId; });
+    r.edges.forEach((e, i) => { e.label = edges[i].label; });
+    if (knob.wires === "SPLINES") curves(r);
+    message.textContent = `${count(nodes.length - new Set(nodes.map((n) => n.parentId).filter(Boolean)).size, edges.length)}. layout only, average of ${plural(runs, "run")} in this browser.`;
     return r;
   }
   /** Shows a graph. Boxes keep their order from `previous`, the last layout. In free mode they keep their places. */
-  function show(next, previous, say, { at = {}, relayout = !free.checked } = {}) {
+  function show(next, previous, say, { at = {}, relayout = !free.checked, redo = false } = {}) {
     const focused = stage.labels.contains(document.activeElement);
     graph = next;
+    many = null;
     picked = next.nodes.includes(picked) ? picked : null;
+    wire = next.edges.some((e) => id(e) === wire) ? wire : null;
     over = linking = stage.hover = null;
-    stage.down = narrow.matches;
+    stage.down = down();
     if (previous && !relayout) {
-      shown = hold(next, previous, at, stage.down, [...stage.spot(0, 0), ...stage.spot(stage.w, stage.h)]);
+      shown = hold(next, previous, at, { down: down(), style: knob.wires, redo, view: [...stage.spot(0, 0), ...stage.spot(stage.w, stage.h)] });
       $("#ms").textContent = "by hand";
-      message.textContent = `${plural(next.nodes.length, "node")}, ${plural(next.edges.length, "edge")}. press auto layout to tidy up.`;
-    } else shown = run(
-      next.nodes.map((n) => ({ id: n, width: Math.max(56, n.length * 8 + 24), height: 32 })),
-      next.edges.map((e) => ({ id: id(e), source: e[0], target: e[1] })),
-      previous,
-    );
-    stage.show(shown, { box: shown.box });
+      message.textContent = `${count(next.nodes.length, next.edges.length)}. press auto layout to tidy up.`;
+    } else shown = run(ask(next), previous);
+    paper(shown, { box: shown.box });
     shown.box = stage.next.box;
     mark();
     if (say) message.textContent = `${say} ${message.textContent}`;
@@ -246,13 +260,21 @@ export function playground(narrow, OPTIONS) {
     controls();
     if (focused) focus();
   }
-  function big() {
-    remember();
-    const g = tenThousand(1 + Math.floor(Math.random() * 1e9));
-    graph = shown = picked = over = linking = stage.hover = null;
-    text.value = "";
-    text.removeAttribute("aria-invalid");
-    stage.show(run(g.nodes, g.edges));
+  /** A layout on the stage, with its words and ports. */
+  function paper(r, more) {
+    draw(stage, r, { down: down(), ...more });
+    const place = stage.onbuild;
+    stage.onbuild = () => { place(); ports(); };
+  }
+  function big(again) {
+    if (!again) {
+      remember();
+      many = tenThousand(1 + Math.floor(Math.random() * 1e9));
+      graph = shown = picked = wire = over = linking = stage.hover = null;
+      text.value = "";
+      text.removeAttribute("aria-invalid");
+    }
+    paper(run(many));
     controls();
   }
   function controls() {
@@ -263,18 +285,21 @@ export function playground(narrow, OPTIONS) {
     tidy.disabled = !shown?.byHand;
     $("#own-hint").textContent = !graph ? "drag to move, zoom in to read the numbers."
       : linking ? `click a smoking box to connect ${linking}.`
+      : wire ? `${wire.replace(">", " leads to ")}.`
       : picked ? `drag the dot on ${picked} to connect it.` : free.checked ? "boxes stay where you put them." : "drag a box in, or drop it on a wire.";
     $(".tray").classList.toggle("off", !graph);
-    $("#own-note").textContent = graph ? "double-click a box to rename it." : "to edit again, press undo or pick another example.";
+    $("#own-note").textContent = graph ? (knob.wires === "ORTHOGONAL" ? "double-click a box to rename it." : "curved and straight wires can cross a box. square wires go around.") : "to edit again, press undo or pick another example.";
     text.placeholder = graph ? "build -> test" : "type to start your own:\nbuild -> test";
     for (const [k, v] of [["role", "listbox"], ["aria-label", "Boxes"]]) if (graph) stage.labels.setAttribute(k, v); else stage.labels.removeAttribute(k);
     root.classList.toggle("editing", !!graph);
     paint();
     ports();
+    onchange?.();
   }
   /** Colours the text: arrows in red, and the selected box as a stamp. */
   function paint() {
-    ink.replaceChildren(...text.value.split(/(->|\n)/).flatMap((part) => {
+    ink.replaceChildren(...text.value.split(/(->|\n|:(?=\s)|,)/).flatMap((part) => {
+      if (part === ":" || part === ",") return Object.assign(document.createElement("s"), { textContent: part });
       if (part === "->") return Object.assign(document.createElement("i"), { textContent: part });
       const name = part.trim();
       if (!picked || name !== picked) return part;
@@ -286,16 +311,20 @@ export function playground(narrow, OPTIONS) {
   /** Stamps the selected box and lights its wires. */
   function mark(target = null) {
     if (!graph) return;
-    stage.point({ node: picked, target, edges: graph.edges.filter((e) => e.includes(picked)).map(id) });
+    stage.point({ node: picked, target, edges: wire ? [wire] : graph.edges.filter((e) => e.includes(picked)).map(id) });
     active = picked ?? (graph.nodes.includes(active) ? active : graph.nodes[0]);
     for (const [name, el] of stage.tags) {
+      if (graph.groups.has(name)) { for (const a of ["role", "tabindex", "aria-selected", "aria-label"]) el.removeAttribute(a); el.setAttribute("aria-hidden", "true"); continue; }
+      el.removeAttribute("aria-hidden");
       const to = graph.edges.filter((e) => e[0] === name).map((e) => e[1]);
       el.setAttribute("role", "option");
       el.tabIndex = name === active ? 0 : -1;
       el.setAttribute("aria-selected", String(name === picked));
-      el.setAttribute("aria-label", to.length ? `${name}, leads to ${to.join(", ")}` : name);
+      el.setAttribute("aria-label", `${name}${of(name) ? `, in ${of(name)}` : ""}${to.length ? `, leads to ${to.join(", ")}` : ""}`);
     }
   }
+  /** The group a box is in. */
+  const of = (name) => [...graph.groups].find(([, members]) => members.includes(name))?.[0];
   const focus = (name = active) => stage.tags.get(name)?.focus({ preventScroll: true });
 
   // Editing.
@@ -304,31 +333,51 @@ export function playground(narrow, OPTIONS) {
   function edit(next, { previous = shown, say, at, relayout, was = text.value } = {}) {
     remember();
     for (const s of samples) s.checked = false;
-    text.value = write(next, was);
+    // Words need their wire, and groups need something in them.
+    const wires = new Set(next.edges.map(id));
+    next = { labels: graph.labels, groups: graph.groups, ...next };
+    next.labels = new Map([...next.labels].filter(([k]) => wires.has(k)));
+    for (let size = -1; size !== next.groups.size;) {
+      size = next.groups.size;
+      next.groups = new Map([...next.groups].map(([g, members]) => [g, members.filter((m) => next.nodes.includes(m) || next.groups.has(m))]).filter(([, members]) => members.length));
+    }
+    text.value = write(next, was, knobs.length ? 34 : 25);
     show(next, previous, say, { at, relayout });
   }
   function fresh(name) {
     let out = name;
-    for (let i = 2; graph.nodes.includes(out); i++) out = `${name} ${i}`;
+    for (let i = 2; graph.nodes.includes(out) || graph.groups.has(out); i++) out = `${name} ${i}`;
     return out;
   }
   const has = (e) => graph.edges.some((o) => id(o) === id(e));
   const link = (edges, ...more) => [...edges, ...more.filter((e) => e[0] !== e[1] && !edges.some((o) => id(o) === id(e)))];
   /** Adds a new box on an edge, after a box, or on its own. */
-  function add(kind, { edge, after, at: spot }) {
+  function add(kind, { edge, after, at: spot, group }) {
     const name = fresh(kind);
     const at = spot ? { [name]: { x: spot[0], y: spot[1] } } : {};
     const nodes = [...graph.nodes, name];
+    const ends = edge && graph.edges.find((e) => id(e) === edge);
+    // A box that comes after another one goes in the same group.
+    const home = group ?? (after ? of(after) : ends && of(ends[0]) === of(ends[1]) ? of(ends[0]) : undefined);
+    const groups = moveTo(graph.groups, name, home);
     picked = name;
+    wire = null;
     if (edge) {
-      const [a, b] = graph.edges.find((e) => id(e) === edge);
-      edit({ nodes, edges: link(graph.edges.filter((e) => id(e) !== edge), [a, name], [name, b]) }, { at, say: `${name} is between ${a} and ${b}.` });
-    } else edit({ nodes, edges: after ? link(graph.edges, [after, name]) : graph.edges }, { at, say: after ? `${name} is after ${after}.` : `${name} is in.` });
+      const [a, b] = ends;
+      const labels = new Map([...graph.labels].map(([k, v]) => [k === edge ? id([a, name]) : k, v]));
+      edit({ nodes, groups, labels, edges: link(graph.edges.filter((e) => id(e) !== edge), [a, name], [name, b]) }, { at, say: `${name} is between ${a} and ${b}.` });
+    } else edit({ nodes, groups, edges: after ? link(graph.edges, [after, name]) : graph.edges }, { at, say: after ? `${name} is after ${after}.` : home ? `${name} is in ${home}.` : `${name} is in.` });
+  }
+  /** The groups after a box moves to another one, or out of all. */
+  function moveTo(groups, name, to) {
+    const out = new Map([...groups].map(([g, members]) => [g, members.filter((m) => m !== name)]));
+    if (to) out.set(to, [...(out.get(to) ?? []), name]);
+    return out;
   }
   function connect(a, b) {
     if (a === b) return;
     if (has([a, b])) { // nothing to add, so everything goes back to where it was
-      stage.show(shown, { box: shown.box });
+      paper(shown, { box: shown.box });
       mark();
       controls();
       message.textContent = `${a} already leads to ${b}.`;
@@ -337,6 +386,11 @@ export function playground(narrow, OPTIONS) {
     edit({ ...graph, edges: link(graph.edges, [a, b]) }, { say: `${a} leads to ${b}.` });
   }
   function remove() {
+    if (wire) {
+      const [a, b] = graph.edges.find((e) => id(e) === wire);
+      edit({ ...graph, edges: graph.edges.filter((e) => id(e) !== wire) }, { say: `${a} no longer leads to ${b}.` });
+      return;
+    }
     if (!picked) return;
     if (graph.nodes.length === 1) { message.textContent = "keep at least one box."; return; }
     const name = picked;
@@ -344,36 +398,90 @@ export function playground(narrow, OPTIONS) {
     const into = graph.edges.filter((e) => e[1] === name).map((e) => e[0]);
     const out = graph.edges.filter((e) => e[0] === name).map((e) => e[1]);
     const joined = into.length === 1 || out.length === 1 ? into.flatMap((a) => out.map((b) => [a, b])) : [];
-    edit({ nodes: graph.nodes.filter((n) => n !== name), edges: link(graph.edges.filter((e) => !e.includes(name)), ...joined) }, { say: `${name} is out.` });
+    edit({ ...graph, nodes: graph.nodes.filter((n) => n !== name), edges: link(graph.edges.filter((e) => !e.includes(name)), ...joined) }, { say: `${name} is out.` });
   }
-  function rename() {
-    const n = picked && stage.next.nodes.get(picked);
-    if (!n) return;
-    const from = picked;
+  /** A field on the graph for one name. */
+  function field(value, label, [x, y, width, height], done) {
     const input = document.createElement("input");
+    const box = picked;
     input.className = "rename";
-    input.value = from;
-    input.setAttribute("aria-label", `New name for ${from}`);
-    Object.assign(input.style, { left: `${n.x * stage.s + stage.ox - 6}px`, top: `${n.y * stage.s + stage.oy}px`, width: `${Math.max(n.width * stage.s + 12, 120)}px`, height: `${n.height * stage.s}px` });
+    input.value = value;
+    input.placeholder = label;
+    input.setAttribute("aria-label", label);
+    const w = Math.max(width * stage.s + 12, 150);
+    Object.assign(input.style, { left: `${Math.min(Math.max(x * stage.s + stage.ox - 6, 4), stage.w - w - 4)}px`, top: `${y * stage.s + stage.oy}px`, width: `${w}px`, height: `${Math.max(height * stage.s, 28)}px` });
     let open = true;
     const close = (keep, back) => {
       if (!open) return;
       open = false;
       const to = input.value.replaceAll("->", " ").replace(/\s+/g, " ").trim();
       input.remove();
-      if (back) focus(from);
-      if (!keep || !to || to === from) return;
-      if (graph.nodes.includes(to)) { message.textContent = `there is already a box called ${to}.`; return; }
-      const swap = (s) => (s === from ? to : s);
-      picked = to;
-      edit({ nodes: graph.nodes.map(swap), edges: graph.edges.map((e) => e.map(swap)) }, { previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })), edges: shown.edges.map((o) => ({ ...o, id: id([swap(o.source), swap(o.target)]), source: swap(o.source), target: swap(o.target) })) }, was: text.value.split("\n").map((line) => line.split("->").map((n) => (n.trim() === from ? n.replace(from, () => to) : n)).join("->")).join("\n"), say: `${from} is now ${to}.` });
+      if (back) if (box) focus(box); else root.focus({ preventScroll: true });
+      if (keep && to !== value) done(to);
     };
     input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") close(true, true); if (e.key === "Escape") close(false, true); });
     input.addEventListener("blur", () => close(true));
     root.append(input);
     input.select();
+    input.focus();
   }
-  function pick(name) { picked = name; linking = null; stage.drag(); mark(); controls(); }
+  const around = (n) => [n.x, n.y, n.width, n.height];
+  /** Names can not have a colon with a space, or a comma, because the text uses them. */
+  const plain = (name) => name.replace(/,|:(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+  function rename() {
+    const from = picked;
+    if (!from) return;
+    field(from, `New name for ${from}`, around(node(from)), (name) => {
+      const to = plain(name);
+      if (!to || to === from) return;
+      if (graph.nodes.includes(to) || graph.groups.has(to)) { message.textContent = `there is already a ${graph.groups.has(to) ? "group" : "box"} called ${to}.`; return; }
+      const swap = (s) => (s === from ? to : s);
+      const edges = graph.edges.map((e) => e.map(swap));
+      const labels = new Map(graph.edges.flatMap((e, i) => (graph.labels.has(id(e)) ? [[id(edges[i]), graph.labels.get(id(e))]] : [])));
+      const groups = new Map([...graph.groups].map(([g, members]) => [g, members.map(swap)]));
+      const was = text.value.split("\n").map((line) => line.split(/(->|:(?=\s|$)|,)/).map((n, i, all) => (n.trim() === from && !(all[i - 1] === ":" && line.includes("->")) ? n.replace(from, () => to) : n)).join("")).join("\n");
+      picked = to;
+      edit({ nodes: graph.nodes.map(swap), edges, labels, groups }, { was, previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })), edges: shown.edges.map((o) => ({ ...o, id: id([swap(o.source), swap(o.target)]), source: swap(o.source), target: swap(o.target) })) }, say: `${from} is now ${to}.` });
+    });
+  }
+  function regroup() {
+    const name = picked;
+    const now = of(name) ?? "";
+    field(now, now ? "Empty takes it out" : "Name of the group", around(node(name)), (group) => {
+      const to = plain(group);
+      if (graph.nodes.includes(to)) { message.textContent = `${to} is a box, so a group can not have that name.`; return; }
+      if (name.includes(",")) { message.textContent = "a box in a group can not have a comma in its name."; return; }
+      picked = name;
+      edit({ ...graph, groups: moveTo(graph.groups, name, to) }, { say: to ? `${name} is in ${to}.` : `${name} is out of ${now}.` });
+    });
+  }
+  function relabel() {
+    const key = wire;
+    const [cx, cy] = middle(key);
+    field(graph.labels.get(key) ?? "", "Word on this wire", [cx - 75 / stage.s, cy - 14 / stage.s, 0, 0], (word) => {
+      const labels = new Map(graph.labels);
+      if (word) labels.set(key, word); else labels.delete(key);
+      wire = key;
+      edit({ ...graph, labels }, { say: word ? `the wire says ${word}.` : "the word is gone." });
+    });
+  }
+  function turn() {
+    const [a, b] = graph.edges.find((e) => id(e) === wire);
+    if (has([b, a])) { message.textContent = `${b} already leads to ${a}.`; return; }
+    const labels = new Map([...graph.labels].map(([k, v]) => [k === wire ? id([b, a]) : k, v]));
+    const edges = graph.edges.map((e) => (id(e) === wire ? [b, a] : e));
+    wire = id([b, a]);
+    edit({ ...graph, edges, labels }, { say: `now ${b} leads to ${a}.` });
+  }
+  /** The wire of the word at a place of the stage. */
+  const wordAt = (px, py) => {
+    const [x, y] = stage.spot(px, py);
+    return shown.edges.find(({ label, labelPosition: at }) => at && Math.abs(x - at.cx) < label.length * 3.6 + 8 && Math.abs(y - at.cy) < 11)?.id;
+  };
+  /** The middle of a wire on the stage. */
+  const middle = (key) => { const e = shown.edges.find((e) => e.id === key); return e.labelPosition ? [e.labelPosition.cx, e.labelPosition.cy] : half(stage.next.edges.get(key).path); };
+  function pick(name) { picked = name; wire = null; linking = null; stage.drag(); mark(); controls(); }
+  function pickWire(key) { pick(null); wire = key; mark(); controls(); }
   /** Ends the wire that was started, on a box. */
   function finish(to) {
     picked = linking;
@@ -385,11 +493,17 @@ export function playground(narrow, OPTIONS) {
   // Dragging.
 
   const node = (name) => stage.next.nodes.get(name);
+  const boxes = () => graph.nodes.map(node);
+  /** The smallest group at a place of the stage. */
+  const room = (p) => {
+    const [x, y] = stage.spot(...p);
+    return [...graph.groups.keys()].map(node).filter((n) => x >= n.x && y >= n.y && x <= n.x + n.width && y <= n.y + n.height).sort((a, b) => a.width * a.height - b.width * b.height)[0]?.id;
+  };
   /** The box at a place of the stage, or the closest one just beside it. */
   const nearby = (p) => {
     const [x, y] = stage.spot(...p);
     let [best, least] = [null, Math.min(14 / stage.s, 9)]; // less than half of the space between layers
-    for (const n of stage.next.nodes.values()) {
+    for (const n of boxes()) {
       const d = Math.hypot(Math.max(n.x - x, 0, x - n.x - n.width), Math.max(n.y - y, 0, y - n.y - n.height));
       if (d <= 0) return n.id;
       if (d < least) [best, least] = [n.id, d];
@@ -402,7 +516,7 @@ export function playground(narrow, OPTIONS) {
   /** A box on its way to a new place: a new one from the tray, or one of the graph. */
   function carry(e, name, { self, drop, tap }) {
     const from = [e.clientX, e.clientY];
-    const box = self ? node(self) : { width: Math.max(56, name.length * 8 + 24), height: 32 };
+    const box = self ? node(self) : { width: widthOf(name), height: 32 };
     const start = self ? stage.spot(...place(e)) : null;
     const grip = self ? [start[0] - box.x, start[1] - box.y] : [box.width / 2, box.height / 2];
     let ghost = null;
@@ -417,7 +531,9 @@ export function playground(narrow, OPTIONS) {
       // Just beside a box is meant for the box, not for one of its wires.
       const close = self && ends ? nearby(p) : null;
       if (close && close !== self && ends.includes(close)) return { p, node: close, edge: null };
-      return { p, node: to === self ? null : to, edge: ends?.includes(self) ? null : edge };
+      const goal = { p, node: to === self ? null : to, edge: ends?.includes(self) ? null : edge };
+      if (!goal.node && !goal.edge) goal.group = room(p);
+      return goal;
     };
     follow(e, {
       move(ev) {
@@ -425,7 +541,7 @@ export function playground(narrow, OPTIONS) {
           if (Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 5) return;
           moving = true;
           root.classList.add("carrying");
-          if (self) { picked = self; paint(); }
+          if (self) { picked = self; wire = null; paint(); }
           else {
             ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: name });
             document.body.append(ghost);
@@ -455,7 +571,7 @@ export function playground(narrow, OPTIONS) {
         }
         stage.point({ node: self, target: goal?.node });
         stage.drag(live, smoke);
-        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? (has([self, goal.node]) ? `${self} already leads to ${goal.node}.` : `let go to connect ${self} to ${goal.node}.`) : `let go to add it after ${goal.node}.`) : self ? (free.checked ? "let go to leave it here." : "let go to move it here.") : goal ? "let go to add it on its own." : "drag it over the graph.";
+        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? (has([self, goal.node]) ? `${self} already leads to ${goal.node}.` : `let go to connect ${self} to ${goal.node}.`) : `let go to add it after ${goal.node}.`) : self ? (free.checked ? "let go to leave it here." : goal && goal.group !== of(self) ? (goal.group ? `let go to put it in ${goal.group}.` : `let go to take it out of ${of(self)}.`) : graph.groups.size ? "with groups, the layout picks the place. free move turns that off." : "let go to move it here.") : goal ? (goal.group ? `let go to add it to ${goal.group}.` : "let go to add it on its own.") : "drag it over the graph.";
         $("#own-hint").textContent = hint;
         ports();
       },
@@ -463,7 +579,7 @@ export function playground(narrow, OPTIONS) {
         if (!moving) { tap(); return; }
         const goal = aim(ev);
         if (goal) drop({ ...goal, at: [stage.spot(...goal.p)[0] - grip[0], stage.spot(...goal.p)[1] - grip[1]] });
-        else if (self) stage.show(shown, { box: shown.box });
+        else if (self) paper(shown, { box: shown.box });
       },
       end() {
         ghost?.remove();
@@ -479,7 +595,7 @@ export function playground(narrow, OPTIONS) {
     c.addEventListener("pointerdown", (e) => {
       if (e.button || c.disabled) return;
       c.releasePointerCapture?.(e.pointerId);
-      carry(e, kind, { drop: ({ node: after, edge, at }) => add(kind, { edge, after, at: after ? null : at }), tap: () => {} });
+      carry(e, kind, { drop: ({ node: after, edge, at, group }) => add(kind, { edge, after, group, at: after ? null : at }), tap: () => {} });
     });
     // A click, or Enter on the keyboard, adds the box after the selected one.
     let dragged = false;
@@ -487,7 +603,7 @@ export function playground(narrow, OPTIONS) {
     c.addEventListener("click", () => { if (!dragged) add(kind, { after: picked }); });
   }
   const grab = (e, x, y) => {
-    if (e.target === port || e.target.closest(".menu, .rename")) return true;
+    if (e.target === port || e.target.closest(".menu, .rename, .tools")) return true;
     if (!graph || e.button) return false;
     const n = stage.at(x, y);
     if (!n) return false;
@@ -495,12 +611,19 @@ export function playground(narrow, OPTIONS) {
     carry(e, n.id, {
       self: n.id,
       tap: () => pick(picked === n.id ? null : n.id),
-      drop({ at, node: to, edge }) {
+      drop({ at, node: to, edge, group }) {
         if (to) { picked = n.id; connect(n.id, to); return; }
         if (edge) {
           const [a, b] = graph.edges.find((o) => id(o) === edge);
           picked = n.id;
           edit({ ...graph, edges: link(graph.edges.filter((o) => id(o) !== edge), [a, n.id], [n.id, b]) }, { say: `${n.id} is between ${a} and ${b}.` });
+          return;
+        }
+        if (!free.checked && graph.groups.size) {
+          const from = of(n.id);
+          if (from === group) { paper(shown, { box: shown.box }); return; }
+          picked = n.id;
+          edit({ ...graph, groups: moveTo(graph.groups, n.id, group) }, { say: group ? `${n.id} is in ${group}.` : `${n.id} is out of ${from}.` });
           return;
         }
         // The layout takes the new place from `previous`, and moves the rest around it.
@@ -520,7 +643,16 @@ export function playground(narrow, OPTIONS) {
     if (n) {
       const [x, y] = stage.ends(n).from;
       port.dataset.of = n.id;
+      port.classList.toggle("down", stage.down);
       port.style.transform = `translate(${x * stage.s + stage.ox}px, ${y * stage.s + stage.oy}px) translate(-50%, -50%)`;
+    }
+    $("#own .notes").classList.toggle("away", busy);
+    const at = graph && !busy && wire && stage.next?.edges.has(wire) ? middle(wire) : null;
+    wireMenu.hidden = !at;
+    if (at) {
+      const [w, h] = [wireMenu.offsetWidth, wireMenu.offsetHeight];
+      const y = at[1] * stage.s + stage.oy;
+      wireMenu.style.transform = `translate(${Math.min(Math.max(at[0] * stage.s + stage.ox - w / 2, 6), stage.w - w - 6)}px, ${y - h - 16 < 6 ? y + 16 : y - h - 16}px)`;
     }
     const m = graph && !busy && !linking && picked && stage.next?.nodes.get(picked);
     menu.hidden = !m;
@@ -538,7 +670,6 @@ export function playground(narrow, OPTIONS) {
     const x = Math.min(Math.max((m.x + m.width / 2) * stage.s + stage.ox - w / 2, 6), stage.w - w - 6);
     menu.style.transform = `translate(${x}px, ${covers(x, above) <= covers(x, below) ? above : below}px)`;
   }
-  stage.onbuild = ports;
   root.addEventListener("pointermove", (e) => {
     if (!graph || e.buttons || e.pointerType !== "mouse" || e.target === port || e.target.closest(".menu")) return;
     const p = place(e);
@@ -590,7 +721,7 @@ export function playground(narrow, OPTIONS) {
     });
   });
 
-  explore(stage, { grab, ontap: () => { if (graph) pick(null); } });
+  explore(stage, { grab, ontap: (x, y) => { if (!graph) return; const key = linking ? null : wordAt(x, y) ?? stage.wireAt(x, y, narrow.matches ? 14 : 9); if (key && key !== wire) pickWire(key); else pick(null); } });
   root.addEventListener("dblclick", (e) => {
     const n = graph && stage.at(...place(e));
     if (n) { pick(n.id); rename(); }
@@ -600,7 +731,7 @@ export function playground(narrow, OPTIONS) {
     const n = node(e.target.textContent);
     if (!graph || !n) return;
     active = n.id;
-    for (const [name, el] of stage.tags) el.tabIndex = name === active ? 0 : -1;
+    for (const [name, el] of stage.tags) if (!graph.groups.has(name)) el.tabIndex = name === active ? 0 : -1;
     const [x, y] = [n.x * stage.s + stage.ox, n.y * stage.s + stage.oy];
     if (x < 0 || y < 0 || x + n.width * stage.s > stage.w || y + n.height * stage.s > stage.h) stage.center(n);
   });
@@ -608,7 +739,7 @@ export function playground(narrow, OPTIONS) {
     const n = graph && node(e.target.textContent);
     if (!n || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.startsWith("Arrow")) {
-      const next = beside(n, e.key, stage.next.nodes.values());
+      const next = beside(n, e.key, boxes());
       if (!next) return;
       focus(next.id);
       if (linking) { if (next.id === linking) stage.drag({}, targets(linking)); else loose(linking, null, next.id); }
@@ -644,7 +775,19 @@ export function playground(narrow, OPTIONS) {
   $("#rename").addEventListener("click", rename);
   $("#after").addEventListener("click", () => { add("step", { after: picked }); focus(); });
   text.addEventListener("scroll", () => ink.scrollTo(text.scrollLeft, text.scrollTop));
-  $("#clear").addEventListener("click", () => { if (!graph) { graph = { nodes: [], edges: [] }; } picked = null; edit({ nodes: ["start"], edges: [] }, { previous: undefined }); });
+  $("#group").addEventListener("click", regroup);
+  $("#say").addEventListener("click", relabel);
+  $("#turn").addEventListener("click", () => { turn(); root.focus({ preventScroll: true }); });
+  $("#cut-wire").addEventListener("click", () => { remove(); root.focus({ preventScroll: true }); });
+  $("#clear").addEventListener("click", () => {
+    const empty = !graph; // the 10,000 nodes were on show, and undo already has what was before
+    const none = { labels: new Map(), groups: new Map() };
+    graph ??= { nodes: [], edges: [], ...none };
+    picked = wire = null;
+    edit({ nodes: ["start"], edges: [], ...none }, { previous: undefined, was: "" });
+    if (empty) past.pop();
+    controls();
+  });
   $("#undo").addEventListener("click", () => {
     const last = past.pop();
     if (!last) return;
@@ -652,7 +795,7 @@ export function playground(narrow, OPTIONS) {
     for (const s of samples) s.checked = false;
     show(last.graph, last.shown);
   });
-  $("#refresh").addEventListener("click", big);
+  $("#refresh").addEventListener("click", () => big());
   tidy.addEventListener("click", () => edit(graph, { relayout: true, say: "tidied up." }));
   free.addEventListener("change", () => {
     // Leaving free mode puts every box back in the layout.
@@ -681,6 +824,37 @@ export function playground(narrow, OPTIONS) {
       sample(b.dataset.sample);
     });
   }
-  narrow.addEventListener("change", () => { past = []; if (graph) show(graph); });
-  sample("attention");
+  /** Lays out again after a setting changed. In free mode, only a new kind of wire keeps the boxes. */
+  function again(which) {
+    if (many) { big(true); return; }
+    if (shown?.byHand && which === "wires") show(graph, shown, "", { redo: true });
+    else show(graph, which === "direction" ? undefined : shown, "", { relayout: true });
+  }
+  for (const k of knobs) k.addEventListener("change", () => { knob[k.dataset.knob] = k.value; again(k.dataset.knob); });
+  const turned = () => { for (const k of knobs) if (k.dataset.knob === "direction") k.checked = k.value === (down() ? "DOWN" : "RIGHT"); };
+  narrow.addEventListener("change", () => { if (knob.direction) return; past = []; turned(); if (graph) show(graph); });
+  turned();
+
+  // A link holds the whole graph after the #, which browsers do not send to the server.
+  const pack = () => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ text: text.value, ...knob }));
+    return `#g=${btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "")}`;
+  };
+  function unpack() {
+    if (!location.hash.startsWith("#g=")) return false;
+    try {
+      const got = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(3).replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0))));
+      if (typeof got.text !== "string" || got.text.length > 50000) throw new Error();
+      const next = read(got.text);
+      for (const k of knobs) if (k.value === got[k.dataset.knob]) { k.checked = true; knob[k.dataset.knob] = k.value; }
+      text.value = got.text;
+      for (const s of samples) s.checked = false;
+      picked = wire = null;
+      show(next);
+      return true;
+    } catch { message.textContent = "this link has no graph that can be read."; return false; }
+  }
+  if (!knobs.length || !unpack()) sample([...samples].find((s) => s.checked).dataset.sample);
+  if (knobs.length) addEventListener("hashchange", unpack);
+  return { pack, asked: () => (graph && !shown.byHand ? asked : graph ? null : undefined) };
 }

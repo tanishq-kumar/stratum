@@ -232,6 +232,9 @@ export class Stage {
         this.labels.append(el);
         this.tags.set(n.id, el);
       }
+      // A name can turn from a box into a group.
+      el.classList.toggle("group", groups.has(n.id));
+      el.classList.toggle("box", !groups.has(n.id));
       this.mark(el, n.id);
     }
   }
