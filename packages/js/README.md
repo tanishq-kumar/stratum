@@ -24,6 +24,47 @@ const { nodes, edges } = layout(
 
 Edges come back with their bends, and go around the nodes in between.
 
+## React Flow
+
+`reactFlow()` takes your nodes and edges and returns copies with positions. A complete component, with a group:
+
+```jsx
+import { Position, ReactFlow } from "@xyflow/react";
+import { initStratum, reactFlow } from "stratum-layout";
+import "@xyflow/react/dist/style.css";
+
+await initStratum(); // once, before the first layout
+
+const size = { width: 140, height: 40 };
+const start = [
+  { id: "ask", data: { label: "ask" }, ...size },
+  { id: "tools", type: "group", data: {} },
+  { id: "search", parentId: "tools", data: { label: "search" }, ...size },
+  { id: "read", parentId: "tools", data: { label: "read" }, ...size },
+  { id: "answer", data: { label: "answer" }, ...size },
+].map((n) => ({ position: { x: 0, y: 0 }, sourcePosition: Position.Right, targetPosition: Position.Left, ...n }));
+
+const connect = (source, target) => ({ id: `${source}-${target}`, source, target });
+const { nodes, edges } = reactFlow(
+  start,
+  [connect("ask", "search"), connect("search", "read"), connect("read", "answer")],
+  { direction: "RIGHT", spacingBetweenLayers: 40 },
+);
+
+// A group gets the size that fits its nodes
+const drawn = nodes.map((n) => (n.type === "group" ? { ...n, style: { ...n.style, ...n.measured } } : n));
+
+export default function App() {
+  return (
+    <div style={{ height: "100vh" }}>
+      <ReactFlow defaultNodes={drawn} defaultEdges={edges} fitView />
+    </div>
+  );
+}
+```
+
+React Flow draws its own edges here. The [React Flow guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md) shows how to draw Stratum's routes, with ports and labels.
+
 ## Labels, ports and small edits
 
 ```js
@@ -47,15 +88,24 @@ const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: fi
 
 Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
-With the dev server of Vite 5, 6 or 7, also add this to `vite.config.js`, so that it finds the WASM file:
+## Common mistakes
 
-```js
-export default defineConfig({ optimizeDeps: { exclude: ["stratum-layout"] } });
-```
+- **"Stratum WASM is not initialized"**: call `await initStratum()` once before the first layout. After that, layouts are synchronous.
+- **The WASM file is not found (404) in the dev server of Vite 5, 6 or 7**: add this to `vite.config.js`:
+
+  ```js
+  export default defineConfig({ optimizeDeps: { exclude: ["stratum-layout"] } });
+  ```
+
+- **Groups are ignored**: `layout()` is for flat graphs. Use `reactFlow()` or `layoutCompound()` for nodes with a `parentId`.
+- **Nodes overlap**: give each node its real `width` and `height`. Without them, `layout()` uses 100 by 40, and `reactFlow()` uses 150 by 50 for nodes that React Flow has not measured yet.
+
+## When not to use it
+
+Stratum is for graphs with a direction, such as workflows, pipelines and dependencies. It has no force, radial or circular layouts, and it does not draw anything.
 
 ## More ways to use it
 
-- `reactFlow()` lays out React Flow nodes and edges, with containers through `parentId`. The [React Flow guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md) has a full example with ports, routed edges and labels.
 - `layoutCompound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 - `stratum-layout/elk` and `stratum-layout/dagre` are compatible with the `elkjs` and `dagre` APIs for common graphs. The [migration guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md) shows what works and what does not yet.
 - `layoutBuffers()` takes typed arrays, for very large graphs.
