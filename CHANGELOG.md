@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Edge labels get their place in Blood too: `stratum_core.layout()` returns them in `labels`. The C library has `stratum_place_labels` for this.
+- SVG export in Blood: `stratum_core.to_svg()` draws the result of `layout()`, with groups, ports, labels, themes and your own colors. The C library has `stratum_to_svg`. It is not in the WASM files.
+
+### Changed
+
+- Edge labels in JS are placed by the Blood core too, so all languages use the same code. This adds about 2 KB to the download: `stratum.wasm` is now 54.5 KiB gzipped, and `stratum.fast.wasm` 73.3 KiB. Positions do not change.
+- Edge labels in Python are placed by the Blood core, which is 3 to 9 times faster for whole layouts with labels. Positions do not change.
+- `stratum_core.layout()` with labels gives a `width` and `height` that hold every label. If a label is too far to the left or top, it moves the whole drawing, as Python and JS do.
+- `to_svg()` in Python and `stratum layout --svg` use the same Blood code. Python gives the same SVG as before, 2 to 3 times faster. In SVGs of the CLI, node names are slightly less bold, and a few numbers differ by 0.1 because they are rounded as in Python.
+
 ## [0.2.3] - 2026-12-29
 
 SVG exports show their arrowheads and curves, and take your own colors. Blood gets a simple `layout()`, and `stratum.wasm` is smaller. Positions do not change.

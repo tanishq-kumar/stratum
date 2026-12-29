@@ -1,0 +1,50 @@
+namespace stratum_core
+
+test "svg: numbers have one decimal, and ties go to the even digit" {
+    assert fmt1(0.0) == "0.0"
+    assert fmt1(12.25) == "12.2" && fmt1(12.75) == "12.8"
+    assert fmt1(0.05) == "0.1" && fmt1(0.35) == "0.3"
+    assert fmt1(9.96) == "10.0"
+    assert fmt1(-3.14) == "-3.1"
+    assert decimal(2.005, 3) == "2.005" && decimal(1.0625, 3) == "1.062"
+    assert fmt_font(11.0) == "11" && fmt_font(9.428571) == "9.43" && fmt_font(0.5) == "0.5" && fmt_font(0.0) == "0"
+}
+
+test "svg: labels, groups and ports, with your own colors" {
+    let widths = [80.0f64, 0.0, 80.0]
+    let heights = [40.0f64, 0.0, 40.0]
+    let extras = Extras {
+        parents: [-1i32, -1, 1], label_widths: [70.0f64], label_heights: [34.0f64],
+        port_sides: [3u8, 0], port_offsets: [10.0f64, 0.0],
+    }
+    let from = [0u32]
+    let to = [2u32]
+    let result = layout(widths, heights, from, to, default_options(), extras)?
+    let svg = to_svg(result, ["a", "group", "b"], from, to, default_options(), extras, ["one\ntwo"], theme: .Light, edge: "#7c3aed")
+    assert svg.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" width=")
+    assert svg.ends_with("</g>\n</svg>\n")
+    assert svg.contains("stroke-dasharray") && svg.contains(">group</text>")
+    assert svg.contains("stroke=\"#7c3aed\" stroke-width=\"2\"")
+    assert svg.contains("fill=\"#f8fafc\"")
+    assert svg.contains(">one</tspan>") && svg.contains(">two</tspan>")
+    assert svg.split("<circle ").len() == 2
+}
+
+test "svg: text and colors are escaped" {
+    let result = layout([80.0f64], [40.0f64], [], [], default_options())?
+    let svg = to_svg(result, ["<script>\"&'"], [], [], default_options(), .{}, [], bg: "\"/><script>")
+    assert !svg.contains("<script>")
+    assert svg.contains(">&lt;script&gt;&quot;&amp;&#x27;</text>")
+}
+
+test "svg: edges end on the borders of their nodes" {
+    let from = [0u32]
+    let to = [1u32]
+    let options = default_options()
+    let svg = to_svg(layout([80.0f64, 80.0], [40.0f64, 40.0], from, to, options)?, ["a", "b"], from, to, options, .{}, [])
+    assert svg.contains("d=\"M 92.0,32.0 L ") && svg.contains(" L 112.0,32.0\"")
+
+    // An edge of a node that does not exist is not drawn, and nothing breaks.
+    let lost = draw_svg(Drawing { width: 10.0, height: 10.0, edge_routing: 0, nodes: [0.0f64, 0.0, 10.0, 10.0], names: ["a"], lines: [0u32, 7, 0, 0], points: [] })
+    assert !lost.contains("marker-end")
+}

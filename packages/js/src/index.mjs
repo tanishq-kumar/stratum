@@ -12,7 +12,7 @@ import {
   parseRouting,
   stratumVersion,
 } from "./wasm.mjs";
-import { coverLabels, labelSize, placeEdgeLabels } from "./labels.mjs";
+import { addLabels, labelSize } from "./labels.mjs";
 
 export { initStratum, layoutBuffers, layoutCompoundBuffers, layoutCompoundRoutedBuffers, stratumVersion };
 
@@ -221,11 +221,7 @@ export function layout(nodes, edges, options = {}) {
     outNodes[i] = entry;
   }
 
-  const center = (i) => [outNodes[i].x + outNodes[i].width * 0.5, outNodes[i].y + outNodes[i].height * 0.5];
-
   const outEdges = new Array(m);
-  const labels = [];
-  const labeled = [];
   for (let i = 0; i < m; i++) {
     const start = res.bendStart[i];
     const len = res.bendLen[i];
@@ -249,32 +245,21 @@ export function layout(nodes, edges, options = {}) {
         if (tgtPort) edgeOut.targetPoint = [tgtPort.x, tgtPort.y];
       }
     }
-    if (labelSizes[i]) {
-      const [lw, lh] = labelSizes[i];
-      const polyline = [
-        edgeOut.sourcePoint ?? center(edgeSrc[i]),
-        ...edgeOut.bends,
-        edgeOut.targetPoint ?? center(edgeTgt[i]),
-      ];
-      const shift = vertical ? oy : ox;
-      const lo = res.labelLo[i];
-      const hi = res.labelHi[i];
-      const gap = hi > lo ? [lo + shift, hi + shift] : null;
-      labels.push({ polyline, width: lw, height: lh, gap });
-      labeled.push(edgeOut);
-    }
     outEdges[i] = edgeOut;
   }
 
   let { width, height } = res;
   if (hasLabels) {
-    const boxes = outNodes.map((p) => [p.x, p.y, p.width, p.height]);
-    placeEdgeLabels(labels, boxes, { vertical }).forEach((box, i) => {
-      labeled[i].labelPosition = box;
+    [width, height] = addLabels(outNodes, outEdges, {
+      sizes: labelSizes,
+      roomOf: (i) => [res.labelLo[i], res.labelHi[i], 0, 0],
+      edgeSrc,
+      edgeTgt,
+      vertical,
+      offset: [ox, oy],
+      size: [width, height],
+      padding: options.padding,
     });
-    const padding = Number(options.padding ?? 12.0);
-    const usable = Number.isFinite(padding) && padding >= 0 ? padding : 12.0;
-    [width, height] = coverLabels(outNodes, outEdges, [width, height], [ox, oy], usable);
   }
 
   return { nodes: outNodes, edges: outEdges, width, height };
@@ -405,15 +390,17 @@ export function layoutCompound(nodes, edges, options = {}) {
   if (hasLabels) {
     const direction = parseDirection(options.direction ?? "RIGHT");
     const vertical = direction === 2 || direction === 3;
-    const labels = nestedLabels(outNodes, outEdges, labelSizes, res.labelRoom, parentIdx, edgeSrc, edgeTgt, vertical, [ox, oy]);
-    const placed = placeEdgeLabels(labels, [], { vertical });
-    let k = 0;
-    outEdges.forEach((e, i) => {
-      if (labelSizes[i]) e.labelPosition = placed[k++];
+    [width, height] = addLabels(outNodes, outEdges, {
+      sizes: labelSizes,
+      roomOf: (i) => res.labelRoom.subarray(4 * i, 4 * i + 4),
+      parents: parentIdx,
+      edgeSrc,
+      edgeTgt,
+      vertical,
+      offset: [ox, oy],
+      size: [width, height],
+      padding: options.padding,
     });
-    const padding = Number(options.padding ?? 12.0);
-    const usable = Number.isFinite(padding) && padding >= 0 ? padding : 12.0;
-    [width, height] = coverLabels(outNodes, outEdges, [width, height], [ox, oy], usable);
   }
   if (relativeChildren) {
     for (let i = 0; i < n; i++) {
@@ -428,47 +415,6 @@ export function layoutCompound(nodes, edges, options = {}) {
     }
   }
   return { nodes: outNodes, edges: outEdges, width, height };
-}
-
-// The labels of a graph with containers, for `placeEdgeLabels`. Nothing else is in the gap of a label.
-// A label without one stays clear of every box, except the containers around its whole edge.
-function nestedLabels(nodes, edges, sizes, room, parentIdx, edgeSrc, edgeTgt, vertical, [ox, oy]) {
-  const [flow, across] = vertical ? [oy, ox] : [ox, oy];
-  const center = (p) => [p.x + p.width * 0.5, p.y + p.height * 0.5];
-  // The containers around node `i`, from the inside out. Parents that form a cycle end the list.
-  const containersOf = (i) => {
-    const out = new Set();
-    for (let p = parentIdx[i]; p >= 0 && !out.has(p); p = parentIdx[p]) out.add(p);
-    return out;
-  };
-  const around = new Map(); // obstacles by innermost shared container
-  const obstacles = (u, v) => {
-    const outer = containersOf(v).add(v);
-    let shared = [...containersOf(u).add(u)].filter((p) => outer.has(p));
-    if (u === v) shared = shared.filter((p) => p !== u);
-    const key = shared.join(" ");
-    if (!around.has(key)) {
-      const skip = new Set(shared);
-      around.set(key, nodes.filter((_, i) => !skip.has(i)).map((p) => [p.x, p.y, p.width, p.height]));
-    }
-    return around.get(key);
-  };
-
-  const labels = [];
-  edges.forEach((e, i) => {
-    if (!sizes[i]) return;
-    const [u, v] = [edgeSrc[i], edgeTgt[i]];
-    const [width, height] = sizes[i];
-    const polyline = [e.sourcePoint ?? center(nodes[u]), ...e.bends, e.targetPoint ?? center(nodes[v])];
-    const [lo, hi, from, to] = room.subarray(4 * i, 4 * i + 4);
-    if (hi > lo) {
-      const range = to > from ? [from + across, to + across] : null;
-      labels.push({ polyline, width, height, gap: [lo + flow, hi + flow], range });
-    } else {
-      labels.push({ polyline, width, height, gap: null, nodes: obstacles(u, v) });
-    }
-  });
-  return labels;
 }
 
 // What `reactFlow` writes on edges. Not every layout gives all of them.

@@ -5,7 +5,9 @@ from __future__ import annotations
 import ctypes
 import sys
 from array import array
+from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +107,15 @@ class _StratumBoundsC(ctypes.Structure):
         ("height", ctypes.c_double),
         ("total_bends", ctypes.c_uint64),
         ("status", ctypes.c_int32),
+    ]
+
+
+class _LabelCanvasC(ctypes.Structure):
+    _fields_ = [
+        ("move_x", ctypes.c_double),
+        ("move_y", ctypes.c_double),
+        ("width", ctypes.c_double),
+        ("height", ctypes.c_double),
     ]
 
 
@@ -243,8 +254,75 @@ def _load_lib() -> ctypes.CDLL:
     lib.stratum_max_bends_compound.argtypes = compound_argtypes[4:10]
     lib.stratum_max_bends_compound.restype = ctypes.c_uint64
 
+    lib.stratum_place_labels.argtypes = [
+        c_dbl_p,
+        ctypes.c_size_t,  # nodes
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_size_t,  # parents
+        c_u32_p,
+        ctypes.c_size_t,  # lines
+        c_dbl_p,
+        ctypes.c_size_t,  # labels
+        c_dbl_p,
+        ctypes.c_size_t,  # points
+        ctypes.c_uint32,  # vertical
+        *[ctypes.c_double] * 5,  # offset, size, padding
+        ctypes.c_uint32,  # can_move
+        c_dbl_p,
+        ctypes.c_size_t,  # out
+    ]
+    lib.stratum_place_labels.restype = _LabelCanvasC
+    lib.stratum_to_svg.argtypes = [
+        ctypes.c_double,
+        ctypes.c_double,  # width, height
+        ctypes.c_uint32,  # edge_routing
+        c_dbl_p,
+        ctypes.c_size_t,  # nodes
+        c_u8_p,
+        ctypes.c_size_t,  # groups
+        c_dbl_p,
+        ctypes.c_size_t,  # ports
+        c_u32_p,
+        ctypes.c_size_t,  # lines
+        c_dbl_p,
+        ctypes.c_size_t,  # points
+        c_dbl_p,
+        ctypes.c_size_t,  # labels
+        c_u8_p,
+        ctypes.c_size_t,  # text
+        c_u32_p,
+        ctypes.c_size_t,  # text_end
+        ctypes.c_uint32,  # theme
+        ctypes.c_double,  # padding
+        c_u8_p,
+        ctypes.c_size_t,  # out
+    ]
+    lib.stratum_to_svg.restype = ctypes.c_uint64
+
     _LIB = lib
     return lib
+
+
+def _check_trap(lib: ctypes.CDLL) -> None:
+    trap_code = int(lib.blood_last_trap_code())
+    if trap_code != 0:
+        raw_msg = lib.blood_last_trap_msg()
+        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
+        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+
+
+_C_TYPES: dict[str, Any] = {
+    "d": ctypes.c_double,
+    "i": ctypes.c_int32,
+    "I": ctypes.c_uint32,
+    "B": ctypes.c_uint8,
+}
+
+
+def _slice(code: str, values: Sequence[float] | bytes) -> tuple[Any, int]:
+    """A pointer and a length, for an input slice of the library."""
+    count = len(values)
+    return (_C_TYPES[code] * count).from_buffer(array(code, values)) if count else None, count
 
 
 def _bend_buffer(cap: int) -> Any:
@@ -451,11 +529,7 @@ def run_layout_flat(
             bend_cap,
         )
 
-    trap_code = int(lib.blood_last_trap_code())
-    if trap_code != 0:
-        raw_msg = lib.blood_last_trap_msg()
-        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
-        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    _check_trap(lib)
 
     if bounds.status != 0:
         raise StratumNativeError(f"stratum_layout_flat failed with status {bounds.status}")
@@ -580,11 +654,7 @@ def run_layout_compound(
         4 * label_count,
     )
 
-    trap_code = int(lib.blood_last_trap_code())
-    if trap_code != 0:
-        raw_msg = lib.blood_last_trap_msg()
-        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
-        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    _check_trap(lib)
     if bounds.status != 0:
         raise StratumNativeError(f"stratum_layout_compound_ex failed with status {bounds.status}")
     total_bends = int(bounds.total_bends)
@@ -604,6 +674,87 @@ def run_layout_compound(
         total_height=float(bounds.height),
         label_room=list(out_room),
     )
+
+
+def run_place_labels(
+    nodes: Sequence[float],
+    parents: Sequence[int],
+    lines: Sequence[int],
+    labels: Sequence[float],
+    points: Sequence[float],
+    *,
+    vertical: bool,
+    offset: tuple[float, float],
+    size: tuple[float, float],
+    padding: float,
+    can_move: bool,
+) -> tuple[list[float], tuple[float, float, float, float]]:
+    """Place edge labels with ``stratum_core.place_labels``, which describes every input.
+
+    Returns six values per label: x, y, width, height and its center. Then how far the drawing has
+    to move, and its new size.
+    """
+    lib = _load_lib()
+    out = (ctypes.c_double * len(labels))()
+    canvas = lib.stratum_place_labels(
+        *_slice("d", nodes),
+        *_slice("i", parents),
+        *_slice("I", lines),
+        *_slice("d", labels),
+        *_slice("d", points),
+        int(vertical),
+        *offset,
+        *size,
+        padding,
+        int(can_move),
+        out,
+        len(out),
+    )
+    _check_trap(lib)
+    return out[:], (canvas.move_x, canvas.move_y, canvas.width, canvas.height)
+
+
+def run_to_svg(
+    *,
+    size: tuple[float, float],
+    edge_routing: int,
+    nodes: Sequence[float],
+    groups: Sequence[int],
+    ports: Sequence[float],
+    lines: Sequence[int],
+    points: Sequence[float],
+    labels: Sequence[float],
+    texts: Sequence[str],
+    theme: int,
+    padding: float,
+) -> str:
+    """Draw a graph as SVG with ``stratum_core.draw_svg``, which describes every input."""
+    lib = _load_lib()
+    encoded = [text.encode("utf-8", "replace") for text in texts]
+    ends = list(accumulate(len(text) for text in encoded))
+    inputs = (
+        *size,
+        edge_routing,
+        *_slice("d", nodes),
+        *_slice("B", groups),
+        *_slice("d", ports),
+        *_slice("I", lines),
+        *_slice("d", points),
+        *_slice("d", labels),
+        *_slice("B", b"".join(encoded)),
+        *_slice("I", ends),
+        theme,
+        padding,
+    )
+    # Enough for most drawings. The library says how much it needs.
+    room = 2048 + 100 * len(nodes) + 60 * len(lines) + 20 * len(points) + 2 * ends[-1]
+    while True:
+        out = (ctypes.c_uint8 * room)()
+        needed = int(lib.stratum_to_svg(*inputs, out, room))
+        _check_trap(lib)
+        if needed <= room:
+            return bytes(memoryview(out)[:needed]).decode("utf-8")
+        room = needed
 
 
 def run_layout_buffers(
@@ -722,11 +873,7 @@ def run_layout_buffers(
             bend_cap,
         )
 
-    trap_code = int(lib.blood_last_trap_code())
-    if trap_code != 0:
-        raw_msg = lib.blood_last_trap_msg()
-        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
-        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    _check_trap(lib)
 
     if bounds.status != 0:
         raise StratumNativeError(f"stratum_layout_flat failed with status {bounds.status}")

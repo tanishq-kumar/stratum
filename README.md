@@ -10,7 +10,7 @@
   <a href="#current-limitations">Limitations</a>
 </p>
 
-**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.5 MB native CLI, zero-copy Python C-ABI bindings, and a 51.2 KiB zero-import WebAssembly JS/TS library.**
+**Low-memory, high-performance layered (Sugiyama) graph layout engine written in [Blood](https://github.com/anomalyco/blood), compiled from one core into a 0.5 MB native CLI, zero-copy Python C-ABI bindings, and a 54.5 KiB zero-import WebAssembly JS/TS library.**
 
 **[See the live demo](https://tanishq-kumar.github.io/stratum/)**: edit graphs and watch them lay out in your browser.
 
@@ -33,7 +33,7 @@ npm install stratum-layout
 ```ts
 import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "stratum-layout";
 
-await initStratum({ variant: "fast" }); // or default "size" (51.2 KiB gzipped)
+await initStratum({ variant: "fast" }); // or default "size" (54.5 KiB gzipped)
 
 // React Flow nodes and edges in and out (handles parentId containers and ports)
 const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
@@ -162,11 +162,19 @@ let heights = [40.0f64, 40.0, 40.0]
 let from = [0u32, 0]
 let to = [1u32, 2]
 
-let result = stratum_core.layout(widths, heights, from, to, stratum_core.default_options())?
+let options = stratum_core.default_options()
+let result = stratum_core.layout(widths, heights, from, to, options)?
 // result.x[i], result.y[i], result.bends[e]
 ```
 
-Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. To lay out graphs many times per second, reuse a workspace and your own memory:
+Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. With label sizes, `result.labels[e]` is the place of each label. `to_svg` draws the result, with the themes of `to_svg()` in Python and your own colors:
+
+```blood
+// After the options: the same groups, labels and ports as for `layout`, and the text of each label.
+let svg = stratum_core.to_svg(result, ["a", "b", "c"], from, to, options, .{}, [], theme: .Light, edge: "#7c3aed")
+```
+
+To lay out graphs many times per second, reuse a workspace and your own memory:
 
 ```blood
 let ws = stratum_core.workspace_new()
@@ -186,7 +194,7 @@ just setup        # Sync Python dev environment
 just ci           # Format, lint, mypy --strict, build cdylib, Blood tests + Python tests
 just build-release # Build the optimized C library -> packages/python/stratum/_lib/
 just build-cli    # Build standalone native Blood CLI -> build/bin/stratum
-just build-wasm   # Build stratum.wasm (51.2 KiB gz) + stratum.fast.wasm (69.5 KiB gz)
+just build-wasm   # Build stratum.wasm (54.5 KiB gz) + stratum.fast.wasm (73.3 KiB gz)
 just test-js      # Run JS/TS WASM test suite in Node
 ```
 
@@ -242,7 +250,7 @@ Both sides get the same graph object: Stratum runs through `stratum-layout/elk` 
 Every engine uses network simplex layering and Brandes–Köpf placement. This compares only that one layout: `elkjs` has many others, which Stratum does not. The versions are `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5`, in Node 26. Only the layout call is timed, on an Intel i5-11300H. Times are the median of 3 rounds. The Stratum times in JavaScript were measured later than the others, over 3 to 9 rounds. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. With plain number arrays (`layoutBuffers`) Stratum is also faster, but that is not the same input. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
 
 - **Memory**: laying out `transformer-x64` from Python peaks at `53.7 MiB` with Stratum and `2,187 MiB` with `layerd`.
-- **Download size**: `stratum.wasm` is `51.2 KiB` gzipped, and `stratum.fast.wasm` is `69.5 KiB`. They have one layout, layered. `elkjs` is larger and has many more.
+- **Download size**: `stratum.wasm` is `54.5 KiB` gzipped, and `stratum.fast.wasm` is `73.3 KiB`. They have one layout, layered. `elkjs` is larger and has many more.
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
 - **`elkjs` / `dagre` compatible API & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **40–167×** faster than `elkjs`, `stratum-layout/dagre` **308×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `48 ms`, Kimi K3.1 Pro `614k` ops in `415 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
 - **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and slightly fewer on the random one, and an area that is smaller on 2, equal on 2 and larger on 1; over 24 more random graphs the median is also level with `elkjs`): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
@@ -263,7 +271,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement. This c
 - **P4 Coordinate Assignment**: balanced simple placement and 4-pass Brandes–Köpf alignment/compaction/legalization across all 4 directions (`RIGHT`, `LEFT`, `DOWN`, `UP`).
 - **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches with their own room, and parallel/antiparallel multi-edge lane separation.
 - **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
-- **Edge Labels**: layer gaps and containers grow to fit labels, and Python and JS/WASM place them at the same positions.
+- **Edge Labels**: layer gaps and containers grow to fit labels, and Blood, Python and JS/WASM place them at the same positions.
 - **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (Blood core, Python, and JS/WASM, also in graphs with containers).
 - **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
 - **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.

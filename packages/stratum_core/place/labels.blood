@@ -5,7 +5,7 @@ namespace stratum_core
 
 // Clear space kept on each side of a label, along the flow direction.
 const LABEL_GAP_MARGIN: f64 = 4.0
-// Clear space between two labels in the same gap, as in the Python and JS label placement.
+// Clear space between two labels in the same gap, or between a label and a node.
 const LABEL_MARGIN: f64 = 2.0
 
 // Index of the layer in front of the gap that holds edge (u, v)'s label. A self-loop, an edge

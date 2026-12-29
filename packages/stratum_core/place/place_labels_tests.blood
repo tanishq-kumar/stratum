@@ -1,0 +1,104 @@
+namespace stratum_core
+
+// Tests for label placement. The Python tests compare many more positions, with the JS version too.
+
+priv fn overlap(a: Label, b: Label) -> bool {
+    a.x < b.x + b.width - 1e-7 && b.x < a.x + a.width - 1e-7 && a.y < b.y + b.height - 1e-7 && b.y < a.y + a.height - 1e-7
+}
+
+priv fn node_box(l: Layout, i: u64) -> Label { Label { x: l.x[i], y: l.y[i], width: l.w[i], height: l.h[i] } }
+
+test "place labels: in the middle of the gap, on the line" {
+    let options = default_options()
+    let l = layout([80.0f64, 80.0], [40.0f64, 40.0], [0u32], [1u32], options, label_widths: [60.0f64], label_heights: [20.0f64])?
+    assert l.labels == [Label { x: 96.0, y: 22.0, width: 60.0, height: 20.0 }]
+    assert l.label_rooms[0].from == 92.0 && l.label_rooms[0].to == 160.0
+
+    options.direction = 2
+    let down = layout([80.0f64, 80.0], [40.0f64, 40.0], [0u32], [1u32], options, label_widths: [60.0f64], label_heights: [20.0f64])?
+    assert down.labels == [Label { x: 22.0, y: 56.0, width: 60.0, height: 20.0 }]
+}
+
+test "place labels: two edges between the same nodes share the shift" {
+    let l = layout(
+        [80.0f64, 80.0], [40.0f64, 40.0], [0u32, 0], [1u32, 1], default_options(),
+        label_widths: [60.0f64, 60.0], label_heights: [20.0f64, 20.0],
+    )?
+    assert l.labels[1].y == l.labels[0].y + 22.0
+    assert (l.labels[0].y + 21.0 - (l.y[0] + 20.0)).abs() < 1.0
+}
+
+test "place labels: a wide label moves the drawing and grows the canvas" {
+    let options = default_options()
+    options.direction = 2
+    let l = layout([40.0f64, 40.0], [20.0f64, 20.0], [0u32], [1u32], options, label_widths: [300.0f64], label_heights: [20.0f64])?
+    assert l.labels[0].x == 12.0
+    assert l.x[0] == 142.0
+    assert l.bends[0].len() == 0 || l.bends[0][0].x == 162.0
+    assert l.width == 324.0
+}
+
+test "place labels: edges without a label have none" {
+    let l = layout([80.0f64, 80.0, 80.0], [40.0f64, 40.0, 40.0], [0u32, 0], [1u32, 2], default_options(), label_widths: [60.0f64, 0.0], label_heights: [20.0f64, 0.0])?
+    assert l.labels.len() == 2
+    assert l.labels[1] == Label { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+    assert layout([80.0f64], [40.0f64], [], [], default_options())?.labels.is_empty()
+}
+
+test "place labels: random graphs have no overlaps, and the canvas holds every label" (seed: u64, mut random: std.Tape) {
+    let n = 2 + random.pick(10)
+    let m = 1 + random.pick(2 * n)
+    let widths = [20.0 + (random.pick(100)).to_f64() for _ in 0..n]
+    let heights = [20.0 + (random.pick(40)).to_f64() for _ in 0..n]
+    let from = [(random.pick(n)).to_u32() for _ in 0..m]
+    let to = [(random.pick(n)).to_u32() for _ in 0..m]
+    let label_widths = [10.0 + (random.pick(150)).to_f64() for _ in 0..m]
+    let label_heights = [10.0 + (random.pick(50)).to_f64() for _ in 0..m]
+    // Every node is in an earlier one or at the top level.
+    let parents: Vec<i32> = [-1]
+    for i in 1..n { parents.push((random.pick(i + 1)).to_i32() - 1) }
+    let flat: Vec<i32> = []
+    let options = default_options()
+    options.direction = (random.pick(4)).to_u32()
+    options.edge_routing = (random.pick(3)).to_u32()
+
+    for nested in 0..2 {
+        let groups: [i32] = if nested == 1 { parents } else { flat }
+        let l = layout(widths, heights, from, to, options, parents: groups, label_widths: label_widths, label_heights: label_heights)?
+        for e in 0..m {
+            let a = l.labels[e]
+            assert a.x >= 12.0 - 1e-7 && a.x + a.width <= l.width - 12.0 + 1e-7
+            assert a.y >= 12.0 - 1e-7 && a.y + a.height <= l.height - 12.0 + 1e-7
+            for f in 0..e { assert !overlap(a, l.labels[f]) }
+            for i in 0..n {
+                // A label can lie in a group, but covers none of the other nodes.
+                if nested == 0 || !parents.contains(i.to_i32()) { assert !overlap(a, node_box(l, i)) }
+            }
+        }
+    }
+}
+
+@budget(max_heap_allocs: 0)
+priv fn place_warm(mut ls: LabelScratch, nodes: [f64], parents: [i32], lines: [u32], labels: [f64], points: [f64], mut out: [f64]) -> LabelCanvas {
+    place_labels(mut ls, nodes, parents, lines, labels, points, false, 0.0, 0.0, 400.0, 100.0, 12.0, true, mut out)
+}
+
+test "place labels: a group around the whole edge is not in the way, and warm memory is reused" {
+    // Node 0 is a group with nodes 1 and 2. No label has a room.
+    let nodes = [0.0f64, 0.0, 400.0, 100.0, 20.0, 40.0, 40.0, 20.0, 340.0, 40.0, 40.0, 20.0]
+    let points = [60.0f64, 50.0, 340.0, 50.0, 60.0, 50.0, 340.0, 50.0]
+    let labels = [50.0f64, 20.0, 0.0, 0.0, 0.0, 0.0, 50.0, 20.0, 0.0, 0.0, 0.0, 0.0]
+    let lines = [1u32, 2, 2, 1, 2, 4]
+    let parents = [-1i32, 0, 0]
+    let out = Vec.filled(12, 0.0f64)
+    let ls = label_scratch_new()
+    let _ = place_labels(mut ls, nodes, parents, lines, labels, points, false, 0.0, 0.0, 400.0, 100.0, 12.0, true, mut out)
+    let canvas = place_warm(mut ls, nodes, parents, lines, labels, points, mut out)
+    assert canvas.move_x == 0.0 && canvas.width == 400.0
+    assert out[0..6] == [175.0f64, 40.0, 50.0, 20.0, 200.0, 50.0][0..]
+    // The second one is on the same line, and moves off the first.
+    assert out[7] == 62.0
+    // Without the group as parent, both have to leave it.
+    let _ = place_labels(mut ls, nodes, [], lines, labels, points, false, 0.0, 0.0, 400.0, 100.0, 12.0, false, mut out)
+    assert out[1] == 102.0 || out[1] == -22.0
+}
