@@ -314,6 +314,17 @@ export function playground(narrow, OPTIONS) {
   // Dragging.
 
   const node = (name) => stage.next.nodes.get(name);
+  /** The box at a place of the stage, or the closest one just beside it. */
+  const nearby = (p) => {
+    const [x, y] = stage.spot(...p);
+    let [best, least] = [null, Math.min(14 / stage.s, 9)]; // less than half of the space between layers
+    for (const n of stage.next.nodes.values()) {
+      const d = Math.hypot(Math.max(n.x - x, 0, x - n.x - n.width), Math.max(n.y - y, 0, y - n.y - n.height));
+      if (d <= 0) return n.id;
+      if (d < least) [best, least] = [n.id, d];
+    }
+    return best;
+  };
   /** The boxes a wire from `from` can go to, smoking. */
   const targets = (from, hot) => new Map(graph.nodes.filter((n) => n !== from && !has([from, n])).map((n) => [n, n === hot ? 2 : 1]));
 
@@ -332,6 +343,9 @@ export function playground(narrow, OPTIONS) {
       const to = stage.at(...p)?.id;
       const edge = to ? null : stage.wireAt(...p);
       const ends = edge && graph.edges.find((o) => id(o) === edge);
+      // Just beside a box is meant for the box, not for one of its wires.
+      const close = self && ends ? nearby(p) : null;
+      if (close && close !== self && ends.includes(close)) return { p, node: close, edge: null };
       return { p, node: to === self ? null : to, edge: ends?.includes(self) ? null : edge };
     };
     follow(e, {
@@ -479,7 +493,7 @@ export function playground(narrow, OPTIONS) {
     const from = port.dataset.of;
     const p0 = place(e);
     let moving = false;
-    const goal = (ev) => { const p = place(ev); const n = within(p) ? stage.at(...p)?.id : null; return n === from ? null : n; };
+    const goal = (ev) => { const p = place(ev); const n = within(p) ? stage.at(...p)?.id ?? nearby(p) : null; return n === from ? null : n; };
     follow(e, {
       move(ev) {
         const p = place(ev);
