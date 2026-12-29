@@ -45,42 +45,41 @@ priv fn nodes_on_line(nodes: [f64], points: [f64], i: u64) -> u64 {
     hits
 }
 
-priv fn route_all(mut ws: FixedScratch, nodes: [f64], edges: [u32], previous_len: [u32], previous: [f64], mut len: [u32], mut out: [f64]) -> i32 {
+priv fn route_all(mut ws: FixedScratch, nodes: [f64], edges: [u32], used: i32, mut lens: [u32], mut out: [f64]) -> i32 {
     let no_sides: Vec<u8> = []
     let no_offsets: Vec<f64> = []
-    route_fixed(mut ws, nodes, edges, no_sides, no_offsets, previous_len, previous, 0u32, 10.0, mut len, mut out)
+    route_fixed(mut ws, nodes, edges, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
 }
 
 @budget(max_heap_allocs: 0)
-priv fn route_all_without_allocations(mut ws: FixedScratch, nodes: [f64], edges: [u32], sides: [u8], offsets: [f64], none: [u32], no_points: [f64], mut len: [u32], mut out: [f64]) -> i32 {
-    route_fixed(mut ws, nodes, edges, sides, offsets, none, no_points, 0u32, 10.0, mut len, mut out)
+priv fn route_all_without_allocations(mut ws: FixedScratch, nodes: [f64], edges: [u32], sides: [u8], offsets: [f64], used: i32, mut lens: [u32], mut out: [f64]) -> i32 {
+    route_fixed(mut ws, nodes, edges, sides, offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
 }
 
 test "fixed routes: a straight edge between two nodes in line" {
     let ws = fixed_scratch_new()
     let nodes: Vec<f64> = [0.0, 0.0, 100.0, 40.0, 200.0, 0.0, 100.0, 40.0]
     let edges: Vec<u32> = [0u32, 1u32]
-    let len: Vec<u32> = [0u32]
+    let lens: Vec<u32> = [0u32]
     let out = Vec.filled<f64>(40u64, 0.0)
-    let none: Vec<u32> = []
-    let no_points: Vec<f64> = []
-    assert route_all(mut ws, nodes, edges, none, no_points, mut len, mut out) == 2i32
-    assert out[0u64] == 100.0 && out[1u64] == 20.0 && out[2u64] == 200.0 && out[3u64] == 20.0
+    assert route_all(mut ws, nodes, edges, 0i32, mut lens, mut out) == 12i32
+    assert out[0..8] == nodes
+    assert out[8u64] == 100.0 && out[9u64] == 20.0 && out[10u64] == 200.0 && out[11u64] == 20.0
 }
 
 test "fixed routes: bad input gives a status" {
     let ws = fixed_scratch_new()
     let nodes: Vec<f64> = [0.0, 0.0, 100.0, 40.0]
     let missing: Vec<u32> = [0u32, 1u32]
-    let len: Vec<u32> = [0u32]
-    let out = Vec.filled<f64>(40u64, 0.0)
     let none: Vec<u32> = []
-    let no_points: Vec<f64> = []
-    assert route_all(mut ws, nodes, missing, none, no_points, mut len, mut out) == -2i32
-    assert route_all(mut ws, nodes, none, none, no_points, mut len, mut out) == -1i32
+    let lens: Vec<u32> = [0u32]
+    let out = Vec.filled<f64>(40u64, 0.0)
+    assert route_all(mut ws, nodes, missing, 0i32, mut lens, mut out) == -2i32
+    assert route_all(mut ws, nodes, none, 0i32, mut lens, mut out) == -1i32
+    assert route_all(mut ws, nodes, missing, 41i32, mut lens, mut out) == -1i32
     let zero = 0.0
     let endless: Vec<f64> = [zero / zero, 0.0, 100.0, 40.0]
-    assert route_all(mut ws, endless, missing, none, no_points, mut len, mut out) == -3i32
+    assert route_all(mut ws, endless, missing, 0i32, mut lens, mut out) == -3i32
 }
 
 test "property: fixed routes are right-angled, cross no node, and stay when nothing moves" (seed: u64, mut random: std.Tape) {
@@ -89,18 +88,16 @@ test "property: fixed routes are right-angled, cross no node, and stay when noth
     let nodes = scattered_nodes(n, mut random)
     let edges = random_edges(n, m, mut random)
     let ws = fixed_scratch_new()
-    let len = Vec.filled<u32>(m, 0u32)
-    let out = Vec.filled<f64>(m * 200u64, 0.0)
-    let none: Vec<u32> = []
-    let no_points: Vec<f64> = []
-    let total = route_all(mut ws, nodes, edges, none, no_points, mut len, mut out)
-    assert total > 0i32
-    let at: u64 = 0u64
+    let lens = Vec.filled<u32>(m, 0u32)
+    let out = Vec.filled<f64>(m * 200u64 + 4u64 * n, 0.0)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    assert used > 0i32
+    let at = 2u64 * n
     let e: u64 = 0u64
     while e < m {
-        assert len[e] >= 2u32
+        assert lens[e] >= 2u32
         let i = at + 1u64
-        at = at + len[e].to_u64()
+        at = at + lens[e].to_u64()
         while i < at {
             assert out[2u64 * i] == out[2u64 * i - 2u64] || out[2u64 * i + 1u64] == out[2u64 * i - 1u64]
             assert nodes_on_line(nodes, out, i) == 0u64
@@ -108,13 +105,13 @@ test "property: fixed routes are right-angled, cross no node, and stay when noth
         }
         e = e + 1u64
     }
-    assert at == total.to_u64()
+    assert 2u64 * at == used.to_u64()
 
-    let len_again = Vec.filled<u32>(m, 0u32)
-    let out_again = Vec.filled<f64>(m * 200u64, 0.0)
-    assert route_all(mut ws, nodes, edges, len, out, mut len_again, mut out_again) == total
-    assert len == len_again
-    assert out == out_again
+    let lens_before = lens.clone()
+    let out_before = out.clone()
+    assert route_all(mut ws, nodes, edges, used, mut lens, mut out) == used
+    assert lens == lens_before
+    assert out == out_before
 }
 
 test "fixed routes: a warm workspace needs no memory" (seed: u64, mut random: std.Tape) {
@@ -123,11 +120,52 @@ test "fixed routes: a warm workspace needs no memory" (seed: u64, mut random: st
     let ws = fixed_scratch_new()
     let sides = Vec.filled<u8>(40u64, PORT_EAST)
     let offsets = Vec.filled<f64>(40u64, 10.0)
-    let none: Vec<u32> = []
-    let no_points: Vec<f64> = []
-    let len = Vec.filled<u32>(20u64, 0u32)
+    let lens = Vec.filled<u32>(20u64, 0u32)
     let out = Vec.filled<f64>(4000u64, 0.0)
-    let first = route_fixed(mut ws, nodes, edges, sides, offsets, none, no_points, 0u32, 10.0, mut len, mut out)
-    assert first > 0i32
-    assert route_all_without_allocations(mut ws, nodes, edges, sides, offsets, none, no_points, mut len, mut out) == first
+    let used = route_fixed(mut ws, nodes, edges, sides, offsets, 0u32, false, 10.0, 0u64, mut lens, mut out)
+    assert used > 0i32
+    let kept = route_fixed(mut ws, nodes, edges, sides, offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
+    assert kept == used
+    assert route_all_without_allocations(mut ws, nodes, edges, sides, offsets, 0i32, mut lens, mut out) == used
+    assert route_all_without_allocations(mut ws, nodes, edges, sides, offsets, used, mut lens, mut out) == used
+}
+
+test "property: fixed routes among piled-up nodes settle, and then stay" (seed: u64, mut random: std.Tape) {
+    let n: u64 = 16u64
+    let m: u64 = 10u64
+    let nodes = Vec.with_capacity<f64>(4u64 * n)
+    let i: u64 = 0u64
+    while i < n {
+        nodes.push(random.pick(240u64).to_f64())
+        nodes.push(random.pick(150u64).to_f64())
+        nodes.push(90.0)
+        nodes.push(50.0)
+        i = i + 1u64
+    }
+    let edges = random_edges(n, m, mut random)
+    let ws = fixed_scratch_new()
+    let lens = Vec.filled<u32>(m, 0u32)
+    let out = Vec.filled<f64>(m * 200u64 + 4u64 * n, 0.0)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    nodes[0u64] = nodes[0u64] + 25.0
+    // One step may leave some edges for later. The next calls search for them, a few at a time.
+    let calls: u64 = 0u64
+    let waits = true
+    while waits {
+        used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+        waits = false
+        i = 0u64
+        while i < m {
+            assert lens[i] & ROUTE_POINTS >= 2u32
+            if lens[i] & ROUTE_WAITS != 0u32 { waits = true }
+            i = i + 1u64
+        }
+        calls = calls + 1u64
+        assert calls < 40u64
+    }
+    let lens_before = lens.clone()
+    let out_before = out.clone()
+    assert route_all(mut ws, nodes, edges, used, mut lens, mut out) == used
+    assert lens == lens_before
+    assert out == out_before
 }
