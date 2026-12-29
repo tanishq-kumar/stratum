@@ -252,17 +252,17 @@ result[<b>"nodes"</b>][1][<b>"x"</b>]  <s># nodes have x and y, edges have bends
       <h2 id="h-speed">Speed and size</h2>
       <p>one layered layout, with the same graph, the same input and the same methods on both sides.</p>
       <p>elkjs can do many other layouts too. this does not compare those.</p>
-      <p>only the layout is timed. each time is the median of 3 rounds.</p>
+      <p>only the layout is timed. each time is the median of at least 3 rounds.</p>
       <p><a href="https://github.com/tanishq-kumar/stratum#benchmarks">all benchmarks</a></p>
     </div>
     <div class="body uses">
       <div class="wide stack" role="region" aria-labelledby="h-speed" tabindex="0"><table>
         <thead><tr><td></td><th scope="col">Stratum, elkjs API</th><th scope="col">elkjs</th><th scope="col">Stratum, dagre API</th><th scope="col">dagre</th></tr></thead>
         <tbody>
-          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, elkjs API"><b>3.95 ms</b></td><td data-of="elkjs">206 ms</td><td data-of="Stratum, dagre API"><b>3.53 ms</b></td><td data-of="dagre">343 ms</td></tr>
-          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, elkjs API"><b>9.70 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="Stratum, dagre API"><b>8.86 ms</b></td><td data-of="dagre">2.7 s</td></tr>
-          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, elkjs API"><b>45.0 ms</b></td><td data-of="elkjs">34.7 s</td><td data-of="Stratum, dagre API"><b>40.9 ms</b></td><td data-of="dagre">over 60 s</td></tr>
-          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, elkjs API"><b>151 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="Stratum, dagre API"><b>136 ms</b></td><td data-of="dagre">stack overflow</td></tr>
+          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, elkjs API"><b>3.02 ms</b></td><td data-of="elkjs">206 ms</td><td data-of="Stratum, dagre API"><b>2.23 ms</b></td><td data-of="dagre">343 ms</td></tr>
+          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, elkjs API"><b>7.54 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="Stratum, dagre API"><b>6.58 ms</b></td><td data-of="dagre">2.7 s</td></tr>
+          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, elkjs API"><b>38.6 ms</b></td><td data-of="elkjs">34.7 s</td><td data-of="Stratum, dagre API"><b>37.2 ms</b></td><td data-of="dagre">over 60 s</td></tr>
+          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, elkjs API"><b>132 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="Stratum, dagre API"><b>120 ms</b></td><td data-of="dagre">stack overflow</td></tr>
         </tbody>
       </table></div>
       <p class="note">elkjs 0.12.2 and dagre 3.1.5 in Node 26, with network simplex layers and Brandes-Köpf placement. a run is stopped after 60 s.</p>
