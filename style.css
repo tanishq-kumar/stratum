@@ -198,6 +198,15 @@ textarea {
 .sample { margin: 0; padding: 16px 22px; background: var(--panel); & i { font-style: normal; color: var(--hot); } & b { font-weight: inherit; color: var(--str); } & s { text-decoration: none; color: var(--faint); } }
 .fit { display: grid; grid-template-columns: 1fr 1fr; gap: 24px clamp(28px, 4vw, 56px); margin-top: 1em; & h3 { margin-bottom: 0.4em; } }
 
+.intro { display: grid; gap: 0.6em; padding: 8px 0 clamp(40px, 5vw, 72px); & h1 { font: inherit; font-size: 1.5em; letter-spacing: 0.04em; text-transform: uppercase; } & p { color: var(--dim); max-width: 68ch; } }
+.log .rail h2 { text-transform: none; }
+.log .uses { & .stage, & .try, & .result { margin-block: 0; } & .head { margin: 0; } }
+.log .sample { padding-block: 14px; }
+.notes { position: absolute; inset: 0; pointer-events: none; & > * { position: absolute; left: 0; top: 0; transform: scale(0); } }
+.says { padding: 0 0.5ch; background: var(--ground); color: var(--dim); line-height: 1.4; white-space: nowrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+#agent { height: 340px; } #pull { height: 220px; } #pipeline { height: 340px; }
+
 footer {
   display: grid; justify-items: center; gap: 14px; padding: clamp(8px, 2vw, 32px) 0 40px; color: var(--faint); font-size: 14px; text-align: center;
   & a { color: var(--soft); &:hover { color: var(--hot); } } & .blood { color: var(--hot); &:hover { color: var(--ink); } }
@@ -218,6 +227,8 @@ footer {
   footer li:first-child { flex-basis: 100%; }
   footer li:nth-child(2)::before { display: none; }
   .band { grid-template-columns: minmax(0, 1fr); }
+  nav { flex-wrap: wrap; gap: 4px 12px; font-size: 14px; }
+  #agent, #pipeline { height: 460px; } #pull { height: 380px; }
   .uses, .fit { grid-template-columns: minmax(0, 1fr); }
   .sample { padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
   #memory, #wires { height: 600px; }

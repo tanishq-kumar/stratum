@@ -78,6 +78,7 @@ result["nodes"][0]["x"]
 - [React Flow guide](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/react-flow.md): full example with groups, ports, routed edges and labels
 - [Moving from elkjs or dagre](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/drop-in-migration.md): what works and what does not
 - [TypeScript types](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/packages/js/src/index.d.ts): every option and result
-- [Changelog](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/CHANGELOG.md)
+- [Changelog](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/CHANGELOG.md): every change
+- [Changelog with examples](https://tanishq-kumar.github.io/stratum/changelog.html): a support agent, a pull request, a sales pipeline and a dependency graph
 - [Live demo](https://tanishq-kumar.github.io/stratum/): stable edits, wire routing and a playground
 - [Model graphs](https://tanishq-kumar.github.io/stratum/models.html): GPT-2, Llama 3, Mixtral, the 2017 Transformer, ResNet-50 and U-Net, laid out in the browser

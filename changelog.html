@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog: what is new in Stratum</title>
+<meta name="description" content="What each version of Stratum added, with real examples: a support agent, a pull request, a sales pipeline and a dependency graph.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/changelog.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Changelog: what is new in Stratum">
+<meta property="og:description" content="What each version of Stratum added, with real examples: a support agent, a pull request, a sales pipeline and a dependency graph.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/changelog.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="theme.js"></script>
+<link rel="preload" href="fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="stage.js">
+<link rel="modulepreload" href="liquid.js">
+<link rel="modulepreload" href="blood.js">
+<link rel="modulepreload" href="geometry.js">
+<link rel="modulepreload" href="./packages/js/src/index.mjs">
+<link rel="modulepreload" href="./packages/js/src/wasm.mjs">
+<link rel="modulepreload" href="./packages/js/src/labels.mjs">
+<link rel="modulepreload" href="./packages/js/src/borders.mjs">
+<link rel="preload" href="./packages/js/wasm/stratum.fast.wasm" as="fetch" crossorigin>
+<script type="module" src="changelog.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://tanishq-kumar.github.io/stratum/changelog.html#page", "url": "https://tanishq-kumar.github.io/stratum/changelog.html", "name": "Changelog: what is new in Stratum", "description": "What each version of Stratum added, with real examples: a support agent, a pull request, a sales pipeline and a dependency graph.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "primaryImageOfPage": {"@type": "ImageObject", "url": "https://tanishq-kumar.github.io/stratum/card.png"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}, "mainEntity": {"@type": "ItemList", "name": "Versions", "numberOfItems": 4, "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum v0.2.2", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.2", "description": "2026-12-29. Edge labels, ports and self-loops in graphs with groups."}, {"@type": "ListItem", "position": 2, "name": "Stratum v0.2.1", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.1", "description": "2026-12-28. Labels of two-way edges stay on their line. Edges of the elkjs and dagre compatible APIs end on the borders of nodes."}, {"@type": "ListItem", "position": 3, "name": "Stratum v0.2.0", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.0", "description": "2026-12-27. `previous` keeps the order of nodes after an edit, and edges go around nodes and groups they do not belong to."}, {"@type": "ListItem", "position": 4, "name": "Stratum v0.1.0", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.1.0", "description": "2026-12-26. The first version, for JavaScript, Python, C and Blood."}]}}, {"@type": "WebSite", "@id": "https://tanishq-kumar.github.io/stratum/#site", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "inLanguage": "en", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}}, {"@type": "SoftwareSourceCode", "@id": "https://tanishq-kumar.github.io/stratum/#stratum", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "description": "A layered (Sugiyama) graph layout engine written in Blood. It takes nodes with sizes and edges, and returns node positions, edge routes and label places. It does not draw anything. Good for workflow and node editors, React Flow auto layout, pipelines, data flows and dependency graphs. Layered is its only layout algorithm today, so it has no force, radial or circular layouts yet.", "image": "https://tanishq-kumar.github.io/stratum/card.png", "codeRepository": "https://github.com/tanishq-kumar/stratum", "programmingLanguage": ["Blood", "JavaScript", "Python"], "runtimePlatform": ["Browsers", "Node.js", "Bun", "Deno", "Python"], "keywords": ["graph layout", "layered layout", "Sugiyama", "React Flow auto layout", "elkjs alternative", "dagre alternative", "WebAssembly", "Blood"], "license": "https://github.com/tanishq-kumar/stratum/blob/main/LICENSE", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "sameAs": ["https://www.npmjs.com/package/stratum-layout", "https://pypi.org/project/strtm/"], "subjectOf": [{"@type": "TechArticle", "name": "Stratum for AI assistants", "url": "https://tanishq-kumar.github.io/stratum/llms.txt"}, {"@type": "TechArticle", "name": "React Flow guide", "url": "https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md"}]}, {"@type": "Person", "@id": "https://tanishq-kumar.github.io/stratum/#author", "name": "Tanishq Kumar", "url": "https://tanishq.life/", "sameAs": ["https://github.com/tanishq-kumar", "https://x.com/tanishqlife", "https://in.linkedin.com/in/-tanishqkumar", "https://bsky.app/profile/tanishq.life"]}]}</script>
+</head>
+<body id="top" class="log">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="index.html"><img class="drip" src="logo.png" width="800" height="200" alt="Stratum"><img class="still" src="logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="index.html#playground">playground</a><a href="models.html">model graphs</a><a href="changelog.html" aria-current="page">changelog</a><a href="https://github.com/tanishq-kumar/stratum">github</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Changelog</h1>
+    <p>what each version added, with an example for it. the graphs are laid out in your browser by v0.2.2.</p>
+    <p id="problem" hidden></p>
+  </div>
+
+  <section class="band" id="v0.2.2" aria-labelledby="h-v022">
+    <div class="rail">
+      <h2 id="h-v022">v0.2.2</h2>
+      <p><time datetime="2026-12-29">december 29, 2026</time></p>
+      <p>labels, ports and loops now work inside groups.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.2.2">all changes in v0.2.2</a></p>
+    </div>
+    <div class="body uses">
+      <ul><li>edge labels, ports and self-loops in graphs with groups. groups grow to hold them</li><li>you can lay out the nodes and edges from <code>reactFlow()</code> again. groups can shrink too</li><li>loads in the dev server of Vite 8. Vite 5 to 7 still need one line in their config</li><li>a smaller download: 54.2 KiB instead of 56.8</li></ul>
+      <p class="try">a support agent. <span>it picks a tool, and can search again before it replies.</span></p>
+      <div class="stage" id="agent"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Support agent"></div><div class="notes" aria-hidden="true"></div></div>
+      <h3 id="c-022">the code</h3>
+      <pre class="sample" role="region" aria-labelledby="c-022" tabindex="0"><code><i>import</i> { initStratum, layoutCompound } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> size = { width: 100, height: 32 };
+<i>const</i> { nodes, edges } = layoutCompound(
+  [
+    { id: <b>"message"</b>, ...size },
+    { id: <b>"triage"</b>, ...size, ports: [
+      { id: <b>"ask"</b>, side: <b>"EAST"</b>, offset: 9 },
+      { id: <b>"pay"</b>, side: <b>"EAST"</b>, offset: 23 },
+    ] },
+    { id: <b>"tools"</b> }, <s>// a group. it grows to fit</s>
+    { id: <b>"search docs"</b>, parentId: <b>"tools"</b>, ...size },
+    { id: <b>"refund"</b>, parentId: <b>"tools"</b>, ...size },
+    { id: <b>"reply"</b>, ...size },
+  ],
+  [
+    { source: <b>"message"</b>, target: <b>"triage"</b> },
+    { source: <b>"triage"</b>, sourcePort: <b>"ask"</b>, target: <b>"search docs"</b>, label: <b>"question"</b> },
+    { source: <b>"triage"</b>, sourcePort: <b>"pay"</b>, target: <b>"refund"</b>, label: <b>"money back"</b> },
+    { source: <b>"search docs"</b>, target: <b>"search docs"</b>, label: <b>"try again"</b> },
+    { source: <b>"search docs"</b>, target: <b>"reply"</b>, label: <b>"answer"</b> },
+    { source: <b>"refund"</b>, target: <b>"reply"</b>, label: <b>"receipt"</b> },
+  ],
+  { direction: <b>"RIGHT"</b>, spacingNodeNode: 24, spacingBetweenLayers: 32 },
+);
+edges[1].labelPosition; <s>// { x, y, width, height, cx, cy }</s></code></pre>
+      <p class="note">in React Flow, <code>reactFlow()</code> takes the same groups, ports and labels. see the <a href="https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md">guide</a>.</p>
+    </div>
+  </section>
+
+  <section class="band" id="v0.2.1" aria-labelledby="h-v021">
+    <div class="rail">
+      <h2 id="h-v021">v0.2.1</h2>
+      <p><time datetime="2026-12-28">december 28, 2026</time></p>
+      <p>edges and labels end up where you expect them.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.2.1">all changes in v0.2.1</a></p>
+    </div>
+    <div class="body uses">
+      <ul><li>labels of edges that go both ways stay on their own line</li><li>with the <code>elkjs</code> and <code>dagre</code> compatible APIs, edges start and end on the borders of boxes, so arrow heads stay visible</li><li>the <code>dagre</code> compatible API makes room for edge labels</li></ul>
+      <p class="try">a pull request. <span>it can go back to draft before it is merged.</span></p>
+      <div class="stage" id="pull"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Pull request"></div><div class="notes" aria-hidden="true"></div></div>
+      <h3 id="c-021">the code</h3>
+      <pre class="sample" role="region" aria-labelledby="c-021" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> size = { width: 80, height: 48 };
+<i>const</i> { nodes, edges } = layout(
+  [<b>"branch"</b>, <b>"draft"</b>, <b>"review"</b>, <b>"merged"</b>].map((id) =&gt; ({ id, ...size })),
+  [
+    { source: <b>"branch"</b>, target: <b>"draft"</b> },
+    { source: <b>"draft"</b>, target: <b>"review"</b>, label: <b>"ready"</b> },
+    { source: <b>"review"</b>, target: <b>"draft"</b>, label: <b>"needs work"</b> },
+    { source: <b>"review"</b>, target: <b>"merged"</b>, label: <b>"approved"</b> },
+  ],
+  { direction: <b>"RIGHT"</b>, spacingBetweenLayers: 32 },
+);</code></pre>
+    </div>
+  </section>
+
+  <section class="band" id="v0.2.0" aria-labelledby="h-v020">
+    <div class="rail">
+      <h2 id="h-v020">v0.2.0</h2>
+      <p><time datetime="2026-12-27">december 27, 2026</time></p>
+      <p>small edits stay small, and wires go around boxes.</p>
+      <p>see both on the <a href="index.html#edits">home page</a>.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.2.0">all changes in v0.2.0</a></p>
+    </div>
+    <div class="body uses">
+      <ul><li><code>previous</code> keeps the order of boxes after an edit</li><li>edges between groups go around boxes and groups they do not belong to</li><li>layers move apart to fit edge labels</li><li>boxes are ordered by their ports, so fewer edges cross</li></ul>
+      <div class="head">
+        <fieldset class="tabs"><legend class="unseen">Layout</legend>
+          <label><input type="radio" name="step" value="before">before</label>
+          <label><input type="radio" name="step" value="scratch">from scratch</label>
+          <label><input type="radio" name="step" value="previous" checked>with previous</label>
+        </fieldset>
+      </div>
+      <p class="try">a sales pipeline. <span>put a review before the report goes out.</span></p>
+      <div class="stage" id="pipeline"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Sales pipeline"></div></div>
+      <p class="result"><strong id="step-pairs">0 swapped</strong> <span id="step-text" role="status"></span></p>
+      <h3 id="c-020">the code</h3>
+      <pre class="sample" role="region" aria-labelledby="c-020" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> options = { direction: <b>"RIGHT"</b>, layering: <b>"network_simplex"</b> };
+<i>const</i> last = layout(nodes, edges, options); <s>// your nodes and edges</s>
+
+<s>// put a review between sales and report</s>
+<i>const</i> next = layout(
+  [...nodes, { id: <b>"review"</b>, width: 72, height: 32 }],
+  [
+    ...edges.filter((e) =&gt; e.id !== <b>"sales-report"</b>),
+    { id: <b>"sales-review"</b>, source: <b>"sales"</b>, target: <b>"review"</b> },
+    { id: <b>"review-report"</b>, source: <b>"review"</b>, target: <b>"report"</b> },
+  ],
+  { ...options, previous: last },
+);</code></pre>
+    </div>
+  </section>
+
+  <section class="band" id="v0.1.0" aria-labelledby="h-v010">
+    <div class="rail">
+      <h2 id="h-v010">v0.1.0</h2>
+      <p><time datetime="2026-12-26">december 26, 2026</time></p>
+      <p>the first version.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.1.0">all changes in v0.1.0</a></p>
+    </div>
+    <div class="body uses">
+      <ul><li>layered layout for JavaScript, Python, C and Blood, from one engine</li><li>groups, ports, edge labels in flat graphs, and first or last layers</li><li>reads React Flow, JSON Canvas and ELK graphs. Python also reads NetworkX, DOT, ONNX and PyTorch</li><li><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.1.1">v0.1.1</a> and <a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.1.2">v0.1.2</a> came the same day, with the npm package and an easier Blood package</li></ul>
+      <h3 id="c-010">what needs what, as an image, in Python</h3>
+      <pre class="sample" role="region" aria-labelledby="c-010" tabindex="0"><code><i>import</i> stratum
+
+needs = {
+    <b>"web app"</b>: [<b>"api"</b>, <b>"ui kit"</b>],
+    <b>"worker"</b>: [<b>"api"</b>, <b>"queue"</b>],
+    <b>"api"</b>: [<b>"database"</b>, <b>"auth"</b>],
+    <b>"queue"</b>: [<b>"database"</b>],
+}
+names = sorted({*needs, *(d <i>for</i> deps <i>in</i> needs.values() <i>for</i> d <i>in</i> deps)})
+
+result = stratum.layout(
+    [{<b>"id"</b>: n, <b>"width"</b>: 90, <b>"height"</b>: 32} <i>for</i> n <i>in</i> names],
+    [{<b>"source"</b>: a, <b>"target"</b>: b} <i>for</i> a, deps <i>in</i> needs.items() <i>for</i> b <i>in</i> deps],
+    direction=<b>"DOWN"</b>,
+)
+<i>with</i> open(<b>"needs.svg"</b>, <b>"w"</b>) <i>as</i> f:
+    f.write(stratum.to_svg(result, theme=<b>"light"</b>))</code></pre>
+    </div>
+  </section>
+</main>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>
