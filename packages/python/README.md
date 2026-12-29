@@ -82,6 +82,8 @@ result = stratum.layout_buffers(
 | Mermaid | `to_mermaid(nodes, edges)` |
 | SVG | `to_svg(out, theme="blood")`, or `"dark"` and `"light"`, or [your own colors](#your-own-colors-in-an-svg) |
 
+`layout_compound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
+
 ### Your own colors in an SVG
 
 `base` is the theme to start from, and every other key replaces one color:
@@ -91,8 +93,6 @@ stratum.to_svg(out, theme={"base": "light", "node_stroke": "#7c3aed", "edge": "#
 ```
 
 The colors are `bg`, `node_fill`, `node_stroke`, `node_text`, `group_fill`, `group_stroke`, `edge`, `port`, `label_bg` and `label_text`.
-
-`layout_compound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 
 ## Requirements
 
