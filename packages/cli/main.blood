@@ -173,7 +173,7 @@ priv fn find_node_index(nodes: [InputNode], id: str) -> Option<u32> {
     .None
 }
 
-pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> OutputGraph fails { std.json.Bad, stratum_core.LayoutError } {
+pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> OutputGraph fails { std.json.Bad } {
     let inp = std.json.decode<InputGraph>(raw_json)?
     let n = inp.nodes.len()
     let m = inp.edges.len()
@@ -221,15 +221,26 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
         e = e + 1u64
     }
 
-    let placed = stratum_core.layout(widths, heights, edge_src, edge_tgt, opts, constraints: constraints)?
+    // `stratum_core.layout` is shorter, but adds 150 KB for groups, which the CLI does not have.
+    let x = Vec.filled(n, 0.0f64)
+    let y = Vec.filled(n, 0.0f64)
+    let bend_start = Vec.filled(m, 0u32)
+    let bend_len = Vec.filled(m, 0u32)
+    let bend_cap = stratum_core.max_bend_count(n, edge_src, edge_tgt)
+    let bend_x = Vec.filled(bend_cap, 0.0f64)
+    let bend_y = Vec.filled(bend_cap, 0.0f64)
+    let bounds = stratum_core.layout_flat_constrained(
+        widths, heights, edge_src, edge_tgt, constraints, opts,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
 
     let out_nodes = Vec.with_capacity<OutputNode>(n)
     i = 0u64
     while i < n {
         out_nodes.push(OutputNode {
             id: inp.nodes[i].id.clone(),
-            x: placed.x[i],
-            y: placed.y[i],
+            x: x[i],
+            y: y[i],
             width: widths[i],
             height: heights[i],
         })
@@ -239,11 +250,12 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     let out_edges = Vec.with_capacity<OutputEdge>(m)
     e = 0u64
     while e < m {
+        let first = bend_start[e].to_u64()
         out_edges.push(OutputEdge {
             id: edge_ids[e].clone(),
             source: inp.edges[e].source.clone(),
             target: inp.edges[e].target.clone(),
-            bends: [BendPoint { x: p.x, y: p.y } for p in placed.bends[e]],
+            bends: [BendPoint { x: bend_x[k], y: bend_y[k] } for k in first..first + bend_len[e].to_u64()],
         })
         e = e + 1u64
     }
@@ -251,8 +263,8 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     OutputGraph {
         nodes: out_nodes,
         edges: out_edges,
-        width: placed.width,
-        height: placed.height,
+        width: bounds.width,
+        height: bounds.height,
     }
 }
 
@@ -372,7 +384,7 @@ priv fn print_usage() needs { std.sys.Stdio } fails { std.sys.IoError } {
     )?
 }
 
-pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, stratum_core.LayoutError } {
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     provide { std.sys.Host } {
         let args = std.os.args()
         if args.len() == 0u64 {
@@ -382,7 +394,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, stratum_core
 
         let cmd = args[0u64]
         if cmd == "version" || cmd == "--version" || cmd == "-V" {
-            std.sys.Stdio.write_out("stratum 0.2.2 (blood-core 1)\n")?
+            std.sys.Stdio.write_out("stratum 0.2.3 (blood-core 1)\n")?
             return
         }
 
