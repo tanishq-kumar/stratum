@@ -2,6 +2,79 @@
 
 CHANGES = {}
 
+CHANGES["v0.2.4"] = dict(
+    js='''import { initStratum, layout } from "stratum-layout";
+
+await initStratum();
+
+const box = (id) => ({ id, width: 96, height: 36 });
+const edges = [
+  { source: "order", target: "packed", label: "paid" },
+  { source: "packed", target: "on the way", label: "picked up" },
+  { source: "on the way", target: "delivered", label: "signed" },
+  { source: "delivered", target: "refund", label: "sent back" },
+  { source: "on the way", target: "packed", label: "wrong address" },
+];
+
+const result = layout(
+  ["order", "packed", "on the way", "delivered", "refund"].map(box),
+  edges,
+  { spacingNodeNode: 24, spacingBetweenLayers: 32 },
+);
+
+// where to write the words
+result.edges.forEach((e, i) => console.log(edges[i].label, e.labelPosition));''',
+    py='''import stratum
+
+steps = [
+    ("order", "packed", "paid"),
+    ("packed", "on the way", "picked up"),
+    ("on the way", "delivered", "signed"),
+    ("delivered", "refund", "sent back"),
+    ("on the way", "packed", "wrong address"),
+]
+names = ["order", "packed", "on the way", "delivered", "refund"]
+
+result = stratum.layout(
+    [{"id": n, "width": 96, "height": 36} for n in names],
+    [{"source": a, "target": b, "label": word} for a, b, word in steps],
+    spacing_node_node=24,
+    spacing_node_between_layers=32,
+)
+
+with open("parcel.svg", "w") as f:
+    f.write(stratum.to_svg(result))''',
+    blood='''namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
+    let names = ["order", "packed", "on the way", "delivered", "refund"]
+    let widths = Vec.filled(names.len(), 96.0f64)
+    let heights = Vec.filled(names.len(), 36.0f64)
+    let from = [0u32, 1, 2, 3, 2]
+    let to = [1u32, 2, 3, 4, 1]
+
+    let words = ["paid", "picked up", "signed", "sent back", "wrong address"]
+    let word_widths = [word.len().to_f64() * 7.2 + 12.0 for word in words]
+    let word_heights = Vec.filled(words.len(), 20.0f64)
+
+    let options = stratum_core.default_options()
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 32.0
+
+    let result = stratum_core.layout(
+        widths, heights, from, to, options,
+        label_widths: word_widths, label_heights: word_heights,
+    )?
+
+    // new: result.labels has the place of each word, and to_svg draws it all
+    let svg = stratum_core.to_svg(
+        result, names, from, to, options,
+        .{ label_widths: word_widths, label_heights: word_heights }, words,
+    )
+    std.sys.Stdio.write_out(svg)?
+}''',
+)
+
 CHANGES["v0.2.3"] = dict(
     js='''import { initStratum, layout } from "stratum-layout";
 

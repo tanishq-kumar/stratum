@@ -60,11 +60,11 @@
     <fieldset class="tabs"><legend class="unseen">Install with</legend>
       <label><input type="radio" name="install" value="npm install stratum-layout" checked>js</label>
       <label><input type="radio" name="install" value="pip install strtm">python</label>
-      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.3 --path packages/stratum_core --caps Scheduler">blood</label>
+      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.4 --path packages/stratum_core --caps Scheduler">blood</label>
       <label><input type="radio" name="install" value="Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first.">agent</label>
     </fieldset>
     <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
-    <p class="note">no dependencies. 51 KiB gzipped.</p>
+    <p class="note">no dependencies. 54.5 KiB gzipped.</p>
     <ul class="links"><li><a href="guide/index.html"><i class="mini"></i>guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum"><i class="mini branch"></i>github</a></li><li><a href="models.html"><i class="mini graph"></i>model graphs</a></li></ul>
     <p id="problem" hidden></p>
   </section>
@@ -104,13 +104,13 @@
       <div class="head">
         <fieldset class="tabs"><legend class="unseen">Version</legend>
           <label><input type="radio" name="version" id="v-old" checked>v0.1.2</label>
-          <label><input type="radio" name="version" id="v-new">v0.2.3</label>
+          <label><input type="radio" name="version" id="v-new">v0.2.4</label>
         </fieldset>
       </div>
       <p class="try">a web shop, with groups inside groups. <span>compare the two versions.</span></p>
       <div class="stage" id="wires"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Web shop"></div></div>
       <p class="result" role="status"><strong id="cut">0</strong> <span>wires cut through a box.</span></p>
-      <p class="note">v0.1.2 is a saved layout. v0.2.3 runs in your browser.</p>
+      <p class="note">v0.1.2 is a saved layout. v0.2.4 runs in your browser.</p>
     </div>
   </section>
 
@@ -280,7 +280,7 @@ result[<b>"nodes"</b>][1][<b>"x"</b>]  <s># nodes have x and y, edges have bends
       </table></div>
       <p class="note">elkjs 0.12.2 and dagre 3.1.5 in Node 26, with network simplex layers and Brandes-Köpf placement. a run is stopped after 60 s.</p>
       <ul class="facts">
-        <li><b>51 KiB</b> the engine in WebAssembly, gzipped. it has one layout: layered.</li>
+        <li><b>54.5 KiB</b> the engine in WebAssembly, gzipped. it has one layout: layered.</li>
         <li><b>69 KiB</b> the faster build, gzipped. this page and the table use it.</li>
         <li><b>0</b> dependencies, in JavaScript and in Python.</li>
         <li><b>22.5 ms</b> transformer-x64 in native code. layerd, a layered engine in Rust, takes 19.0 s.</li>

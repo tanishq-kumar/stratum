@@ -339,7 +339,7 @@ dict(
         ("where to write it", "<code>labelPosition</code> is the box for the text, with its center in <code>cx</code> and <code>cy</code>."),
         ("your own font", "the size is a guess for 12 pixel text. set <code>labelWidth</code> and <code>labelHeight</code> if yours is different."),
         ("loops and ways back", "a line may point to its own box, or back to an earlier one. there is nothing to switch on."),
-        ("in Blood", "you get the gap between the layers for each text, in <code>label_rooms</code>, and place it there yourself. JavaScript and Python also place the text, and move the graph a little so that every label fits."),
+        ("in Blood", "you give the size of each text, and <code>labels</code> has the box for it, at the same place as in JavaScript and Python."),
     ],
     js=r'''import { initStratum, layout } from "stratum-layout";
 
@@ -413,9 +413,9 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
     for i in 0..names.len() {
         std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}\n")?
     }
-    // the text of a line goes into the gap between two layers
+    // the box for each text, with its top left corner in x and y
     for i in 0..labels.len() {
-        std.sys.Stdio.write_out("${labels[i]}: from ${result.label_rooms[i].from} to ${result.label_rooms[i].to}\n")?
+        std.sys.Stdio.write_out("${labels[i]}: ${result.labels[i].x}, ${result.labels[i].y}\n")?
     }
 }''',
 ),
@@ -1084,8 +1084,8 @@ dict(
     points=[
         ("lines first, then boxes", "each line runs from the middle of one box to the middle of the next. boxes are drawn on top, so the ends are hidden."),
         ("the size is known", "<code>width</code> and <code>height</code> of the result go right into the <code>viewBox</code>."),
-        ("in Python it is one call", "<code>to_svg()</code> draws it for you, with arrowheads. pick one of three themes, or use your own colors."),
-        ("names from people", "in your own app, escape <code>&lt;</code> and <code>&amp;</code> in the names before you put them into an SVG."),
+        ("in Python and Blood it is one call", "<code>to_svg()</code> draws it for you, with arrowheads. pick one of three themes, or use your own colors."),
+        ("names from people", "in JavaScript, escape <code>&lt;</code> and <code>&amp;</code> in the names before you put them into an SVG. <code>to_svg()</code> does that for you."),
     ],
     js=r'''import { initStratum, layout } from "stratum-layout";
 
@@ -1157,18 +1157,12 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
 
     let result = stratum_core.layout(widths, heights, from, to, options)?
 
-    let svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${result.width} ${result.height}' font-family='monospace' font-size='14'>\n"
-    for e in 0..from.len() {
-        let (a, b) = (from[e].to_u64(), to[e].to_u64())
-        svg.push("<polyline points='${result.x[a] + 48.0},${result.y[a] + 20.0}")
-        for bend in result.bends[e] { svg.push(" ${bend.x},${bend.y}") }
-        svg.push(" ${result.x[b] + 48.0},${result.y[b] + 20.0}' fill='none' stroke='«line:#ff4258|#8a8a8a|#3d7bff»' stroke-width='2'/>\n")
-    }
-    for i in 0..names.len() {
-        svg.push("<rect x='${result.x[i]}' y='${result.y[i]}' width='96' height='40' rx='«round:4|20|0»' fill='«fill:#1c1a19|#dc1f3a|#ffffff»' stroke='«line:#ff4258|#8a8a8a|#3d7bff»'/>\n")
-        svg.push("<text x='${result.x[i] + 48.0}' y='${result.y[i] + 25.0}' text-anchor='middle' fill='«fill:#ffffff|#ffffff|#111111»'>${names[i]}</text>\n")
-    }
-    std.sys.Stdio.write_out("$svg</svg>\n")?
+    // .{} stands for groups, labels and ports, and [] for the texts of the labels. this graph has none
+    let svg = stratum_core.to_svg(
+        result, names, from, to, options, .{}, [],
+        theme: «theme:.Blood|.Dark|.Light|.Light, node_stroke: "#7c3aed", edge: "#7c3aed"»,
+    )
+    std.sys.Stdio.write_out(svg)?
 }''',
 ),
 dict(
@@ -1647,7 +1641,7 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
 ),
 ]
 
-INSTALL = {"js": "npm install stratum-layout", "py": "pip install strtm", "blood": "blood pkg add github:tanishq-kumar/stratum@v0.2.3 --path packages/stratum_core --caps Scheduler", "agent": "Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first."}
+INSTALL = {"js": "npm install stratum-layout", "py": "pip install strtm", "blood": "blood pkg add github:tanishq-kumar/stratum@v0.2.4 --path packages/stratum_core --caps Scheduler", "agent": "Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first."}
 
 # Every option, for the page with the control panel. `values` are (JavaScript, Python, Blood), the default first.
 # An option without values has no button. The ones with groups=True need layout_compound().
@@ -1708,7 +1702,7 @@ RESULT = [
     (("nodes[].width, height", 'nodes[]["width"], ["height"]', "w[], h[]"), "the size of a box. a group has grown to fit"),
     (("edges[].bends", 'edges[]["bends"]', "bends[]"), "the corners of a line, one after the other"),
     (("edges[].sourcePoint, targetPoint", 'edges[]["source_point"], ["target_point"]', ""), "where a line starts and ends. there with ports, or with corners in groups"),
-    (("edges[].labelPosition", 'edges[]["label_position"]', "label_rooms[]"), "the box for the text, with its center in cx and cy. Blood gives the gap it goes into"),
+    (("edges[].labelPosition", 'edges[]["label_position"]', "labels[]"), "the box for the text. JavaScript and Python also give its center, in cx and cy"),
     (("width, height", 'result["width"], ["height"]', "width, height"), "the size of the whole graph"),
 ]
 # Options of single functions: (JavaScript, Python, Blood), what it is.
@@ -1747,16 +1741,16 @@ WHERE = (
         ("groups", True, True, True, True, False),
         ("ports", True, True, True, True, False),
         ("room for edge labels", True, True, True, True, False),
-        ("places edge labels for you", True, True, False, False, False),
+        ("places edge labels for you", True, True, True, True, False),
         ("previous", True, True, True, True, False),
-        ("saves an SVG", False, True, False, False, True),
+        ("draws an SVG", False, True, True, True, True),
     ],
 )
 
 LIMITS = [
     ("What it does not do", [
         ("layered is the only layout", "it is made for graphs with a direction. for networks like friends of friends, or for radial and circular pictures, use another library."),
-        ("it does not draw", "you get positions, line routes and label places. only Python and the terminal can save an SVG."),
+        ("it does not draw", "you get positions, line routes and label places. Python, Blood, C and the terminal can also draw an SVG."),
     ]),
     ("With groups", [
         ("first and last layer, and previous", "they are ignored in graphs with groups. they only work without groups for now."),

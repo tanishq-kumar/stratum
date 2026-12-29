@@ -1,12 +1,12 @@
 # Stratum guide
 
-Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.3, MIT license.
+Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and Blood and `--svg` in the terminal. Version 0.2.4, MIT license.
 
 - JavaScript and TypeScript: `npm install stratum-layout`
 - Python 3.11 or newer: `pip install strtm`, then `import stratum`
-- Blood: `blood pkg add github:tanishq-kumar/stratum@v0.2.3 --path packages/stratum_core --caps Scheduler`
+- Blood: `blood pkg add github:tanishq-kumar/stratum@v0.2.4 --path packages/stratum_core --caps Scheduler`
 
-Every example below was run with version 0.2.3. Where an example has more than one language, all of them give the same positions.
+Every example below was run with version 0.2.4. Where an example has more than one language, all of them give the same positions.
 
 ## Pick a function
 
@@ -89,7 +89,7 @@ What you get back:
 | nodes[].width, height | nodes[]["width"], ["height"] | w[], h[] | the size of a box. a group has grown to fit |
 | edges[].bends | edges[]["bends"] | bends[] | the corners of a line, one after the other |
 | edges[].sourcePoint, targetPoint | edges[]["source_point"], ["target_point"] | - | where a line starts and ends. there with ports, or with corners in groups |
-| edges[].labelPosition | edges[]["label_position"] | label_rooms[] | the box for the text, with its center in cx and cy. Blood gives the gap it goes into |
+| edges[].labelPosition | edges[]["label_position"] | labels[] | the box for the text. JavaScript and Python also give its center, in cx and cy |
 | width, height | result["width"], ["height"] | width, height | the size of the whole graph |
 
 In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow and JSON Canvas.
@@ -439,7 +439,7 @@ real processes go back, and repeat a step. and lines often need a word on them.
 - where to write it: `labelPosition` is the box for the text, with its center in `cx` and `cy`.
 - your own font: the size is a guess for 12 pixel text. set `labelWidth` and `labelHeight` if yours is different.
 - loops and ways back: a line may point to its own box, or back to an earlier one. there is nothing to switch on.
-- in Blood: you get the gap between the layers for each text, in `label_rooms`, and place it there yourself. JavaScript and Python also place the text, and move the graph a little so that every label fits.
+- in Blood: you give the size of each text, and `labels` has the box for it, at the same place as in JavaScript and Python.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -519,9 +519,9 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
     for i in 0..names.len() {
         std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}\n")?
     }
-    // the text of a line goes into the gap between two layers
+    // the box for each text, with its top left corner in x and y
     for i in 0..labels.len() {
-        std.sys.Stdio.write_out("${labels[i]}: from ${result.label_rooms[i].from} to ${result.label_rooms[i].to}\n")?
+        std.sys.Stdio.write_out("${labels[i]}: ${result.labels[i].x}, ${result.labels[i].y}\n")?
     }
 }
 ```
@@ -1216,8 +1216,8 @@ Stratum gives you numbers. here is all it takes to turn them into a picture, for
 
 - lines first, then boxes: each line runs from the middle of one box to the middle of the next. boxes are drawn on top, so the ends are hidden.
 - the size is known: `width` and `height` of the result go right into the `viewBox`.
-- in Python it is one call: `to_svg()` draws it for you, with arrowheads. pick one of three themes, or use your own colors.
-- names from people: in your own app, escape `<` and `&` in the names before you put them into an SVG.
+- in Python and Blood it is one call: `to_svg()` draws it for you, with arrowheads. pick one of three themes, or use your own colors.
+- names from people: in JavaScript, escape `<` and `&` in the names before you put them into an SVG. `to_svg()` does that for you.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -1294,18 +1294,12 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
 
     let result = stratum_core.layout(widths, heights, from, to, options)?
 
-    let svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${result.width} ${result.height}' font-family='monospace' font-size='14'>\n"
-    for e in 0..from.len() {
-        let (a, b) = (from[e].to_u64(), to[e].to_u64())
-        svg.push("<polyline points='${result.x[a] + 48.0},${result.y[a] + 20.0}")
-        for bend in result.bends[e] { svg.push(" ${bend.x},${bend.y}") }
-        svg.push(" ${result.x[b] + 48.0},${result.y[b] + 20.0}' fill='none' stroke='#ff4258' stroke-width='2'/>\n")
-    }
-    for i in 0..names.len() {
-        svg.push("<rect x='${result.x[i]}' y='${result.y[i]}' width='96' height='40' rx='4' fill='#1c1a19' stroke='#ff4258'/>\n")
-        svg.push("<text x='${result.x[i] + 48.0}' y='${result.y[i] + 25.0}' text-anchor='middle' fill='#ffffff'>${names[i]}</text>\n")
-    }
-    std.sys.Stdio.write_out("$svg</svg>\n")?
+    // .{} stands for groups, labels and ports, and [] for the texts of the labels. this graph has none
+    let svg = stratum_core.to_svg(
+        result, names, from, to, options, .{}, [],
+        theme: .Blood,
+    )
+    std.sys.Stdio.write_out(svg)?
 }
 ```
 
@@ -1788,12 +1782,12 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
 | groups | yes | yes | yes | yes | no |
 | ports | yes | yes | yes | yes | no |
 | room for edge labels | yes | yes | yes | yes | no |
-| places edge labels for you | yes | yes | no | no | no |
+| places edge labels for you | yes | yes | yes | yes | no |
 | previous | yes | yes | yes | yes | no |
-| saves an SVG | no | yes | no | no | yes |
+| draws an SVG | no | yes | yes | yes | yes |
 
 - layered is the only layout: it is made for graphs with a direction. for networks like friends of friends, or for radial and circular pictures, use another library.
-- it does not draw: you get positions, line routes and label places. only Python and the terminal can save an SVG.
+- it does not draw: you get positions, line routes and label places. Python, Blood, C and the terminal can also draw an SVG.
 - first and last layer, and previous: they are ignored in graphs with groups. they only work without groups for now.
 - straight lines and curves: they can cross other boxes. corners go around every box.
 - previous keeps the order, not the place: boxes that share a layer do not swap. they can still move a little to make room.

@@ -12,7 +12,7 @@ Packages: `stratum-layout` on npm, `strtm` on PyPI (imported as `stratum`).
 
 Layered is the only layout algorithm today. For graphs without a direction (such as social networks), or for force-directed, radial or circular layouts, use another library for now. Stratum does not draw graphs. It has APIs compatible with common use of elkjs and dagre, but not every option of them.
 
-Size: the WebAssembly engine is 51 KiB gzipped (69 KiB for the faster build). No dependencies.
+Size: the WebAssembly engine is 54.5 KiB gzipped (73 KiB for the faster build). No dependencies.
 
 Limits: `previous` and first/last layers are ignored in graphs with groups. The terminal program has no groups, ports, edge labels or `previous`. The full list is on https://tanishq-kumar.github.io/stratum/guide/limits.html
 

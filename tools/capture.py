@@ -73,6 +73,8 @@ def one(job):
         return {**frame, "said": said}
     (Path(project) / "hello/main.blood").write_text(code + "\n")
     said = run(["blood", "run", "hello"], cwd=project).strip()
+    if "picture" in lesson:
+        return {"svg": said}
     count = [31, 63][state["count"]]
     frames = [
         same_graph([(40, 24)] * count, [((i - 1) // 2, i) for i in range(1, count)], direction="RIGHT" if state["dir"] else "DOWN", spacing_node_node=step * 10)
@@ -84,7 +86,7 @@ def one(job):
     return {"frames": frames, "said": said}
 
 
-jobs = [(x, lang, s) for x in LESSONS for lang in ("py", "sh", "c", "blood") if lang in x and ("cap" in x or (lang == "py" and "picture" in x)) for s in states(x[lang])]
+jobs = [(x, lang, s) for x in LESSONS for lang in ("py", "sh", "c", "blood") if lang in x and ("cap" in x or (lang in ("py", "blood") and "picture" in x)) for s in states(x[lang])]
 alone = [j for j in jobs if j[1] in ("c", "blood")]  # these write to one file
 with ThreadPoolExecutor(4) as pool:
     done = dict(zip([id(j) for j in jobs if j not in alone], pool.map(one, [j for j in jobs if j not in alone])))

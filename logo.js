@@ -6,7 +6,7 @@ export async function drip() {
   if (calm.matches) return;
   if (document.documentElement.dataset.theme === "light") { addEventListener("theme", drip, { once: true }); return; }
   const moving = new Image();
-  moving.src = "logo.webp";
+  moving.src = new URL("logo.webp", import.meta.url).href;
   try { await moving.decode(); } catch { return; }
   document.querySelector(".brand .drip").src = moving.src;
 }

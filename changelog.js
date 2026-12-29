@@ -11,6 +11,18 @@ const options = () => ({ direction: narrow.matches ? "DOWN" : "RIGHT", spacingNo
 
 const named = (r, edges) => ({ ...r, edges: r.edges.map((e, i) => ({ ...e, label: edges[i].label })) });
 
+// v0.2.4: a parcel.
+function parcel(stage) {
+  const edges = [
+    { source: "order", target: "packed", label: "paid" },
+    { source: "packed", target: "on the way", label: "picked up" },
+    { source: "on the way", target: "delivered", label: "signed" },
+    { source: "delivered", target: "refund", label: "sent back" },
+    { source: "on the way", target: "packed", label: "wrong address" },
+  ];
+  draw(stage, named(ends(layout(["order", "packed", "on the way", "delivered", "refund"].map((id) => box(id)), edges, options())), edges), { down: narrow.matches });
+}
+
 // v0.2.2: a support agent.
 function agent(stage) {
   const down = narrow.matches;
@@ -81,10 +93,10 @@ for (const input of document.querySelectorAll("[name^=lang-]")) {
 
 try {
   await initStratum({ variant: "fast" });
-  const show = [["#agent", agent], ["#pull", pull], ["#pipeline", pipeline]].map(([id, f]) => { const stage = new Stage($(id)); return () => f(stage); });
+  const show = [["#parcel", parcel], ["#agent", agent], ["#pull", pull], ["#pipeline", pipeline]].map(([id, f]) => { const stage = new Stage($(id)); return () => f(stage); });
   for (const f of show) f();
   narrow.addEventListener("change", () => { for (const f of show) f(); });
-  for (const input of document.querySelectorAll("[name=step]")) input.addEventListener("change", show[2]);
+  for (const input of document.querySelectorAll("[name=step]")) input.addEventListener("change", show[3]);
   document.documentElement.dataset.ready = "1";
 } catch (e) {
   console.error(e);

@@ -261,7 +261,7 @@ def reference():
     <p class="lead">what works where, and what does not work yet. better to know it now than after a week.</p>
     <h2>What works where</h2>
     {table}
-    <p class="note">Blood and C give you the gap that a label goes into, and you place the text. for an SVG in Blood, <a href="svg.html">this example</a> draws one itself.</p>
+    <p class="note">for an SVG in JavaScript, <a href="svg.html">this example</a> draws one itself, in a few lines.</p>
     {parts}""", False)
 
 
@@ -284,13 +284,13 @@ def text():
 
     (ROOT / "guide.md").write_text(f"""# Stratum guide
 
-Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.3, MIT license.
+Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and Blood and `--svg` in the terminal. Version 0.2.4, MIT license.
 
 - JavaScript and TypeScript: `{r.INSTALL["js"]}`
 - Python 3.11 or newer: `{r.INSTALL["py"]}`, then `import stratum`
 - Blood: `{r.INSTALL["blood"]}`
 
-Every example below was run with version 0.2.3. Where an example has more than one language, all of them give the same positions.
+Every example below was run with version 0.2.4. Where an example has more than one language, all of them give the same positions.
 
 ## Pick a function
 

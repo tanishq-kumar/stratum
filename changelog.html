@@ -54,9 +54,92 @@
 <main>
   <div class="intro">
     <h1>Changelog</h1>
-    <p>what each version added, with an example for it. the graphs are laid out in your browser, and the code is written for v0.2.3.</p>
+    <p>what each version added, with an example for it. the graphs are laid out in your browser, and the code is written for v0.2.4.</p>
     <p id="problem" hidden></p>
   </div>
+
+  <section class="band" id="v0.2.4" aria-labelledby="h-v024">
+    <div class="rail">
+      <h2 id="h-v024">v0.2.4</h2>
+      <p><time datetime="2026-12-30">december 30, 2026</time></p>
+      <p>the same words in the same place, in every language.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.2.4">all changes in v0.2.4</a></p>
+    </div>
+    <div class="body uses">
+      <ul><li>Blood now places the words on the lines too, exactly where JavaScript and Python put them</li><li><code>to_svg()</code> in Blood: one call draws the whole graph, with groups, words, ports and your own colors</li><li>graphs with words on the lines are laid out 3 to 9 times faster in Python</li><li>a slightly bigger download: 54.5 KiB instead of 51.2. the JavaScript next to it got smaller</li></ul>
+      <p class="try">where a parcel is. <span>a wrong address sends it back to be packed again.</span></p>
+      <div class="stage" id="parcel"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Where a parcel is"></div><div class="notes" aria-hidden="true"></div></div>
+      <!-- code v0.2.4 --><div class="head"><h3>the code</h3><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang-v024" value="js" checked>js</label><label><input type="radio" name="lang-v024" value="py">python</label><label><input type="radio" name="lang-v024" value="blood">blood</label></fieldset></div>
+      <pre class="sample" data-lang="js" role="region" aria-label="v0.2.4: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> box = (id) =&gt; ({ id, width: 96, height: 36 });
+<i>const</i> edges = [
+  { source: <b>"order"</b>, target: <b>"packed"</b>, label: <b>"paid"</b> },
+  { source: <b>"packed"</b>, target: <b>"on the way"</b>, label: <b>"picked up"</b> },
+  { source: <b>"on the way"</b>, target: <b>"delivered"</b>, label: <b>"signed"</b> },
+  { source: <b>"delivered"</b>, target: <b>"refund"</b>, label: <b>"sent back"</b> },
+  { source: <b>"on the way"</b>, target: <b>"packed"</b>, label: <b>"wrong address"</b> },
+];
+
+<i>const</i> result = layout(
+  [<b>"order"</b>, <b>"packed"</b>, <b>"on the way"</b>, <b>"delivered"</b>, <b>"refund"</b>].map(box),
+  edges,
+  { spacingNodeNode: 24, spacingBetweenLayers: 32 },
+);
+
+<s>// where to write the words</s>
+result.edges.forEach((e, i) =&gt; console.log(edges[i].label, e.labelPosition));</code></pre><pre class="sample" data-lang="py" role="region" aria-label="v0.2.4: python" tabindex="0" hidden><code><i>import</i> stratum
+
+steps = [
+    (<b>"order"</b>, <b>"packed"</b>, <b>"paid"</b>),
+    (<b>"packed"</b>, <b>"on the way"</b>, <b>"picked up"</b>),
+    (<b>"on the way"</b>, <b>"delivered"</b>, <b>"signed"</b>),
+    (<b>"delivered"</b>, <b>"refund"</b>, <b>"sent back"</b>),
+    (<b>"on the way"</b>, <b>"packed"</b>, <b>"wrong address"</b>),
+]
+names = [<b>"order"</b>, <b>"packed"</b>, <b>"on the way"</b>, <b>"delivered"</b>, <b>"refund"</b>]
+
+result = stratum.layout(
+    [{<b>"id"</b>: n, <b>"width"</b>: 96, <b>"height"</b>: 36} <i>for</i> n <i>in</i> names],
+    [{<b>"source"</b>: a, <b>"target"</b>: b, <b>"label"</b>: word} <i>for</i> a, b, word <i>in</i> steps],
+    spacing_node_node=24,
+    spacing_node_between_layers=32,
+)
+
+<i>with</i> open(<b>"parcel.svg"</b>, <b>"w"</b>) <i>as</i> f:
+    f.write(stratum.to_svg(result))</code></pre><pre class="sample" data-lang="blood" role="region" aria-label="v0.2.4: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError, stratum_core.LayoutError } {
+    <i>let</i> names = [<b>"order"</b>, <b>"packed"</b>, <b>"on the way"</b>, <b>"delivered"</b>, <b>"refund"</b>]
+    <i>let</i> widths = Vec.filled(names.len(), 96.0f64)
+    <i>let</i> heights = Vec.filled(names.len(), 36.0f64)
+    <i>let</i> from = [0u32, 1, 2, 3, 2]
+    <i>let</i> to = [1u32, 2, 3, 4, 1]
+
+    <i>let</i> words = [<b>"paid"</b>, <b>"picked up"</b>, <b>"signed"</b>, <b>"sent back"</b>, <b>"wrong address"</b>]
+    <i>let</i> word_widths = [word.len().to_f64() * 7.2 + 12.0 <i>for</i> word <i>in</i> words]
+    <i>let</i> word_heights = Vec.filled(words.len(), 20.0f64)
+
+    <i>let</i> options = stratum_core.default_options()
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 32.0
+
+    <i>let</i> result = stratum_core.layout(
+        widths, heights, from, to, options,
+        label_widths: word_widths, label_heights: word_heights,
+    )?
+
+    <s>// new: result.labels has the place of each word, and to_svg draws it all</s>
+    <i>let</i> svg = stratum_core.to_svg(
+        result, names, from, to, options,
+        .{ label_widths: word_widths, label_heights: word_heights }, words,
+    )
+    std.sys.Stdio.write_out(svg)?
+}</code></pre><!-- end -->
+    </div>
+  </section>
 
   <section class="band" id="v0.2.3" aria-labelledby="h-v023">
     <div class="rail">
