@@ -1722,15 +1722,19 @@ MORE = [
 ]
 
 # problem, answer
+# What you see, how to fix it, the code (language and text) and a page that shows more.
 MISTAKES = [
-    ("it says Stratum WASM is not initialized", "call await initStratum() once, before the first layout."),
-    ("boxes overlap in my app", "the sizes you hand in are smaller than what you draw. measure your boxes first."),
-    ("groups are ignored", "layout() is for flat graphs. use layoutCompound(), or reactFlow() for React Flow nodes."),
-    ("the lines look different in React Flow", "React Flow draws its own lines. use a custom edge with sourcePoint, bendPoints and targetPoint."),
-    ("a group in React Flow has no size", "give it the size that came back: style: { ...node.style, ...node.measured }."),
-    ("the WASM file is not found in Vite 5, 6 or 7", "add optimizeDeps: { exclude: [\"stratum-layout\"] } to the Vite config."),
-    ("boxes still move a little with previous", "it keeps their order, not their exact place. they shift to make room."),
-    ("my graph has no direction", "Stratum only does layers for now. for friends of friends, use another library."),
+    ("it says Stratum WASM is not initialized", "load the engine once, before the first layout.", ("js", "await initStratum();"), "index"),
+    ("boxes overlap in my app", "the sizes you hand in are smaller than what you draw. measure your boxes first.", ("js", """const width = element.offsetWidth;
+const height = element.offsetHeight;
+const node = { id: "a", width, height };"""), None),
+    ("groups are ignored", "layout() is for graphs without groups. there is another function for those.", ("js", """layoutCompound(nodes, edges);
+reactFlow(nodes, edges); // for React Flow"""), "groups"),
+    ("the lines look different in React Flow", "React Flow draws its own lines. draw them with a custom edge, from these three.", ("js", "const { sourcePoint, bendPoints, targetPoint } = edge;"), "react-flow"),
+    ("a group in React Flow has no size", "give it the size that came back.", ("js", "style: { ...node.style, ...node.measured }"), "react-flow"),
+    ("the WASM file is not found in Vite 5, 6 or 7", "add one line to vite.config.js. Vite 8 does not need it.", ("js", 'optimizeDeps: { exclude: ["stratum-layout"] }'), None),
+    ("boxes still move a little with previous", "it keeps their order, not their exact place. they shift to make room.", None, "limits"),
+    ("my graph has no direction", "Stratum only does layers for now. for friends of friends, use another library.", None, "limits"),
 ]
 
 # What works where. True, False, or a word.

@@ -5,6 +5,7 @@
 import html
 import json
 import re
+import urllib.parse
 from pathlib import Path
 
 import lessons as r
@@ -149,7 +150,7 @@ def lesson(x):
     both = ""
     if "works" in x:
         lists = [f"<div><h3>{n}</h3><ul>{''.join(f'<li>{i}</li>' for i in x[k])}</ul></div>" for k, n in (("works", "works"), ("differs", "different or missing"))]
-        both = f'<h2>Does it fit your app?</h2><div class="fit">{"".join(lists)}</div><p class="note">more detail in the <a href="{MOVING}">migration guide</a> on github. something else broke? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me</a>.</p>'
+        both = f'<h2>Does it fit your app?</h2><div class="fit">{"".join(lists)}</div><p class="note">more detail in the <a href="{MOVING}">migration guide</a> on github. something else broke? <a href="{ISSUE}">tell me</a>.</p>'
     choose = ""
     if x["id"] == "index":
         why = {k["id"]: k["scene"][0] for k in r.LESSONS}
@@ -178,6 +179,21 @@ def lesson(x):
     shell(x["id"], x["title"], f'{x["lead"][0].upper()}{x["lead"][1:]}', body)
 
 
+ISSUE = "https://github.com/tanishq-kumar/stratum/issues/new?" + html.escape(urllib.parse.urlencode({"body": """**What happened?**
+
+
+**What did you expect?**
+
+
+**Your code, or a small graph that shows it**
+
+```
+
+```
+
+**Language and Stratum version**
+
+"""}, quote_via=urllib.parse.quote))
 MOVING = "https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md"
 TONGUES = ("js", "py", "blood")
 
@@ -228,11 +244,14 @@ def reference():
     {terms(r.RESULT)}
     <noscript><style>.options [data-lang][hidden], .terms [data-lang][hidden] {{ display: block !important; }} .desk, #lab {{ display: none; }}</style></noscript>
     <script type="application/json" id="data">{json.dumps(data, separators=(",", ":"))}</script>""", "options.js")
-    wrong = "".join(f"<dt>{esc(a)}</dt><dd>{esc(b)}</dd>" for a, b in r.MISTAKES)
+    more = lambda see: f'<a class="see" href="{see}.html">{esc(NAMES[see])}</a>' if see else ""
+    fixed = lambda code: f'<pre class="sample" tabindex="0" aria-label="The fix"><code>{colour(code[1], code[0])}</code></pre>' if code else ""
+    wrong = "".join(f'<li><h2>{esc(a)}</h2><div><p>{esc(b)}</p>{fixed(code)}{more(see)}</div></li>' for a, b, code, see in r.MISTAKES)
     shell("problems", "When it goes wrong", "Common problems with Stratum and how to fix them: overlapping boxes, ignored groups, a missing WASM file and more.", f"""    <p class="where">look it up</p>
     <h1>When it goes wrong</h1>
-    <p class="lead">the things people run into first. something else? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me on github</a>.</p>
-    <dl>{wrong}</dl>""", False)
+    <p class="lead">the things people run into first. something else? <a href="{ISSUE}">tell me on github</a>.</p>
+    <ol class="fixes">{wrong}</ol>
+    <p class="lead">not in the list? <a class="go" href="{ISSUE}"><i class="mini branch"></i>open an issue</a></p>""", False)
     names, rows = r.WHERE
     mark = lambda v: '<b>yes</b>' if v else '<span>no</span>'
     table = f'<div class="wide" role="region" aria-label="What works where" tabindex="0"><table><thead><tr><td></td>{"".join(f"<th scope=col>{n}</th>" for n in names)}</tr></thead><tbody>{"".join(f"<tr><th scope=row>{esc(w)}</th>{"".join(f"<td>{mark(v)}</td>" for v in has)}</tr>" for w, *has in rows)}</tbody></table></div>'
@@ -331,7 +350,7 @@ In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow
 
 ## When it goes wrong
 
-{chr(10).join(f"- {a}: {b}" for a, b in r.MISTAKES)}
+{chr(10).join(f"- {a}: {b}" + (" `" + "` `".join(code[1].split(chr(10))) + "`" if code else "") for a, b, code, _ in r.MISTAKES)}
 
 ## More
 

@@ -64,7 +64,7 @@
       <label><input type="radio" name="install" value="Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first.">agent</label>
     </fieldset>
     <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
-    <p class="note">no dependencies. 51 KiB gzipped, <a href="#speed">9 times smaller than elkjs</a>.</p>
+    <p class="note">no dependencies. 51 KiB gzipped.</p>
     <ul class="links"><li><a href="guide/index.html"><i class="mini"></i>guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum"><i class="mini branch"></i>github</a></li><li><a href="models.html"><i class="mini graph"></i>model graphs</a></li></ul>
     <p id="problem" hidden></p>
   </section>
@@ -250,26 +250,28 @@ result[<b>"nodes"</b>][1][<b>"x"</b>]  <s># nodes have x and y, edges have bends
   <section class="band" id="speed" aria-labelledby="h-speed">
     <div class="rail">
       <h2 id="h-speed">Speed and size</h2>
-      <p>the same graphs and the same methods in every engine.</p>
+      <p>one layered layout, with the same graph, the same input and the same methods on both sides.</p>
+      <p>elkjs can do many other layouts too. this does not compare those.</p>
       <p>only the layout is timed, on an Intel i5-11300H, in December 2026.</p>
       <p><a href="https://github.com/tanishq-kumar/stratum#benchmarks">all benchmarks</a></p>
     </div>
     <div class="body uses">
       <div class="wide stack" role="region" aria-labelledby="h-speed" tabindex="0"><table>
-        <thead><tr><td></td><th scope="col">Stratum, in JavaScript</th><th scope="col">elkjs</th><th scope="col">dagre</th><th scope="col">Stratum, native</th><th scope="col">layerd, native</th></tr></thead>
+        <thead><tr><td></td><th scope="col">Stratum, elkjs API</th><th scope="col">elkjs</th><th scope="col">Stratum, dagre API</th><th scope="col">dagre</th></tr></thead>
         <tbody>
-          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, in JavaScript"><b>0.67 ms</b></td><td data-of="elkjs">206 ms</td><td data-of="dagre">343 ms</td><td data-of="Stratum, native"><b>0.18 ms</b></td><td data-of="layerd, native">2.99 ms</td></tr>
-          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, in JavaScript"><b>2.18 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="dagre">2.7 s</td><td data-of="Stratum, native"><b>1.31 ms</b></td><td data-of="layerd, native">43.9 ms</td></tr>
-          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, in JavaScript"><b>14.1 ms</b></td><td data-of="elkjs">34.7 s</td><td data-of="dagre">over 60 s</td><td data-of="Stratum, native"><b>8.23 ms</b></td><td data-of="layerd, native">1.8 s</td></tr>
-          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, in JavaScript"><b>34.1 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="dagre">stack overflow</td><td data-of="Stratum, native"><b>22.5 ms</b></td><td data-of="layerd, native">19.0 s</td></tr>
+          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, elkjs API"><b>3.95 ms</b></td><td data-of="elkjs">206 ms</td><td data-of="Stratum, dagre API"><b>3.53 ms</b></td><td data-of="dagre">343 ms</td></tr>
+          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, elkjs API"><b>9.70 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="Stratum, dagre API"><b>8.86 ms</b></td><td data-of="dagre">2.7 s</td></tr>
+          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, elkjs API"><b>45.0 ms</b></td><td data-of="elkjs">34.7 s</td><td data-of="Stratum, dagre API"><b>40.9 ms</b></td><td data-of="dagre">over 60 s</td></tr>
+          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, elkjs API"><b>151 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="Stratum, dagre API"><b>136 ms</b></td><td data-of="dagre">stack overflow</td></tr>
         </tbody>
       </table></div>
-      <p class="note">elkjs 0.12.2 and dagre 3.1.5 in Node 26. layerd is written in Rust. a run is stopped after 60 s.</p>
+      <p class="note">elkjs 0.12.2 and dagre 3.1.5 in Node 26, with network simplex layers and Brandes-Köpf placement. a run is stopped after 60 s.</p>
       <ul class="facts">
-        <li><b>51.2 KiB</b> the engine in WebAssembly, gzipped. elkjs is 470 KiB, dagre is 64 KiB.</li>
-        <li><b>69.5 KiB</b> the faster build, which this page and the table use.</li>
+        <li><b>51.2 KiB</b> the engine in WebAssembly, gzipped. it has one layout: layered.</li>
+        <li><b>69.5 KiB</b> the faster build, gzipped. this page and the table use it.</li>
         <li><b>0</b> dependencies, in JavaScript and in Python.</li>
-        <li><b>47 MiB</b> peak memory for transformer-x64 from Python. layerd needs 2,187 MiB.</li>
+        <li><b>22.5 ms</b> transformer-x64 in native code. layerd, a layered engine in Rust, takes 19.0 s.</li>
+        <li><b>54 MiB</b> peak memory for that graph from Python. layerd needs 2,187 MiB.</li>
       </ul>
     </div>
   </section>

@@ -1806,12 +1806,12 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
 
 ## When it goes wrong
 
-- it says Stratum WASM is not initialized: call await initStratum() once, before the first layout.
-- boxes overlap in my app: the sizes you hand in are smaller than what you draw. measure your boxes first.
-- groups are ignored: layout() is for flat graphs. use layoutCompound(), or reactFlow() for React Flow nodes.
-- the lines look different in React Flow: React Flow draws its own lines. use a custom edge with sourcePoint, bendPoints and targetPoint.
-- a group in React Flow has no size: give it the size that came back: style: { ...node.style, ...node.measured }.
-- the WASM file is not found in Vite 5, 6 or 7: add optimizeDeps: { exclude: ["stratum-layout"] } to the Vite config.
+- it says Stratum WASM is not initialized: load the engine once, before the first layout. `await initStratum();`
+- boxes overlap in my app: the sizes you hand in are smaller than what you draw. measure your boxes first. `const width = element.offsetWidth;` `const height = element.offsetHeight;` `const node = { id: "a", width, height };`
+- groups are ignored: layout() is for graphs without groups. there is another function for those. `layoutCompound(nodes, edges);` `reactFlow(nodes, edges); // for React Flow`
+- the lines look different in React Flow: React Flow draws its own lines. draw them with a custom edge, from these three. `const { sourcePoint, bendPoints, targetPoint } = edge;`
+- a group in React Flow has no size: give it the size that came back. `style: { ...node.style, ...node.measured }`
+- the WASM file is not found in Vite 5, 6 or 7: add one line to vite.config.js. Vite 8 does not need it. `optimizeDeps: { exclude: ["stratum-layout"] }`
 - boxes still move a little with previous: it keeps their order, not their exact place. they shift to make room.
 - my graph has no direction: Stratum only does layers for now. for friends of friends, use another library.
 
