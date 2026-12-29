@@ -40,6 +40,15 @@
             3.214
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 3.021,
+          "ms_range": [
+            2.506,
+            3.885
+          ],
+          "rounds": 9
+        },
         "elkjs": {
           "status": "ok",
           "ms": 205.774,
@@ -47,6 +56,15 @@
             201.003,
             205.833
           ]
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 2.232,
+          "ms_range": [
+            2.123,
+            3.194
+          ],
+          "rounds": 4
         },
         "dagre": {
           "status": "ok",
@@ -86,6 +104,15 @@
             8.273
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 4.637,
+          "ms_range": [
+            4.626,
+            5.07
+          ],
+          "rounds": 3
+        },
         "elkjs": {
           "status": "ok",
           "ms": 402.921,
@@ -93,6 +120,15 @@
             402.776,
             417.17
           ]
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 3.76,
+          "ms_range": [
+            3.323,
+            3.857
+          ],
+          "rounds": 4
         },
         "dagre": {
           "status": "ok",
@@ -132,6 +168,15 @@
             0.608
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 2.181,
+          "ms_range": [
+            1.997,
+            3.832
+          ],
+          "rounds": 4
+        },
         "elkjs": {
           "status": "ok",
           "ms": 17319.387,
@@ -139,6 +184,15 @@
             17076.8,
             17537.546
           ]
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 1.906,
+          "ms_range": [
+            1.814,
+            2.165
+          ],
+          "rounds": 5
         },
         "dagre": {
           "status": "ok",
@@ -178,6 +232,15 @@
             43.961
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 7.544,
+          "ms_range": [
+            7.435,
+            11.195
+          ],
+          "rounds": 4
+        },
         "elkjs": {
           "status": "ok",
           "ms": 1631.527,
@@ -185,6 +248,15 @@
             1617.35,
             1656.836
           ]
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 6.58,
+          "ms_range": [
+            6.479,
+            6.948
+          ],
+          "rounds": 3
         },
         "dagre": {
           "status": "ok",
@@ -224,8 +296,26 @@
             314.198
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 43.256,
+          "ms_range": [
+            40.34,
+            48.392
+          ],
+          "rounds": 4
+        },
         "elkjs": {
           "status": "stack overflow"
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 38.103,
+          "ms_range": [
+            37.278,
+            38.925
+          ],
+          "rounds": 3
         },
         "dagre": {
           "status": "stack overflow"
@@ -260,6 +350,15 @@
             1791.776
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 38.618,
+          "ms_range": [
+            37.68,
+            44.835
+          ],
+          "rounds": 4
+        },
         "elkjs": {
           "status": "ok",
           "ms": 34668.94,
@@ -267,6 +366,15 @@
             34524.209,
             35125.49
           ]
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 37.213,
+          "ms_range": [
+            36.63,
+            41.234
+          ],
+          "rounds": 3
         },
         "dagre": {
           "status": "timeout"
@@ -301,8 +409,26 @@
             19216.857
           ]
         },
+        "stratum-elk": {
+          "status": "ok",
+          "ms": 132.182,
+          "ms_range": [
+            128.48,
+            134.64
+          ],
+          "rounds": 3
+        },
         "elkjs": {
           "status": "stack overflow"
+        },
+        "stratum-dagre": {
+          "status": "ok",
+          "ms": 119.722,
+          "ms_range": [
+            116.17,
+            146.125
+          ],
+          "rounds": 4
         },
         "dagre": {
           "status": "stack overflow"

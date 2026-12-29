@@ -211,22 +211,36 @@ The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C lib
 
 <p align="center"><sub>Same graphs, same methods, each engine called from its own language. The × is Stratum against <code>layerd</code>.</sub></p>
 
-### Stratum vs `layerd`, `elkjs` and `dagre`
+### Stratum vs `layerd`, in native code
 
-| Graph | Nodes | Stratum native | `layerd` (Rust) | vs `layerd` | Stratum WASM | `elkjs` | `dagre` | WASM vs `elkjs`, `dagre` |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `chain-1k` | 1,000 | **0.18 ms** | 2.99 ms | **16×** | **0.67 ms** | 206 ms | 343 ms | **306×**, **511×** |
-| `grid-32x32` | 1,024 | **0.26 ms** | 8.04 ms | **30×** | **0.56 ms** | 403 ms | 6.7 s | **722×**, **12,086×** |
-| `bipartite-32x32` | 64 | **0.08 ms** | 0.60 ms | **7.7×** | **0.34 ms** | 17.3 s | 123 ms | **50,789×**, **360×** |
-| `gpt2-10` | 2,047 | **1.31 ms** | 43.91 ms | **33×** | **2.18 ms** | 1.6 s | 2.7 s | **748×**, **1,218×** |
-| `layered-10k` | 10,000 | **3.77 ms** | 314 ms | **83×** | **6.73 ms** | stack overflow | stack overflow | — |
-| `large-dataflow` | 11,695 | **8.23 ms** | 1.8 s | **216×** | **14.12 ms** | 34.7 s | over 60 s | **2,455×**, — |
-| `transformer-x64` | 31,590 | **22.50 ms** | 19.0 s | **845×** | **34.10 ms** | stack overflow | stack overflow | — |
+| Graph | Nodes | Stratum | `layerd` (Rust) | vs `layerd` |
+|---|---:|---:|---:|---:|
+| `chain-1k` | 1,000 | **0.18 ms** | 2.99 ms | **16×** |
+| `grid-32x32` | 1,024 | **0.26 ms** | 8.04 ms | **30×** |
+| `bipartite-32x32` | 64 | **0.08 ms** | 0.60 ms | **7.7×** |
+| `gpt2-10` | 2,047 | **1.31 ms** | 43.91 ms | **33×** |
+| `layered-10k` | 10,000 | **3.77 ms** | 314 ms | **83×** |
+| `large-dataflow` | 11,695 | **8.23 ms** | 1.8 s | **216×** |
+| `transformer-x64` | 31,590 | **22.50 ms** | 19.0 s | **845×** |
 
-Every engine uses network simplex layering and Brandes–Köpf placement, and is called from its own language: Stratum and `layerd` as native code, Stratum WASM, `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5` in Node 26. Only the layout call is timed. Times are the median of 3 rounds with the engines taking turns, on an Intel i5-11300H. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
+### Stratum vs `elkjs` and `dagre`, in JavaScript
 
-- **Memory**: laying out `transformer-x64` from Python peaks at `47.0 MiB` with Stratum and `2,187 MiB` with `layerd`.
-- **Download size**: `stratum.wasm` is `51.2 KiB` gzipped, **9.2× smaller** than `elkjs` (`470 KiB`).
+Both sides get the same graph object: Stratum runs through `stratum-layout/elk` and `stratum-layout/dagre`, with `stratum.fast.wasm`.
+
+| Graph | Nodes | Stratum, `elkjs` API | `elkjs` | vs `elkjs` | Stratum, `dagre` API | `dagre` | vs `dagre` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `chain-1k` | 1,000 | **3.02 ms** | 206 ms | **68×** | **2.23 ms** | 343 ms | **153×** |
+| `grid-32x32` | 1,024 | **4.64 ms** | 403 ms | **86×** | **3.76 ms** | 6.7 s | **1,793×** |
+| `bipartite-32x32` | 64 | **2.18 ms** | 17.3 s | **7,941×** | **1.91 ms** | 123 ms | **64×** |
+| `gpt2-10` | 2,047 | **7.54 ms** | 1.6 s | **216×** | **6.58 ms** | 2.7 s | **403×** |
+| `layered-10k` | 10,000 | **43.3 ms** | stack overflow | — | **38.1 ms** | stack overflow | — |
+| `large-dataflow` | 11,695 | **38.6 ms** | 34.7 s | **897×** | **37.2 ms** | over 60 s | — |
+| `transformer-x64` | 31,590 | **132 ms** | stack overflow | — | **120 ms** | stack overflow | — |
+
+Every engine uses network simplex layering and Brandes–Köpf placement. This compares only that one layout: `elkjs` has many others, which Stratum does not. The versions are `elkjs@0.12.2` and `@dagrejs/dagre@3.1.5`, in Node 26. Only the layout call is timed, on an Intel i5-11300H. Times are the median of 3 rounds. The Stratum times in JavaScript were measured later than the others, over 3 to 9 rounds. A run is stopped after 60 s, and Node keeps its normal stack size (with a much larger one, `elkjs` lays out `layered-10k` in about 10 s). Stratum's own defaults are faster still but do less work, so they are not used here. With plain number arrays (`layoutBuffers`) Stratum is also faster, but that is not the same input. Repeat it with `just bench-native` (needs a `layerd` checkout next to this repo); [raw results](benchmarks/native/results.json).
+
+- **Memory**: laying out `transformer-x64` from Python peaks at `53.7 MiB` with Stratum and `2,187 MiB` with `layerd`.
+- **Download size**: `stratum.wasm` is `51.2 KiB` gzipped, and `stratum.fast.wasm` is `69.5 KiB`. They have one layout, layered. `elkjs` is larger and has many more.
 - **From Python**, against `py-layerd`, with memory and charts for 13 graphs: [benchmarks/README.md](benchmarks/README.md)
 - **`elkjs` / `dagre` compatible API & LLM-scale WASM benchmarks**, same methods on every side (`stratum-layout/elk` **40–167×** faster than `elkjs`, `stratum-layout/dagre` **308×** faster than `dagre@0.8.5`, Qwen 4 `75k` ops in `48 ms`, Kimi K3.1 Pro `614k` ops in `415 ms`): [benchmarks/BENCHMARK_JS_WASM.md](benchmarks/BENCHMARK_JS_WASM.md)
 - **Layout quality vs `elkjs` and `dagre`** (`0` node overlaps, the same number of edge crossings as `elkjs` on 4 of 5 graphs and slightly fewer on the random one, and an area that is smaller on 2, equal on 2 and larger on 1; over 24 more random graphs the median is also level with `elkjs`): [benchmarks/BENCHMARK_QUALITY.md](benchmarks/BENCHMARK_QUALITY.md)
