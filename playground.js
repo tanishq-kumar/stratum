@@ -303,7 +303,7 @@ export function playground(narrow, OPTIONS, onchange) {
     root.classList.toggle("editing", !!graph);
     root.classList.toggle("drawing", drawing);
     pen.setAttribute("aria-pressed", String(drawing));
-    if (picked) $("#group").textContent = of(picked) ? "take out" : "group";
+    $("#take-out").hidden = !picked || !of(picked);
     paint();
     ports();
     onchange?.();
@@ -870,9 +870,8 @@ export function playground(narrow, OPTIONS, onchange) {
   $("#rename").addEventListener("click", rename);
   $("#after").addEventListener("click", () => { add("step", { after: picked }); focus(); });
   text.addEventListener("scroll", () => ink.scrollTo(text.scrollLeft, text.scrollTop));
-  $("#group").addEventListener("click", () => {
+  $("#take-out").addEventListener("click", () => {
     const [name, from] = [picked, of(picked)];
-    if (!from) { enclose([name]); return; }
     edit({ ...graph, groups: moveTo(graph.groups, name, of(from)) }, { say: `${name} is out of ${from}.` });
     focus();
   });
