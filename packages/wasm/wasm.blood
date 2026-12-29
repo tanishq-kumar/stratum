@@ -1,25 +1,20 @@
 namespace stratum_wasm
 
-// The functions the JS package calls, the same as in `stratum_ffi`. The WebAssembly files hold only
-// these, because every exported function brings its own copy of much of the layout code.
+// The functions the JS package calls. The WebAssembly files hold only these, because every exported
+// function adds to the download. JS leaves the extras of the `_ex` functions off with empty slices.
 
 @export("stratum_version")
 pub fn stratum_version() -> u32 {
     1u32
 }
 
-// Bend buffer length that is always enough for this graph. Pass `parallel != 0` when the buffers
-// are for `stratum_layout_parallel`.
+// Bend buffer length that is always enough for this graph.
 @export("stratum_max_bends")
-pub fn stratum_max_bends(n: u32, edge_src: [u32], edge_tgt: [u32], parallel: u32) -> u64 {
-    if parallel != 0u32 && edge_src.len() == edge_tgt.len() {
-        stratum_core.max_bend_count_parallel(n.to_u64(), edge_src, edge_tgt)
-    } else {
-        stratum_core.max_bend_count(n.to_u64(), edge_src, edge_tgt)
-    }
+pub fn stratum_max_bends(n: u32, edge_src: [u32], edge_tgt: [u32]) -> u64 {
+    stratum_core.max_bend_count(n.to_u64(), edge_src, edge_tgt)
 }
 
-// `stratum_layout_constrained` plus optional per-edge inputs, each off when its slice is empty.
+// Flat layout with optional inputs, each off when its slice is empty.
 // Edge labels: `label_w` and `label_h` hold one size per edge; `out_label_lo` and `out_label_hi`
 // receive the flow-axis bounds of the layer gap holding each label (both 0 when there is none).
 // Status -3 means a label slice has the wrong length.
@@ -72,115 +67,6 @@ pub fn stratum_layout_ex(
         mut out_label_lo,
         mut out_label_hi,
     )
-}
-
-@export("stratum_layout_wasm")
-pub fn stratum_layout_wasm(
-    node_w: [f64],
-    node_h: [f64],
-    edge_src: [u32],
-    edge_tgt: [u32],
-    constraints: [u8],
-    direction: u32,
-    layering: u32,
-    node_placement: u32,
-    crossing_sweeps: u32,
-    spacing_node_node: f64,
-    spacing_between_layers: f64,
-    padding: f64,
-    edge_routing: u32,
-    random_seed: u32,
-    mut out_x: [f64],
-    mut out_y: [f64],
-    mut out_bend_start: [u32],
-    mut out_bend_len: [u32],
-    mut out_bend_x: [f64],
-    mut out_bend_y: [f64],
-    mut out_metrics: [f64],
-) -> i32 {
-    let opts = stratum_core.StratumOptions {
-        direction: direction,
-        layering: layering,
-        node_placement: node_placement,
-        crossing_sweeps: crossing_sweeps,
-        spacing_node_node: spacing_node_node,
-        spacing_between_layers: spacing_between_layers,
-        padding: padding,
-        edge_routing: edge_routing,
-        random_seed: random_seed.to_u64(),
-    }
-    let b = if constraints.len() == node_w.len() && constraints.len() > 0u64 {
-        stratum_core.layout_flat_constrained(
-            node_w, node_h, edge_src, edge_tgt, constraints, opts,
-            mut out_x, mut out_y, mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
-        )
-    } else {
-        stratum_core.layout_flat(
-            node_w, node_h, edge_src, edge_tgt, opts,
-            mut out_x, mut out_y, mut out_bend_start, mut out_bend_len, mut out_bend_x, mut out_bend_y,
-        )
-    }
-    if out_metrics.len() >= 3u64 {
-        out_metrics[0u64] = b.width
-        out_metrics[1u64] = b.height
-        out_metrics[2u64] = b.total_bends.to_f64()
-    }
-    b.status
-}
-
-@export("stratum_layout_compound_wasm")
-pub fn stratum_layout_compound_wasm(
-    node_w: [f64],
-    node_h: [f64],
-    parent_idx: [i32],
-    edge_src: [u32],
-    edge_tgt: [u32],
-    direction: u32,
-    layering: u32,
-    node_placement: u32,
-    crossing_sweeps: u32,
-    spacing_node_node: f64,
-    spacing_between_layers: f64,
-    padding: f64,
-    edge_routing: u32,
-    group_padding: f64,
-    group_header_height: f64,
-    mut out_x: [f64],
-    mut out_y: [f64],
-    mut out_w: [f64],
-    mut out_h: [f64],
-    mut out_metrics: [f64],
-) -> i32 {
-    let opts = stratum_core.StratumOptions {
-        direction: direction,
-        layering: layering,
-        node_placement: node_placement,
-        crossing_sweeps: crossing_sweeps,
-        spacing_node_node: spacing_node_node,
-        spacing_between_layers: spacing_between_layers,
-        padding: padding,
-        edge_routing: edge_routing,
-        random_seed: 1u64,
-    }
-    let b = stratum_core.layout_compound_flat(
-        node_w,
-        node_h,
-        parent_idx,
-        edge_src,
-        edge_tgt,
-        opts,
-        group_padding,
-        group_header_height,
-        mut out_x,
-        mut out_y,
-        mut out_w,
-        mut out_h,
-    )
-    if out_metrics.len() >= 2u64 {
-        out_metrics[0u64] = b.width
-        out_metrics[1u64] = b.height
-    }
-    b.status
 }
 
 // Bend buffer length that is always enough for `stratum_layout_compound_ex_wasm` on this graph.

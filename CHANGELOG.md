@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-29
+
+Labels, ports and self-loops now work in graphs with containers, and `stratum-layout` loads in the dev server of Vite 8. Vite 5 to 7 need one line in their config.
+
+Two things to know when you update: graphs with containers that have self-loops, labels or ports get a new layout, and `reactFlow()` no longer uses `measured` as the smallest size of a container.
+
 ### Added
 
 - Edge labels in graphs with containers, in Python, JS, `reactFlow()`, `stratum-layout/dagre` and `stratum-layout/elk`. Layer gaps and containers grow to hold them, and labels cover no node, container or other label. The C library has `stratum_layout_compound_ex` for this.
@@ -21,11 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Self-loops in graphs with containers have their own room, as in flat graphs: above the node for `RIGHT` and `LEFT`, and on its right for `DOWN` and `UP`. They were squeezed between the other edges, and flat without padding. Their labels sit next to them, inside the container. `POLYLINE` and `SPLINES` now draw them too.
 - The self-loop of a node without a size no longer goes around it, through its neighbors.
 - Nodes and edges from `reactFlow()` and `react_flow()` can be laid out again. Containers no longer keep the size of the layout before, ports keep their `offset` and other fields, and old bends, end points and label places are removed from edges that have none in the new layout.
-- `initStratum()` finds its WASM file in the dev server of Vite 8. For Vite 5 to 7 the README has the setting it needs.
+- `initStratum()` finds its WASM file in the dev server of Vite 8. It failed with a 404. Vite 5 to 7 need one line in their config, which is in the README.
 
 ### Changed
 
 - Built with Blood 0.0.25.
+- `stratum.wasm` shrinks from 56.8 to 54.2 KiB gzipped and `stratum.fast.wasm` from 69.4 to 67.4 KiB, also with the new labels, ports and self-loops. The build runs Binaryen now.
+- Code that loads the `.wasm` file directly can no longer call `stratum_layout_wasm` or `stratum_layout_compound_wasm`: use `stratum_layout_ex` and `stratum_layout_compound_ex_wasm`. `stratum_max_bends` no longer has the `parallel` argument.
 - `reactFlow()` and `react_flow()` do not read `measured` of a container. Set its smallest size with `width` and `height`, or `style`.
 - Layouts are the same as in 0.2.1, except for graphs with containers that have self-loops, labels or ports, and labels that fit exactly between two others.
 
