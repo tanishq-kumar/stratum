@@ -261,7 +261,7 @@ def reference():
     <p class="lead">what works where, and what does not work yet. better to know it now than after a week.</p>
     <h2>What works where</h2>
     {table}
-    <p class="note">Blood and C give you the gap that a label goes into. JavaScript and Python also place the text.</p>
+    <p class="note">Blood and C give you the gap that a label goes into, and you place the text. for an SVG in Blood, <a href="svg.html">this example</a> draws one itself.</p>
     {parts}""", False)
 
 
