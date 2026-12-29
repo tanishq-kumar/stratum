@@ -207,9 +207,9 @@ The npm package runs anywhere WebAssembly does. The Python wheels, CLI and C lib
 
 ## Benchmarks
 
-<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10: Stratum 1.31 ms, layerd 43.91 ms, elkjs 1.6 s, dagre 2.7 s. large-dataflow: Stratum 8.23 ms, layerd 1.8 s, elkjs 34.7 s, dagre over 60 s. transformer-x64: Stratum 22.50 ms, layerd 19.0 s, elkjs stack overflow, dagre stack overflow."></picture></p>
+<p align="center"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/media/bench-mobile-dark.gif"><source media="(max-width: 600px)" srcset="docs/media/bench-mobile-light.gif"><source media="(prefers-color-scheme: dark)" srcset="docs/media/bench-dark.gif"><img src="docs/media/bench-light.gif" width="800" alt="Layout time on a log scale, same methods in every engine. gpt2-10 in native code: Stratum 1.31 ms, layerd 43.91 ms. gpt2-10 in JavaScript: Stratum 7.54 ms, elkjs 1.6 s, dagre 2.7 s. large-dataflow in native code: Stratum 8.23 ms, layerd 1.8 s. large-dataflow in JavaScript: Stratum 38.6 ms, elkjs 34.7 s, dagre over 60 s."></picture></p>
 
-<p align="center"><sub>Same graphs, same methods, each engine called from its own language. The × is Stratum against <code>layerd</code>.</sub></p>
+<p align="center"><sub>Same graphs and same methods. In JavaScript every engine gets the same input, and Stratum runs through its <code>elkjs</code> API. The × is against <code>layerd</code> and <code>elkjs</code>.</sub></p>
 
 ### Stratum vs `layerd`, in native code
 
