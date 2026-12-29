@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An ONNX model - Stratum guide</title>
+<meta name="description" content="Give it the path of an .onnx file. here a tiny model is made first, so you can run this as it is.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/onnx.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="An ONNX model - Stratum guide">
+<meta property="og:description" content="Give it the path of an .onnx file. here a tiny model is made first, so you can run this as it is.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/onnx.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/onnx.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/onnx.html", "headline": "An ONNX model", "name": "An ONNX model - Stratum guide", "description": "Give it the path of an .onnx file. here a tiny model is made first, so you can run this as it is.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "An ONNX model", "item": "https://tanishq-kumar.github.io/stratum/guide/onnx.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: onnx</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html" aria-current=page>onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">from other tools</p>
+    <h1>An ONNX model</h1>
+    <p class="lead">give it the path of an .onnx file. here a tiny model is made first, so you can run this as it is.</p>
+    <p class="try">a tiny model. <span>click a red word in the code.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="py" checked>python</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-py" role="region" aria-label="onnx: python" tabindex="0"><code><i>from</i> onnx <i>import</i> TensorProto, helper
+<i>import</i> stratum
+
+x = helper.make_tensor_value_info(<b>"x"</b>, TensorProto.FLOAT, [1, 8])
+y = helper.make_tensor_value_info(<b>"y"</b>, TensorProto.FLOAT, [1, 8])
+steps = [
+    helper.make_node(<b>"Relu"</b>, [<b>"x"</b>], [<b>"a"</b>], name=<b>"relu"</b>),
+    helper.make_node(<b>"Sigmoid"</b>, [<b>"x"</b>], [<b>"b"</b>], name=<b>"sigmoid"</b>),
+    helper.make_node(<b>"Mul"</b>, [<b>"a"</b>, <b>"b"</b>], [<b>"c"</b>], name=<b>"multiply"</b>),
+    helper.make_node(<b>"Add"</b>, [<b>"c"</b>, <b>"x"</b>], [<b>"y"</b>], name=<b>"add"</b>),
+]
+model = helper.make_model(helper.make_graph(steps, <b>"tiny"</b>, [x], [y]))
+
+<s># or: stratum.from_onnx("model.onnx")</s>
+result = stratum.from_onnx(model, direction=<b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, default_width=96, default_height=34)</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>one box per operation</h3><p>its name is the kind of operation, and the name it has in the file.</p></li><li><h3>weights</h3><p>are left out, because they would hide the shape of the model. <code>include_initializers=True</code> shows them.</p></li></ol>
+    
+    <script type="application/json" id="data">{"codes":{"py":"from onnx import TensorProto, helper\nimport stratum\n\nx = helper.make_tensor_value_info(\"x\", TensorProto.FLOAT, [1, 8])\ny = helper.make_tensor_value_info(\"y\", TensorProto.FLOAT, [1, 8])\nsteps = [\n    helper.make_node(\"Relu\", [\"x\"], [\"a\"], name=\"relu\"),\n    helper.make_node(\"Sigmoid\", [\"x\"], [\"b\"], name=\"sigmoid\"),\n    helper.make_node(\"Mul\", [\"a\", \"b\"], [\"c\"], name=\"multiply\"),\n    helper.make_node(\"Add\", [\"c\", \"x\"], [\"y\"], name=\"add\"),\n]\nmodel = helper.make_model(helper.make_graph(steps, \"tiny\", [x], [y]))\n\n# or: stratum.from_onnx(\"model.onnx\")\nresult = stratum.from_onnx(model, direction=\"\u00abdir:RIGHT|DOWN\u00bb\", default_width=96, default_height=34)"},"phone":{"dir":1},"frames":{"py":{"dir=0":{"nodes":[{"id":"input:x","name":"x","x":16.0,"y":53.0,"width":96.0,"height":34.0},{"id":"relu","name":"Relu (relu)","x":158.5,"y":16.0,"width":106.5,"height":34.0},{"id":"sigmoid","name":"Sigmoid (sigmoid)","x":136.0,"y":70.0,"width":151.5,"height":34.0},{"id":"multiply","name":"Mul (multiply)","x":311.5,"y":43.0,"width":129.0,"height":34.0},{"id":"add","name":"Add (add)","x":464.5,"y":53.0,"width":96.0,"height":34.0},{"id":"output:y","name":"y","x":584.5,"y":53.0,"width":96.0,"height":34.0}],"edges":[{"id":"0","source":"input:x","target":"relu","bends":[[119.2,70.0],[119.2,33.0]]},{"id":"1","source":"input:x","target":"sigmoid","bends":[[121.6,70.0],[121.6,87.0]]},{"id":"2","source":"relu","target":"multiply","bends":[[299.5,33.0],[299.5,60.0]]},{"id":"3","source":"sigmoid","target":"multiply","bends":[[301.9,87.0],[301.9,60.0]]},{"id":"4","source":"multiply","target":"add","bends":[[457.3,60.0],[457.3,70.0]]},{"id":"5","source":"input:x","target":"add","bends":[[119.2,70.0],[119.2,124.0],[294.7,124.0],[294.7,97.0],[447.7,97.0],[447.7,70.0]]},{"id":"6","source":"add","target":"output:y","bends":[[570.1,70.0],[570.1,70.0]]}],"said":""},"dir=1":{"nodes":[{"id":"input:x","name":"x","x":117.0,"y":16.0,"width":96.0,"height":34.0},{"id":"relu","name":"Relu (relu)","x":16.0,"y":74.0,"width":106.5,"height":34.0},{"id":"sigmoid","name":"Sigmoid (sigmoid)","x":142.5,"y":74.0,"width":151.5,"height":34.0},{"id":"multiply","name":"Mul (multiply)","x":90.5,"y":132.0,"width":129.0,"height":34.0},{"id":"add","name":"Add (add)","x":117.0,"y":190.0,"width":96.0,"height":34.0},{"id":"output:y","name":"y","x":117.0,"y":248.0,"width":96.0,"height":34.0}],"edges":[{"id":"0","source":"input:x","target":"relu","bends":[[165.0,57.2],[69.25,57.2]]},{"id":"1","source":"input:x","target":"sigmoid","bends":[[165.0,59.6],[218.25,59.6]]},{"id":"2","source":"relu","target":"multiply","bends":[[69.25,120.0],[155.0,120.0]]},{"id":"3","source":"sigmoid","target":"multiply","bends":[[218.25,122.4],[155.0,122.4]]},{"id":"4","source":"multiply","target":"add","bends":[[155.0,182.8],[165.0,182.8]]},{"id":"5","source":"input:x","target":"add","bends":[[165.0,57.2],[314.0,57.2],[314.0,115.2],[239.5,115.2],[239.5,173.2],[165.0,173.2]]},{"id":"6","source":"add","target":"output:y","bends":[[165.0,233.6],[165.0,233.6]]}],"said":""}}}}</script>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="pytorch.html"><small>before</small>pytorch</a><a class="on" href="mermaid.html"><small>next</small>to mermaid</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>

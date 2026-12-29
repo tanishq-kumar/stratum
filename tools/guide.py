@@ -1,4 +1,4 @@
-"""Writes guide.html, for people, and guide.md, for AI agents, from the examples in recipes.py.
+"""Writes guide/*.html, for people, and guide.md, for AI agents, from lessons.py and frames.json.
 
     python3 tools/guide.py
 """
@@ -7,196 +7,191 @@ import json
 import re
 from pathlib import Path
 
-import recipes as r
+import lessons as r
+from marks import MARK, expand
 
 ROOT = Path(__file__).parent.parent
 SITE = "https://tanishq-kumar.github.io/stratum/"
-TITLE = "Guide: lay out any graph with Stratum"
-ABOUT = "Live examples you can edit: trees, groups, ports, labels, an AI agent at work, React Flow and more, in JavaScript and Python."
+FRAMES = json.loads((ROOT / "tools/frames.json").read_text())
+LANGS = {"js": "js", "py": "python", "blood": "blood", "sh": "terminal", "c": "c"}
 WORDS = {
     "js": r"import|from|await|const|let|for|of|new|return|if|else|function",
     "py": r"import|from|def|class|return|for|in|if|else|with|as|global|None",
     "c": r"int|void|double|uint32_t|size_t|if|for|return",
+    "blood": r"namespace|pub|fn|let|mut|for|in|needs|fails",
     "sh": r"$^",
 }
-NOTE = {"js": r"//.*", "py": r"#.*", "c": r"//.*|#\w+", "sh": r"$^"}
-
-
-def esc(text):
-    return html.escape(text, quote=False)
+NOTE = {"js": r"//.*", "py": r"#.*", "c": r"//.*|#\w+", "blood": r"//.*", "sh": r"$^"}
+plain = lambda s: html.unescape(re.sub(r"<a href=\"(.*?)\">(.*?)</a>", r"\2", s).replace("<code>", "`").replace("</code>", "`"))
+esc = lambda s: html.escape(s, quote=False)
 
 
 def colour(code, lang):
-    token = re.compile(rf'({NOTE[lang]})|("(?:[^"\\]|\\.)*"|`[^`]*`|&lt;std\w+\.h&gt;)|\b({WORDS[lang]})\b')
-    if lang == "sh":
-        return esc(code)
+    """Code as HTML, where each mark is a button that holds all of its values."""
+    marks = []
 
-    def mark(m):
+    def keep(m):
+        marks.append(m.groups())
+        return chr(0xE000 + len(marks) - 1)
+
+    token = re.compile(rf'({NOTE[lang]})|("(?:[^"\\\n]|\\.)*"|`[^`]*`|&lt;std\w+\.h&gt;)|(?<![\w.])({WORDS[lang]})(?!\w)')
+
+    def tint(m):
         note, text, word = m.groups()
         return f"<s>{note}</s>" if note else f"<b>{text}</b>" if text else f"<i>{word}</i>"
 
-    return token.sub(mark, esc(code))
+    paint = lambda s: esc(s) if lang == "sh" else token.sub(tint, esc(s))
+
+    def button(m):
+        kind, key, body = marks[ord(m[0]) - 0xE000]
+        if kind == "&":
+            return f'<span class="more" data-with="{key}" hidden>{paint(body)}</span>'
+        if kind == "+":
+            label, text = body.split(":", 1)
+            return f'<span class="more" data-with="{key}" hidden>{paint(text)}</span><button type="button" class="put" data-key="{key}" data-n="2" aria-pressed="false">{esc(label)}</button>'
+        values = body.split("|")
+        shown = "".join(f'<span{" hidden" if i else ""}{"" if v else " class=gone"}>{esc(v or values[0])}</span>' for i, v in enumerate(values))
+        return f'<button type="button" class="flip" data-key="{key}" data-n="{len(values)}">{shown}</button>'
+
+    return re.sub("[\ue000-\uf8ff]", button, paint(MARK.sub(keep, code)))
 
 
-def block(code, lang, name, label):
-    return (
-        f'<div class="codes"><pre class="sample" id="{name}" role="region" aria-label="{esc(label)}" tabindex="0">'
-        f"<code>{colour(code, lang)}</code></pre>"
-        f'<span class="copies"><button type="button" class="copy" data-from="{name}">copy</button><span class="tip" role="status"></span></span></div>'
+def menu(here):
+    out = []
+    for g, items in GROUPS.items():
+        links = "".join(f'<li><a href="{i}.html"{" aria-current=page" if i == here else ""}>{esc(n)}</a></li>' for i, n, _ in items)
+        out.append(f"<li><span>{g}</span><ul>{links}</ul></li>")
+    return f'<ul>{"".join(out)}</ul>'
+
+
+def shell(ident, title, about, body, script=True):
+    """A page with the head, the menu and the footer of the changelog."""
+    head, rest = (ROOT / "changelog.html").read_text().split("</head>")
+    old_title, old_about = re.search(r"<title>(.*?)</title>", head)[1], re.search(r'name="description" content="(.*?)"', head)[1]
+    url = f"{SITE}guide/{'' if ident == 'index' else ident + '.html'}"
+    full = f"{title} - Stratum guide"
+    head = head.replace(old_title, esc(full)).replace(old_about, html.escape(about)).replace(f"{SITE}changelog.html", url)
+    head = re.sub(r'<link rel="(modulepreload|preload)" href="\./packages.*?>\n', "", head)
+    if not script:
+        head = re.sub(r'<link rel="modulepreload".*?>\n|<script type="module" src="changelog.js"></script>\n', "", head)
+        head = head.replace('<script type="module" src="theme.js"></script>', '<script type="module" src="theme.js"></script>\n<script type="module">import { drip } from "../logo.js"; import { fold } from "../install.js"; fold(); drip();</script>')
+    head = head.replace("changelog.js", "guide.js")
+    data = {"@context": "https://schema.org", "@graph": [
+        {"@type": "TechArticle", "@id": f"{url}#page", "url": url, "headline": title, "name": full, "description": about, "inLanguage": "en", "isPartOf": {"@id": f"{SITE}#site"}, "author": {"@id": f"{SITE}#author"}, "about": {"@id": f"{SITE}#software"}, "image": f"{SITE}card.png", "encoding": {"@type": "MediaObject", "contentUrl": f"{SITE}guide.md", "encodingFormat": "text/markdown"}},
+        {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate((("Stratum", SITE), ("Guide", f"{SITE}guide/"), (title, url)))]},
+    ]}
+    head = re.sub(r'<script type="application/ld\+json">.*?</script>', lambda _: f'<script type="application/ld+json">{json.dumps(data)}</script>', head, flags=re.S)
+    head = head.replace('<link rel="icon"', f'<link rel="alternate" type="text/markdown" href="{SITE}guide.md" title="This guide as plain text">\n<link rel="icon"', 1)
+    top = rest[rest.index("<svg"):rest.index("<main>")].replace(' aria-current="page"', "")
+    foot = rest[rest.index("<footer>"):]
+    here = ORDER.index(ident)
+    step = lambda i, way: f'<a class="{way}" href="{ORDER[i]}.html"><small>{"before" if way == "back" else "next"}</small>{esc(NAMES[ORDER[i]])}</a>' if 0 <= i < len(ORDER) else "<span></span>"
+    # Pages live one folder deeper than the changelog.
+    up = lambda s: re.sub(r'(href|src)="(?!https?:|#|data:|\.\./)(?:\./)?([^"]+)"', r'\1="../\2"', s)
+    page = f"""{up(head)}</head>
+<body id="top" class="guide">
+{up(top)}<div class="book">
+  <details class="chapters" open><summary>guide: {esc(NAMES[ident])}</summary><nav aria-label="Guide">{menu(ident)}</nav></details>
+  <main id="lesson">
+{body}
+    <nav class="turn" aria-label="Next and previous page">{step(here - 1, "back")}{step(here + 1, "on")}</nav>
+  </main>
+</div>
+{up(foot)}"""
+    (ROOT / f"guide/{ident}.html").write_text(page)
+
+
+def lesson(x):
+    langs = [k for k in LANGS if k in x]
+    tabs = "".join(f'<label><input type="radio" name="lang" value="{k}"{" checked" if i == 0 else ""}>{LANGS[k]}</label>' for i, k in enumerate(langs))
+    codes = "\n".join(
+        f'<pre class="sample" id="code-{k}" role="region" aria-label="{esc(x["name"])}: {LANGS[k]}" tabindex="0"{" hidden" if i else ""}><code>{colour(x[k], k)}</code></pre>' for i, k in enumerate(langs)
     )
-
-
-def recipe(x, first):
-    keys = "".join(
-        f'<button type="button" class="key" aria-pressed="false" data-swap="{html.escape(json.dumps(list(zip(t[1::2], t[2::2]))))}">{esc(t[0])}</button>'
-        for t in x["tries"]
-    )
-    tabs = "".join(
-        f'<label><input type="radio" name="lang-{x["id"]}" value="{v}"{" checked" if v == "js" else ""}>{n}</label>'
-        for v, n in (("js", "js"), ("py", "python"))
-    )
-    return f"""    <article class="recipe{" on" if first else ""}" id="{x["id"]}" aria-labelledby="t-{x["id"]}">
-      <div class="about"><h2 id="t-{x["id"]}">{esc(x["title"])}</h2><p>{esc(x["text"])}</p></div>
-      <div class="head"><div class="tabs" role="radiogroup" aria-label="Language">{tabs}</div><div class="tries" role="group" aria-label="Try a change">{keys}<button type="button" class="undo" disabled><i class="icon back"></i>undo all</button></div></div>
-      <div class="js-code">{block(x["js"], "js", f"js-{x['id']}", f"{x['name']} in JavaScript")}</div>
-      <div class="py-code">{block(x["py"], "py", f"py-{x['id']}", f"{x['name']} in Python")}</div>
-    </article>"""
+    what, do = x["scene"]
+    points = "".join(f"<li><h3>{esc(a)}</h3><p>{b}</p></li>" for a, b in x["points"])
+    data = {"codes": {k: x[k] for k in langs}, "phone": x["phone"] if "phone" in x else {}, "frames": FRAMES.get(x["id"], {})}
+    install = ""
+    if x["id"] == "index":
+        choices = "".join(f'<label><input type="radio" name="install" value="{esc(r.INSTALL[k])}"{" checked" if k == "js" else ""}>{n}</label>' for k, n in (("js", "js"), ("py", "python"), ("blood", "blood"), ("agent", "agent")))
+        install = f"""    <fieldset class="tabs"><legend class="unseen">Install with</legend>{choices}</fieldset>
+    <button id="install" class="command" type="button"><code>{r.INSTALL["js"]}</code><span role="status">copy</span></button>
+"""
+    steps = ""
+    if x.get("steps"):
+        names = ("boxes", "layers", "order", "places", "lines")
+        steps = '<div class="head"><div class="tabs" role="radiogroup" aria-label="Step">' + "".join(f'<label><input type="radio" name="step" value="{i}"{" checked" if not i else ""}>{i + 1} {n}</label>' for i, n in enumerate(names)) + '</div><button type="button" class="go" id="walk">play<i class="icon arrow"></i></button></div>'
+    choose = ""
+    if x["id"] == "index":
+        why = {k["id"]: k["scene"][0] for k in r.LESSONS}
+        pick = [("groups", "a system with parts inside parts"), ("ports", "a node editor with sockets"), ("agent", "a graph that grows live"), ("react-flow", "a React Flow app"), ("tree", "an org chart or a file tree"), ("svg", "a picture for a README"), ("pytorch", "a view of a machine learning model"), ("terminal", "a script, without any code")]
+        assert all(k in why for k, _ in pick)
+        choose = '<h2>What are you building?</h2><ul class="picks">' + "".join(f'<li><a class="row" href="{k}.html"><span>{t}</span><small>{esc(NAMES[k])}</small></a></li>' for k, t in pick) + "</ul>"
+    body = f"""    <p class="where">{"guide" if x["id"] == "index" else x["group"]}</p>
+    <h1>{esc(x["title"])}</h1>
+    <p class="lead">{esc(x["lead"])}</p>
+{install}    <p class="try">{esc(what)} <span>{esc(do)}</span></p>
+    {steps}
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend>{tabs}</fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] {{ display: block !important; }} #lab, .actions, .copies {{ display: none; }}</style></noscript>
+    <div class="codes">{codes}<span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points">{points}</ol>
+    {choose}
+    <script type="application/json" id="data">{json.dumps(data, separators=(",", ":")).replace("</", "<\\/")}</script>"""
+    shell(x["id"], x["title"], f'{x["lead"][0].upper()}{x["lead"][1:]}', body)
 
 
 def table(rows, head):
     top = "".join(f'<th scope="col">{h}</th>' for h in head)
-    body = "".join(
-        "<tr>" + "".join(
-            f'<th scope="row"><code>{esc(c)}</code></th>' if i == 0 else f'<td data-name="{head[i]}">{"<code>" + esc(c) + "</code>" if i == 1 else c}</td>'
-            for i, c in enumerate(row)
-        ) + "</tr>\n"
-        for row in rows
-    )
-    return f'<div class="wide"><table><thead><tr>{top}</tr></thead><tbody>\n{body}</tbody></table></div>'
+    line = lambda row: "".join(f'<th scope="row"><code>{esc(c)}</code></th>' if i == 0 else f'<td data-name="{head[i]}">{"<code>" + esc(c) + "</code>" if i == 1 else c}</td>' for i, c in enumerate(row))
+    return f'<div class="wide"><table><thead><tr>{top}</tr></thead><tbody>' + "\n".join(f"<tr>{line(x)}</tr>" for x in rows) + "</tbody></table></div>"
 
 
-def page():
-    old = (ROOT / "changelog.html").read_text()
-    head, rest = old.split("</head>")
-    # The head, the menu and the footer are those of the changelog.
-    title = re.search(r"<title>(.*?)</title>", head)[1]
-    about = re.search(r'name="description" content="(.*?)"', head)[1]
-    head = head.replace(title, TITLE).replace(about, ABOUT).replace("changelog.html", "guide.html").replace("changelog.js", "guide.js")
-    head = head.replace('<link rel="icon"', f'<link rel="alternate" type="text/markdown" href="{SITE}guide.md" title="This guide as plain text">\n<link rel="icon"', 1)
-    head = re.sub(r'<link rel="(modulepreload|preload)" href="\./packages.*?>\n', "", head)
-    data = {"@context": "https://schema.org", "@graph": [{
-        "@type": "TechArticle", "@id": f"{SITE}guide.html#page", "url": f"{SITE}guide.html", "headline": TITLE, "name": TITLE, "description": ABOUT,
-        "inLanguage": "en", "isPartOf": {"@id": f"{SITE}#site"}, "author": {"@id": f"{SITE}#author"}, "image": f"{SITE}card.png",
-        "about": {"@id": f"{SITE}#software"}, "proficiencyLevel": "Beginner", "dependencies": "stratum-layout 0.2.2 or strtm 0.2.2",
-        "encoding": {"@type": "MediaObject", "contentUrl": f"{SITE}guide.md", "encodingFormat": "text/markdown"},
-        "hasPart": [{"@type": "HowToSection", "name": x["title"], "url": f"{SITE}guide.html#{x['id']}"} for x in r.RECIPES],
-    }]}
-    head = re.sub(r'<script type="application/ld\+json">.*?</script>', lambda _: f'<script type="application/ld+json">{json.dumps(data)}</script>', head, flags=re.S)
-    head = head.replace("<script>try {", '<script>document.documentElement.className = "js"; document.documentElement.dataset.lang = "js";</script>\n<script>try {', 1)
-    top = rest[rest.index("<svg"):rest.index("<main>")].replace(' aria-current="page"', "").replace('href="guide.html"', 'href="guide.html" aria-current="page"')
-    foot = rest[rest.index("<footer>"):]
-
-    groups = list(dict.fromkeys(x["group"] for x in r.RECIPES))
-    menu = "".join(
-        f'<li><span>{g}</span><ul>{"".join(f"""<li><a href="#{x["id"]}">{esc(x["name"])}</a></li>""" for x in r.RECIPES if x["group"] == g)}</ul></li>'
-        for g in groups
-    )
-    python = "\n".join(
-        f"""      <article class="snip"><h3 id="{x["id"]}">{esc(x["title"])}</h3><p>{esc(x["text"])}</p>
-        <div class="shot">{"".join(f'<img class="{c}" src="guide/{x["id"]}-{t}.svg" alt="{esc(x["title"])}, laid out by Stratum" loading="lazy" {size(x["id"], t)}>' for c, t in (("still", "light"), ("drip", "blood")))}</div>
-        {block(x["code"].replace("THEME", "blood"), "py", f"py-{x['id']}", x["title"])}</article>"""
-        for x in r.PYTHON
-    )
-    jump = {x["id"]: x["name"] for x in r.RECIPES}
-    options = [(a, b, c, d, e + (f' <a href="#{f}">{jump[f]}</a>' if f else "")) for a, b, c, d, e, f in r.OPTIONS]
+def reference():
+    three = ("javascript", "python", "what it is")
+    options = [(a, b, c, d, f'{e}. <a href="{f}.html">see it</a>') for a, b, c, d, e, f in r.OPTIONS]
+    shell("options", "Every option", "All options of Stratum in JavaScript and Python, what goes on a box and a line, and what comes back.", f"""    <p class="where">look it up</p>
+    <h1>Every option</h1>
+    <p class="lead">JavaScript and Python have the same options. only the spelling is different.</p>
+    <h2>Options</h2>
+    {table(options, ("javascript", "python", "values", "default", "what it does"))}
+    <h2>On a box</h2>
+    {table(r.NODE, three)}
+    <h2>On a line</h2>
+    {table(r.EDGE, three)}
+    <h2>What you get back</h2>
+    {table(r.RESULT, three)}""", False)
     wrong = "".join(f"<dt>{esc(a)}</dt><dd>{esc(b)}</dd>" for a, b in r.MISTAKES)
-    return f"""{head}</head>
-<body id="top" class="log guide">
-{top}<main>
-  <div class="intro">
-    <h1>Guide</h1>
-    <p>pick what you are building. then change the code, and the graph follows. every example is real code that you can copy.</p>
-    <p class="for-agents"><button type="button" class="key" id="for-agent">copy this guide for your AI agent</button><span class="tip" role="status"></span><a href="guide.md">or read it as plain text</a></p>
-    <p id="problem" hidden></p>
-  </div>
-
-  <section class="band" id="examples" aria-label="Examples">
-    <nav class="rail" id="recipes" aria-label="Examples"><ul>{menu}</ul></nav>
-    <div class="body">
-    <div id="lab" hidden>
-      <div class="stage" id="lab-stage"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this example"></div><div class="notes" aria-hidden="true"></div></div>
-      <div class="says-row"><p id="lab-status" aria-live="polite">starting the engine</p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
-      <pre id="lab-out" aria-label="What the code printed"></pre>
-    </div>
-{chr(10).join(recipe(x, i == 0) for i, x in enumerate(r.RECIPES))}
-    </div>
-  </section>
-
-  <section class="band" id="python" aria-labelledby="h-python">
-    <div class="rail"><h2 id="h-python">Only in Python</h2><p>Stratum for Python also reads graphs from other tools, and draws a picture without a browser.</p><p><code>pip install strtm</code></p><p>these run on your computer, not in this page. the pictures are what they wrote.</p></div>
-    <div class="body uses">
-{python}
-      <article class="snip"><h3 id="export">to Mermaid and Graphviz</h3><p>for a README, or for a tool that reads DOT. they do their own layout.</p>
-        {block(r.MERMAID, "py", "py-export", "Export to Mermaid and DOT")}</article>
-    </div>
-  </section>
-
-  <section class="band" id="elsewhere" aria-labelledby="h-elsewhere">
-    <div class="rail"><h2 id="h-elsewhere">Terminal, C and Blood</h2><p>one small program, and one library for every language that can call C: Rust, Go, Zig, Swift.</p></div>
-    <div class="body uses">
-      <article class="snip"><h3 id="terminal">a picture from the terminal</h3><p>JSON in, SVG out. good for scripts and CI. it takes flat graphs: no groups, ports or labels yet.</p>
-        {block(r.TERMINAL, "sh", "sh-terminal", "Stratum in the terminal")}</article>
-      <article class="snip"><h3 id="c">from C</h3><p>the same download has the library and its header. an edge is the index of its two boxes.</p>
-        {block(r.C, "c", "c-c", "Stratum in C")}</article>
-      <article class="snip"><h3 id="blood">from Blood</h3><p>the engine itself, as a package. how to call it is in the <a href="https://github.com/tanishq-kumar/stratum#4-blood-package-stratum_core">README</a>.</p>
-        {block(r.BLOOD, "sh", "sh-blood", "Stratum in Blood")}</article>
-    </div>
-  </section>
-
-  <section class="band" id="all-options" aria-labelledby="h-options">
-    <div class="rail"><h2 id="h-options">Every option</h2><p>JavaScript and Python have the same options. only the spelling is different.</p></div>
-    <div class="body uses">
-      <h3>options</h3>
-      {table(options, ("javascript", "python", "values", "default", "what it does"))}
-      <h3>on a box</h3>
-      {table(r.NODE, ("javascript", "python", "what it is"))}
-      <h3>on a line</h3>
-      {table(r.EDGE, ("javascript", "python", "what it is"))}
-      <h3>what you get back</h3>
-      {table(r.RESULT, ("javascript", "python", "what it is"))}
-    </div>
-  </section>
-
-  <section class="band" id="stuck" aria-labelledby="h-stuck">
-    <div class="rail"><h2 id="h-stuck">When it goes wrong</h2><p>something else? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me on github</a>.</p></div>
-    <div class="body uses"><dl>{wrong}</dl></div>
-  </section>
-</main>
-{foot}"""
-
-
-def size(name, theme):
-    w, h = re.search(r'width="([\d.]+)" height="([\d.]+)"', (ROOT / f"guide/{name}-{theme}.svg").read_text()).groups()
-    return f'width="{float(w):.0f}" height="{float(h):.0f}"'
+    shell("problems", "When it goes wrong", "Common problems with Stratum and how to fix them: overlapping boxes, ignored groups, a missing WASM file and more.", f"""    <p class="where">look it up</p>
+    <h1>When it goes wrong</h1>
+    <p class="lead">the things people run into first. something else? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me on github</a>.</p>
+    <dl>{wrong}</dl>""", False)
 
 
 def text():
-    def rows(items, head):
-        cell = lambda c: c.replace("|", "\\|")
-        return "\n".join(["| " + " | ".join(head) + " |", "|" + " --- |" * len(head), *("| " + " | ".join(map(cell, x)) + " |" for x in items)])
+    rows = lambda items, head: "\n".join(["| " + " | ".join(head) + " |", "|" + " --- |" * len(head), *("| " + " | ".join(c.replace("|", "\\|") for c in x) + " |" for x in items)])
+    fence = {"js": "js", "py": "python", "blood": "blood", "sh": "bash", "c": "c"}
+    parts = []
+    for x in r.LESSONS:
+        codes = "\n\n".join(f"```{fence[k]}\n{expand(x[k])}\n```" for k in LANGS if k in x)
+        points = "\n".join(f"- {a}: {plain(b)}" for a, b in x["points"])
+        parts.append(f"### {x['title']}\n\nLive: {SITE}guide/{x['id']}.html\n\n{x['lead']}\n\n{points}\n\n{codes}")
+    three = ("JavaScript", "Python", "What it is")
+    (ROOT / "guide.md").write_text(f"""# Stratum guide
 
-    examples = "\n\n".join(
-        f"### {x['title']}\n\nLive: {SITE}guide.html#{x['id']}\n\n{x['text']}\n\n```js\n{x['js']}\n```\n\n```python\n{x['py']}\n```" for x in r.RECIPES
-    )
-    python = "\n\n".join(f"### {x['title']}\n\n{x['text']}\n\n```python\n{x['code'].replace('THEME', 'blood')}\n```" for x in r.PYTHON)
-    return f"""# Stratum guide
+Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.2, MIT license.
 
-Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. It does not draw. Version 0.2.2, MIT license.
+- JavaScript and TypeScript: `{r.INSTALL["js"]}`
+- Python 3.11 or newer: `{r.INSTALL["py"]}`, then `import stratum`
+- Blood: `{r.INSTALL["blood"]}`
 
-- JavaScript and TypeScript: `npm install stratum-layout`
-- Python 3.11 or newer: `pip install strtm`, then `import stratum`
-
-Every example below was run with version 0.2.2. The JavaScript and Python versions give the same positions.
+Every example below was run with version 0.2.2. Where an example has more than one language, all of them give the same positions.
 
 ## Pick a function
 
@@ -216,7 +211,7 @@ Every example below was run with version 0.2.2. The JavaScript and Python versio
 - Give every box a `width` and `height` in pixels, as large as you draw it. Leave out the size of a group: it grows to fit.
 - `x` and `y` are the top left corner. `layout()` and `layoutCompound()` return absolute positions, `reactFlow()` returns positions relative to the parent.
 - After an edit, pass the last result as `previous`, so boxes that share a layer keep their order. It is ignored in graphs with groups, like `layerConstraint`.
-- Do not guess options. These are all of them that most apps need.
+- Do not guess options. The ones that most apps need are all listed here.
 
 ## Options
 
@@ -224,47 +219,21 @@ Every example below was run with version 0.2.2. The JavaScript and Python versio
 
 On a box:
 
-{rows(r.NODE, ("JavaScript", "Python", "What it is"))}
+{rows(r.NODE, three)}
 
 On a line:
 
-{rows(r.EDGE, ("JavaScript", "Python", "What it is"))}
+{rows(r.EDGE, three)}
 
 What you get back:
 
-{rows(r.RESULT, ("JavaScript", "Python", "What it is"))}
+{rows(r.RESULT, three)}
 
 In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow and JSON Canvas.
 
-## Examples
+## Lessons
 
-{examples}
-
-## Only in Python
-
-{python}
-
-### to Mermaid and Graphviz
-
-```python
-{r.MERMAID}
-```
-
-## Terminal, C and Blood
-
-The terminal program takes flat graphs: no groups, ports or labels yet.
-
-```bash
-{r.TERMINAL}
-```
-
-```c
-{r.C}
-```
-
-```bash
-{r.BLOOD}
-```
+{(chr(10) * 2).join(parts)}
 
 ## When it goes wrong
 
@@ -275,9 +244,24 @@ The terminal program takes flat graphs: no groups, ports or labels yet.
 - [React Flow, with ports, drawn routes and labels](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/react-flow.md)
 - [TypeScript types](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/packages/js/src/index.d.ts)
 - [README](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/README.md)
-"""
+""")
 
 
-(ROOT / "guide.html").write_text(page())
-(ROOT / "guide.md").write_text(text())
-print("guide.html and guide.md written")
+GROUPS = {}
+for x in r.LESSONS:
+    GROUPS.setdefault(x["group"], []).append((x["id"], x["name"], x["title"]))
+GROUPS["look it up"] = [("options", "every option", ""), ("problems", "when it goes wrong", "")]
+ORDER = [i for items in GROUPS.values() for i, _, _ in items]
+NAMES = {i: n for items in GROUPS.values() for i, n, _ in items}
+
+for x in r.LESSONS:
+    lesson(x)
+reference()
+text()
+places = ["", *(f"guide/{'' if i == 'index' else i + '.html'}" for i in ORDER), "models.html", "changelog.html"]
+day = re.search(r"<lastmod>(.*?)</lastmod>", (ROOT / "sitemap.xml").read_text())[1]
+(ROOT / "sitemap.xml").write_text(
+    '<?xml version="1.0" encoding="UTF-8"?>\n<!-- Stratum by Tanishq Kumar: https://tanishq.life/ and https://x.com/tanishqlife -->\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "".join(f"  <url>\n    <loc>{SITE}{p}</loc>\n    <lastmod>{day}</lastmod>\n  </url>\n" for p in places) + "</urlset>\n"
+)
+print(len(ORDER), "pages and guide.md written")

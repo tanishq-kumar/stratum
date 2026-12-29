@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An AI agent at work - Stratum guide</title>
+<meta name="description" content="The graph grows while the agent works. people are already reading it, so what is there should not jump around.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/agent.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="An AI agent at work - Stratum guide">
+<meta property="og:description" content="The graph grows while the agent works. people are already reading it, so what is there should not jump around.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/agent.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/agent.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/agent.html", "headline": "An AI agent at work", "name": "An AI agent at work - Stratum guide", "description": "The graph grows while the agent works. people are already reading it, so what is there should not jump around.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "An AI agent at work", "item": "https://tanishq-kumar.github.io/stratum/guide/agent.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: an AI agent at work</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html" aria-current=page>an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">real time</p>
+    <h1>An AI agent at work</h1>
+    <p class="lead">the graph grows while the agent works. people are already reading it, so what is there should not jump around.</p>
+    <p class="try">an agent fixes a bug. <span>watch it work, then click a red word.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="an AI agent at work: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<s>// what the agent reports: a step, and the steps it came from</s>
+<i>const</i> run = [
+  [<b>"fix the bug"</b>, []],
+  [<b>"search code"</b>, [<b>"fix the bug"</b>]],
+  [<b>"read logs"</b>, [<b>"fix the bug"</b>]],
+  [<b>"open file"</b>, [<b>"search code"</b>]],
+  [<b>"find cause"</b>, [<b>"read logs"</b>, <b>"open file"</b>]],
+  [<b>"ask a human"</b>, [<b>"fix the bug"</b>]],
+  [<b>"edit code"</b>, [<b>"find cause"</b>, <b>"ask a human"</b>]],
+  [<b>"write tests"</b>, [<b>"edit code"</b>]],<span class="more" data-with="tool" hidden>
+  [<b>"check types"</b>, [<b>"edit code"</b>]],</span><button type="button" class="put" data-key="tool" data-n="2" aria-pressed="false">one more tool</button>
+  [<b>"done"</b>, [<b>"write tests"</b>]],
+];
+
+<i>const</i> nodes = [];
+<i>const</i> edges = [];
+<i>let</i> last;
+
+<i>for</i> (<i>const</i> [id, <i>from</i>] <i>of</i> run) {
+  nodes.push({ id, width: 116, height: 34 });
+  <i>for</i> (<i>const</i> source <i>of</i> <i>from</i>) edges.push({ source, target: id });
+  last = layout(nodes, edges, { direction: <b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, spacingBetweenLayers: 32<button type="button" class="flip" data-key="keep" data-n="2"><span>, previous: last</span><span hidden class=gone>, previous: last</span></button> });
+}</code></pre>
+<pre class="sample" id="code-py" role="region" aria-label="an AI agent at work: python" tabindex="0" hidden><code><i>import</i> stratum
+
+<s># what the agent reports: a step, and the steps it came from</s>
+run = [
+    (<b>"fix the bug"</b>, []),
+    (<b>"search code"</b>, [<b>"fix the bug"</b>]),
+    (<b>"read logs"</b>, [<b>"fix the bug"</b>]),
+    (<b>"open file"</b>, [<b>"search code"</b>]),
+    (<b>"find cause"</b>, [<b>"read logs"</b>, <b>"open file"</b>]),
+    (<b>"ask a human"</b>, [<b>"fix the bug"</b>]),
+    (<b>"edit code"</b>, [<b>"find cause"</b>, <b>"ask a human"</b>]),
+    (<b>"write tests"</b>, [<b>"edit code"</b>]),<span class="more" data-with="tool" hidden>
+    (<b>"check types"</b>, [<b>"edit code"</b>]),</span><button type="button" class="put" data-key="tool" data-n="2" aria-pressed="false">one more tool</button>
+    (<b>"done"</b>, [<b>"write tests"</b>]),
+]
+
+nodes, edges, last = [], [], <i>None</i>
+
+<i>for</i> name, sources <i>in</i> run:
+    nodes.append({<b>"id"</b>: name, <b>"width"</b>: 116, <b>"height"</b>: 34})
+    edges += [{<b>"source"</b>: s, <b>"target"</b>: name} <i>for</i> s <i>in</i> sources]
+    last = stratum.layout(
+        nodes, edges, direction=<b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>, spacing_node_between_layers=32<button type="button" class="flip" data-key="keep" data-n="2"><span>, previous=last</span><span hidden class=gone>, previous=last</span></button>
+    )</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>lay out again on every step</h3><p>a layout of a graph like this takes well under a millisecond. there is no need to wait or to save up steps.</p></li><li><h3>hand in the last one</h3><p><code>previous</code> is the last result. boxes that share a layer keep their order.</p></li><li><h3>what can still move</h3><p>boxes shift to make room, but they do not trade places. animate <code>x</code> and <code>y</code>, and it looks calm.</p></li><li><h3>only the color changed?</h3><p>when a step turns from running to done, nothing needs a new layout. only draw it again.</p></li></ol>
+    
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\n// what the agent reports: a step, and the steps it came from\nconst run = [\n  [\"fix the bug\", []],\n  [\"search code\", [\"fix the bug\"]],\n  [\"read logs\", [\"fix the bug\"]],\n  [\"open file\", [\"search code\"]],\n  [\"find cause\", [\"read logs\", \"open file\"]],\n  [\"ask a human\", [\"fix the bug\"]],\n  [\"edit code\", [\"find cause\", \"ask a human\"]],\n  [\"write tests\", [\"edit code\"]],\u00ab+tool:one more tool:\n  [\"check types\", [\"edit code\"]],\u00bb\n  [\"done\", [\"write tests\"]],\n];\n\nconst nodes = [];\nconst edges = [];\nlet last;\n\nfor (const [id, from] of run) {\n  nodes.push({ id, width: 116, height: 34 });\n  for (const source of from) edges.push({ source, target: id });\n  last = layout(nodes, edges, { direction: \"\u00abdir:RIGHT|DOWN\u00bb\", spacingBetweenLayers: 32\u00abkeep:, previous: last|\u00bb });\n}","py":"import stratum\n\n# what the agent reports: a step, and the steps it came from\nrun = [\n    (\"fix the bug\", []),\n    (\"search code\", [\"fix the bug\"]),\n    (\"read logs\", [\"fix the bug\"]),\n    (\"open file\", [\"search code\"]),\n    (\"find cause\", [\"read logs\", \"open file\"]),\n    (\"ask a human\", [\"fix the bug\"]),\n    (\"edit code\", [\"find cause\", \"ask a human\"]),\n    (\"write tests\", [\"edit code\"]),\u00ab+tool:one more tool:\n    (\"check types\", [\"edit code\"]),\u00bb\n    (\"done\", [\"write tests\"]),\n]\n\nnodes, edges, last = [], [], None\n\nfor name, sources in run:\n    nodes.append({\"id\": name, \"width\": 116, \"height\": 34})\n    edges += [{\"source\": s, \"target\": name} for s in sources]\n    last = stratum.layout(\n        nodes, edges, direction=\"\u00abdir:RIGHT|DOWN\u00bb\", spacing_node_between_layers=32\u00abkeep:, previous=last|\u00bb\n    )"},"phone":{"dir":1},"frames":{}}</script>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="lines.html"><small>before</small>line styles</a><a class="on" href="crawler.html"><small>next</small>a site being crawled</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>

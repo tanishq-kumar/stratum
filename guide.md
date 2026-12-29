@@ -1,11 +1,12 @@
 # Stratum guide
 
-Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. It does not draw. Version 0.2.2, MIT license.
+Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.2, MIT license.
 
 - JavaScript and TypeScript: `npm install stratum-layout`
 - Python 3.11 or newer: `pip install strtm`, then `import stratum`
+- Blood: `blood pkg add github:tanishq-kumar/stratum@v0.2.2 --path packages/stratum_core --caps Scheduler`
 
-Every example below was run with version 0.2.2. The JavaScript and Python versions give the same positions.
+Every example below was run with version 0.2.2. Where an example has more than one language, all of them give the same positions.
 
 ## Pick a function
 
@@ -25,7 +26,7 @@ Every example below was run with version 0.2.2. The JavaScript and Python versio
 - Give every box a `width` and `height` in pixels, as large as you draw it. Leave out the size of a group: it grows to fit.
 - `x` and `y` are the top left corner. `layout()` and `layoutCompound()` return absolute positions, `reactFlow()` returns positions relative to the parent.
 - After an edit, pass the last result as `previous`, so boxes that share a layer keep their order. It is ignored in graphs with groups, like `layerConstraint`.
-- Do not guess options. These are all of them that most apps need.
+- Do not guess options. The ones that most apps need are all listed here.
 
 ## Options
 
@@ -72,13 +73,18 @@ What you get back:
 
 In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow and JSON Canvas.
 
-## Examples
+## Lessons
 
-### your first layout
+### Start here
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#first
+Live: https://tanishq-kumar.github.io/stratum/guide/index.html
 
-give every box a size, say what leads where, and you get back a place for each box and a route for each line.
+you have boxes and lines between them. Stratum tells you where each box goes, and which way each line takes. you draw them however you like.
+
+- make boxes: every box needs an `id` and its size in pixels. use the size you really draw, or boxes will overlap.
+- say what leads where: a line has a `source` and a `target`: the ids of its two boxes. the direction matters, because the graph flows that way.
+- get places back: `x` and `y` are the top left corner of a box. each line comes back with `bends`, the corners to draw it through.
+- start the engine once: in JavaScript, `await initStratum()` loads it. after that, a layout is a normal call that returns right away. Python and Blood do not need it.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -137,11 +143,155 @@ for n in result["nodes"]:
     print(n["id"], n["x"], n["y"])
 ```
 
-### a tree, from the top down
+```blood
+namespace hello
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#tree
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["visit", "sign up", "confirm", "log in", "welcome"]
+    let widths = Vec.filled<f64>(names.len(), 120.0)
+    let heights = Vec.filled<f64>(names.len(), 36.0)
 
-an org chart, a file tree, a family tree. two options make it tidy: one keeps lines short, the other puts each box in the middle of what is below it.
+    // a line is the numbers of its two boxes: 0 to 1 is visit to sign up
+    let from: Vec<u32> = [0, 0, 1, 2, 3]
+    let to: Vec<u32> = [1, 3, 2, 4, 4]
+
+    let options = stratum_core.default_options()
+    options.direction = 0 // 0 right, 1 left, 2 down, 3 up
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 40.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+}
+```
+
+### How it thinks
+
+Live: https://tanishq-kumar.github.io/stratum/guide/how.html
+
+you do not need to know this to use it. but it helps to know why a box ends up where it does.
+
+- layers: each box goes one step after the boxes that lead to it. that is why the direction of a line matters.
+- order: inside a layer, boxes trade places until as few lines as possible cross.
+- places: each box moves close to the boxes it is connected to, and never on top of another.
+- lines: lines go through the gaps between the layers, around boxes they do not belong to.
+- the same every time: the same input gives the same picture, on every computer and in every language. nothing is random.
+
+```js
+import { initStratum, layout } from "stratum-layout";
+
+await initStratum();
+
+const steps = [
+  ["alarm", "coffee"],
+  ["alarm", "shower"],
+  ["shower", "get dressed"],
+  ["coffee", "breakfast"],
+  ["get dressed", "leave"],
+  ["pack bag", "leave"],
+  ["alarm", "pack bag"],
+  ["breakfast", "leave"],
+];
+
+const names = ["breakfast", "leave", "coffee", "alarm", "get dressed", "pack bag", "shower"];
+const nodes = names.map((id) => ({ id, width: 116, height: 36 }));
+const edges = steps.map(([source, target]) => ({ source, target }));
+
+layout(nodes, edges, { direction: "RIGHT", spacingNodeNode: 24, spacingBetweenLayers: 44 });
+```
+
+### Direction and space
+
+Live: https://tanishq-kumar.github.io/stratum/guide/space.html
+
+four directions and three distances. most graphs need nothing else.
+
+- direction: where the graph flows to. right is good for wide screens, down for phones and trees.
+- between boxes: `spacingNodeNode` is the space between boxes in one layer.
+- between layers: `spacingBetweenLayers` is the space along the flow. lines bend here, so 30 or more looks calm. labels make it bigger by themselves.
+- around it all: `padding` is the empty border around the graph. the result also has the `width` and `height` of everything, for your canvas or viewBox.
+
+```js
+import { initStratum, layout } from "stratum-layout";
+
+await initStratum();
+
+const plan = {
+  idea: ["script"],
+  script: ["casting", "locations"],
+  casting: ["filming"],
+  locations: ["filming"],
+  filming: ["editing", "music"],
+  editing: ["cinema"],
+  music: ["cinema"],
+};
+
+const names = [...Object.keys(plan), "cinema"];
+const nodes = names.map((id) => ({ id, width: 100, height: 36 }));
+const edges = Object.entries(plan).flatMap(([source, next]) =>
+  next.map((target) => ({ source, target })),
+);
+
+const { width, height } = layout(nodes, edges, {
+  direction: "RIGHT",
+  spacingNodeNode: 20,
+  spacingBetweenLayers: 36,
+  padding: 12,
+});
+console.log("the graph is", width, "by", height);
+```
+
+```python
+import stratum
+
+plan = {
+    "idea": ["script"],
+    "script": ["casting", "locations"],
+    "casting": ["filming"],
+    "locations": ["filming"],
+    "filming": ["editing", "music"],
+    "editing": ["cinema"],
+    "music": ["cinema"],
+}
+
+nodes = [{"id": n, "width": 100, "height": 36} for n in [*plan, "cinema"]]
+edges = [{"source": a, "target": b} for a, after in plan.items() for b in after]
+
+result = stratum.layout(
+    nodes,
+    edges,
+    direction="RIGHT",
+    spacing_node_node=20,
+    spacing_node_between_layers=36,
+    padding=12,
+)
+print("the graph is", result["width"], "by", result["height"])
+```
+
+### A tree, from the top down
+
+Live: https://tanishq-kumar.github.io/stratum/guide/tree.html
+
+an org chart, a file tree, a family tree. two options turn a correct tree into a tidy one.
+
+- short lines: `network_simplex` puts boxes on the layers that keep lines short. it takes a little longer.
+- straight lines: `brandes_koepf` puts a box in the middle of what is below it, so lines bend less.
+- more than one parent: this is not only for trees. if someone has two bosses, add the second line and it still works.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -195,11 +345,53 @@ result = stratum.layout(
 )
 ```
 
-### labels, loops and ways back
+```blood
+namespace hello
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#labels
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["ceo", "product", "tech", "sales", "design", "research", "web", "data", "infra", "europe", "asia"]
+    let widths = Vec.filled<f64>(names.len(), 96.0)
+    let heights = Vec.filled<f64>(names.len(), 34.0)
 
-a support ticket can go back, or repeat a step. labels get their own room, so no text lands on a box.
+    let from: Vec<u32> = [0, 0, 0, 1, 1, 2, 2, 2, 3, 3]
+    let to: Vec<u32> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+
+    let options = stratum_core.default_options()
+    options.direction = 2 // 0 right, 1 left, 2 down, 3 up
+    options.layering = 1 // network simplex: short lines
+    options.node_placement = 1 // brandes koepf: straight lines
+    options.spacing_between_layers = 44.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+}
+```
+
+### Labels, loops and ways back
+
+Live: https://tanishq-kumar.github.io/stratum/guide/labels.html
+
+real processes go back, and repeat a step. and lines often need a word on them.
+
+- labels get room: give a line a `label`, and the layers move apart until the text fits.
+- where to write it: `labelPosition` is the box for the text, with its center in `cx` and `cy`.
+- your own font: the size is a guess for 12 pixel text. set `labelWidth` and `labelHeight` if yours is different.
+- loops and ways back: a line may point to its own box, or back to an earlier one. there is nothing to switch on.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -251,11 +443,16 @@ result = stratum.layout(
 print(result["edges"][0]["label_position"])
 ```
 
-### boxes inside boxes
+### Boxes inside boxes
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#groups
+Live: https://tanishq-kumar.github.io/stratum/guide/groups.html
 
-services inside a network, tasks inside a phase. set a parent, and the group grows to fit. leave out its size.
+services in a network, tasks in a phase, steps in a stage. a group is a box that holds other boxes.
+
+- set a parent: `parentId` says which group a box is in. a group can be in a group too.
+- leave out the size: a group grows to fit what is in it. `groupPadding` is the space inside, and `groupHeaderHeight` is the room for its name.
+- lines may cross borders: connect any box to any other, also from one group into another.
+- not with groups: `previous` and `layerConstraint` only work in graphs without groups for now.
 
 ```js
 import { initStratum, layoutCompound } from "stratum-layout";
@@ -315,11 +512,54 @@ result = stratum.layout_compound(
 )
 ```
 
-### ports, for node editors
+```blood
+namespace hello
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#ports
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["browser", "cloud", "api", "worker", "data", "postgres", "redis"]
+    let parents: Vec<i32> = [-1, -1, 1, 1, -1, 4, 4] // the number of its group, or -1
+    let widths: Vec<f64> = [96.0, 0.0, 80.0, 80.0, 0.0, 96.0, 96.0]
+    let heights: Vec<f64> = [36.0, 0.0, 36.0, 36.0, 0.0, 36.0, 36.0]
+    let from: Vec<u32> = [0, 2, 2, 3]
+    let to: Vec<u32> = [2, 3, 6, 5]
+
+    let options = stratum_core.default_options()
+    options.direction = 0
+    options.spacing_between_layers = 36.0
+
+    let bends = stratum_core.max_bend_count_compound(parents, from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let w = Vec.filled<f64>(names.len(), 0.0)
+    let h = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_compound_routed(
+        widths, heights, parents, from, to, options,
+        20.0, 28.0, // room inside a group, and for its name
+        mut x, mut y, mut w, mut h,
+        mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}, ${w[i]} by ${h[i]}\n")?
+    }
+}
+```
+
+### Ports, for node editors
+
+Live: https://tanishq-kumar.github.io/stratum/guide/ports.html
 
 in a picture editor every wire plugs into its own socket. name the sockets, and lines start and end right on them.
+
+- a port has a side: `NORTH`, `SOUTH`, `EAST` or `WEST`, and an `offset` in pixels from the top or left corner. without one, it sits in the middle.
+- use it in a line: `sourcePort` and `targetPort` are the ids of the ports.
+- fewer crossings: boxes are ordered by the ports they use. swap the two inputs and see the boxes trade places.
+- what comes back: each port gets an `x` and `y`, and each line a `sourcePoint` and `targetPoint`.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -391,11 +631,15 @@ result = stratum.layout(
 )
 ```
 
-### keep some boxes first or last
+### Keep some boxes first or last
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#pins
+Live: https://tanishq-kumar.github.io/stratum/guide/pins.html
 
-where data comes from belongs at the start, and where it ends up at the end, however short the way is.
+where data comes from belongs at the start. where it ends up belongs at the end, however short the way is.
+
+- first and last: `layerConstraint` puts a box in the first or the last layer.
+- when you need it: without it, a box goes right after what leads to it. here, alerts would sit in the middle.
+- only without groups: in graphs with groups it is ignored for now.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -457,11 +701,53 @@ result = stratum.layout(
 )
 ```
 
-### corners, straight lines or curves
+```blood
+namespace hello
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#lines
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let names: Vec<str> = ["web logs", "payments", "clean", "join", "score", "dashboard", "alerts"]
+    let widths = Vec.filled<f64>(names.len(), 104.0)
+    let heights = Vec.filled<f64>(names.len(), 34.0)
+    let from: Vec<u32> = [0, 2, 1, 3, 4, 2]
+    let to: Vec<u32> = [2, 3, 3, 4, 5, 6]
+    let ends: Vec<u8> = [1, 1, 0, 0, 0, 2, 2] // 1 first, 2 last, 0 anywhere
 
-one course plan, three looks. the boxes stay where they are, only the lines change.
+    let options = stratum_core.default_options()
+    options.direction = 0
+    options.layering = 1 // network simplex
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 36.0
+
+    // you own the memory that the answer goes into
+    let bends = stratum_core.max_bend_count(names.len(), from, to)
+    let x = Vec.filled<f64>(names.len(), 0.0)
+    let y = Vec.filled<f64>(names.len(), 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    let _ = stratum_core.layout_flat_constrained(
+        widths, heights, from, to, ends, options,
+        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+    )
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\n")?
+    }
+}
+```
+
+### Corners, straight lines or curves
+
+Live: https://tanishq-kumar.github.io/stratum/guide/lines.html
+
+the boxes stay where they are. only the lines change.
+
+- corners: `ORTHOGONAL` is the default. follow the `bends` one by one.
+- straight: `POLYLINE` goes straight, and only bends around boxes that are in the way.
+- curves: `SPLINES` gives two bends that pull the line into a curve, for the `C` command in SVG. a longer line has more bends: go through them.
+- the ends: without a `sourcePoint`, start in the middle of the box and draw the box on top.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -485,7 +771,7 @@ const edges = Object.entries(needs).flatMap(([course, before]) =>
 
 layout(nodes, edges, {
   direction: "RIGHT",
-  edgeRouting: "SPLINES", // or "ORTHOGONAL", or "POLYLINE"
+  edgeRouting: "SPLINES",
   spacingNodeNode: 26,
   spacingBetweenLayers: 60,
 });
@@ -511,17 +797,22 @@ result = stratum.layout(
     nodes,
     edges,
     direction="RIGHT",
-    edge_routing="SPLINES",  # or "ORTHOGONAL", or "POLYLINE"
+    edge_routing="SPLINES",
     spacing_node_node=26,
     spacing_node_between_layers=60,
 )
 ```
 
-### an AI agent at work, step by step
+### An AI agent at work
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#agent
+Live: https://tanishq-kumar.github.io/stratum/guide/agent.html
 
-the graph grows while the agent works. hand in the last result as previous, and boxes that share a layer keep their order.
+the graph grows while the agent works. people are already reading it, so what is there should not jump around.
+
+- lay out again on every step: a layout of a graph like this takes well under a millisecond. there is no need to wait or to save up steps.
+- hand in the last one: `previous` is the last result. boxes that share a layer keep their order.
+- what can still move: boxes shift to make room, but they do not trade places. animate `x` and `y`, and it looks calm.
+- only the color changed?: when a step turns from running to done, nothing needs a new layout. only draw it again.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -578,11 +869,15 @@ for name, sources in run:
     )
 ```
 
-### a website, found page by page
+### A website, found page by page
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#crawler
+Live: https://tanishq-kumar.github.io/stratum/guide/crawler.html
 
-a crawler finds a page, and the map makes room. every page is a full new layout, and still quick enough to run on each message.
+some graphs grow for minutes. every new page gets a full new layout here, one after the other.
+
+- full layouts: nothing is patched. the whole graph is laid out again for every page, so it never gets messy over time.
+- in a real app: call it when a message comes in. if hundreds arrive at once, do one layout per frame.
+- very big graphs: above a few thousand boxes, use plain arrays, or run it in a worker.
 
 ```js
 import { initStratum, layout } from "stratum-layout";
@@ -643,11 +938,16 @@ for i in range(1, pages):
     )
 ```
 
-### react flow nodes, in and out
+### React Flow
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#react-flow
+Live: https://tanishq-kumar.github.io/stratum/guide/react-flow.html
 
-hand in the nodes and edges you already have. they come back with a position, relative to the parent, as React Flow expects.
+hand in the nodes and edges you already have. they come back with positions, ready for React Flow.
+
+- positions: are relative to the parent, as React Flow expects. everything else on your nodes stays as it was.
+- sizes: React Flow measures your nodes after the first render. lay out after that, or set `width` and `height` yourself.
+- groups: give a group the size that came back: `style: { ...node.style, ...node.measured }`.
+- lines: React Flow draws its own. to show the ones from Stratum, use a custom edge: the full example has it.
 
 ```js
 import { initStratum, reactFlow } from "stratum-layout";
@@ -709,11 +1009,84 @@ next_nodes, next_edges = stratum.react_flow(
 print(next_nodes[2]["position"])
 ```
 
-### tidy an Obsidian canvas
+### Draw it as an SVG
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#canvas
+Live: https://tanishq-kumar.github.io/stratum/guide/svg.html
 
-a .canvas file is JSON. hand it in, and write the result back to the file. Obsidian draws its own lines.
+Stratum gives you numbers. here is all it takes to turn them into a picture, for a website, a README or a report.
+
+- lines first, then boxes: each line runs from the middle of one box to the middle of the next. boxes are drawn on top, so the ends are hidden.
+- the size is known: `width` and `height` of the result go right into the `viewBox`.
+- in Python it is one call: `to_svg()` draws it for you, with arrows, in three themes.
+- names from people: in your own app, escape `<` and `&` in the names before you put them into an SVG.
+
+```js
+import { initStratum, layout } from "stratum-layout";
+
+await initStratum();
+
+const nodes = ["write", "stamp", "post box", "plane", "train", "home"].map((id) => ({
+  id, width: 96, height: 40,
+}));
+const edges = [
+  ["write", "stamp"], ["stamp", "post box"], ["post box", "plane"],
+  ["post box", "train"], ["plane", "home"], ["train", "home"],
+].map(([source, target]) => ({ source, target }));
+
+const { width, height, ...result } = layout(nodes, edges, {
+  direction: "RIGHT", spacingNodeNode: 24, spacingBetweenLayers: 36,
+});
+
+const box = new Map(result.nodes.map((n) => [n.id, n]));
+const middle = (n) => [n.x + n.width / 2, n.y + n.height / 2];
+
+const lines = result.edges.map((e) => {
+  const points = [middle(box.get(e.source)), ...e.bends, middle(box.get(e.target))];
+  return `<polyline points="${points.join(" ")}" fill="none" stroke="#ff4258" stroke-width="2"/>`;
+});
+const boxes = result.nodes.map((n) => `
+  <rect x="${n.x}" y="${n.y}" width="96" height="40" rx="4" fill="#1c1a19" stroke="#ff4258"/>
+  <text x="${n.x + 48}" y="${n.y + 25}" text-anchor="middle" fill="#ffffff">${n.id}</text>`);
+
+console.log(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="monospace" font-size="14">
+${lines.join("")}${boxes.join("")}
+</svg>`);
+```
+
+```python
+import stratum
+
+names = ["write", "stamp", "post box", "plane", "train", "home"]
+nodes = [{"id": n, "width": 96, "height": 40} for n in names]
+edges = [
+    {"source": a, "target": b}
+    for a, b in [
+        ("write", "stamp"), ("stamp", "post box"), ("post box", "plane"),
+        ("post box", "train"), ("plane", "home"), ("train", "home"),
+    ]
+]
+
+result = stratum.layout(
+    nodes,
+    edges,
+    direction="RIGHT",
+    spacing_node_node=24,
+    spacing_node_between_layers=36,
+)
+
+with open("letter.svg", "w") as f:
+    f.write(stratum.to_svg(result, theme="blood"))
+```
+
+### Tidy an Obsidian canvas
+
+Live: https://tanishq-kumar.github.io/stratum/guide/canvas.html
+
+a .canvas file is plain JSON. read it, hand it in, and write the result back.
+
+- what changes: only `x` and `y` of the cards. text, colors and links stay.
+- the lines: Obsidian draws its own curves between the cards.
+- try it on a copy: keep a copy of the file the first time, and close it in Obsidian before you write to it.
 
 ```js
 import { initStratum, jsonCanvas } from "stratum-layout";
@@ -761,11 +1134,16 @@ with open("ideas.canvas", "w") as f:
     json.dump(tidy, f, indent=2)
 ```
 
-### thousands of boxes
+### Thousands of boxes
 
-Live: https://tanishq-kumar.github.io/stratum/guide.html#big
+Live: https://tanishq-kumar.github.io/stratum/guide/big.html
 
-for big graphs, skip the objects and hand in plain arrays of numbers. an edge is the index of its two boxes.
+for big graphs, skip the objects and hand in plain arrays of numbers. the engine works on those directly.
+
+- an edge is two numbers: the index of its two boxes. there are no ids to look up.
+- what comes back: `x` and `y` are arrays too. box 7 is at `x[7]`, `y[7]`.
+- the lines: `bendX` and `bendY` hold the corners of all lines, one after the other. line 3 starts at `bendStart[3]` and has `bendLen[3]` of them.
+- faster still: `initStratum({ variant: "fast" })` loads a build that is a bit bigger and quicker. this page uses it.
 
 ```js
 import { initStratum, layoutBuffers } from "stratum-layout";
@@ -800,15 +1178,19 @@ result = stratum.layout_buffers(
     array("d", [24.0] * count),
     array("I", sources),
     array("I", range(1, count)),
+    stratum.LayoutOptions(direction="RIGHT"),
 )
 print("the last box is at", result.x[-1], result.y[-1])
 ```
 
-## Only in Python
+### A NetworkX graph
 
-### a NetworkX graph
+Live: https://tanishq-kumar.github.io/stratum/guide/networkx.html
 
-any directed graph from NetworkX works as it is.
+if your graph already lives in NetworkX, there is nothing to convert.
+
+- sizes: `default_width` and `default_height` are used for all boxes. a node with its own `width` and `height` keeps them.
+- only the positions: `return_positions_only=True` gives the positions alone, for `nx.draw()`.
 
 ```python
 import networkx as nx
@@ -821,15 +1203,17 @@ nx.add_path(g, ["yeast", "dough"])
 nx.add_path(g, ["butter", "sandwich"])
 nx.add_path(g, ["bread", "sandwich"])
 
-result = stratum.from_networkx(g, default_width=88, default_height=34)
-
-with open("recipe.svg", "w") as f:
-    f.write(stratum.to_svg(result, theme="blood"))
+result = stratum.from_networkx(g, direction="RIGHT", default_width=88, default_height=34)
 ```
 
-### a Graphviz file
+### A Graphviz file
 
-reads DOT text, so an old .dot file gets a new look.
+Live: https://tanishq-kumar.github.io/stratum/guide/dot.html
+
+an old .dot file, laid out again. Graphviz itself does not have to be installed.
+
+- what is read: boxes, lines, labels and `rankdir`. colors and fonts are yours to draw.
+- from a file: read the text first: `stratum.dot_layout(open("build.dot").read())`.
 
 ```python
 import stratum
@@ -841,14 +1225,17 @@ digraph {
   build -> scan -> deploy;
 }
 """, default_width=84, default_height=34)
-
-with open("build.svg", "w") as f:
-    f.write(stratum.to_svg(result, theme="blood"))
 ```
 
-### a PyTorch model
+### A PyTorch model
 
-trace a module with torch.fx and see how the data flows through it.
+Live: https://tanishq-kumar.github.io/stratum/guide/pytorch.html
+
+see how the data really flows through a model, with every skip and every gate.
+
+- traced, not guessed: `torch.fx` follows the real operations in `forward()`.
+- no extra packages: Stratum itself does not need PyTorch. it only reads the traced graph.
+- big models: for a taste of whole models, see the model graphs.
 
 ```python
 import torch
@@ -868,14 +1255,16 @@ class Block(torch.nn.Module):
 
 model = torch.fx.symbolic_trace(Block())
 result = stratum.from_pytorch_fx(model, direction="RIGHT", default_width=96, default_height=34)
-
-with open("model.svg", "w") as f:
-    f.write(stratum.to_svg(result, theme="blood"))
 ```
 
-### an ONNX model
+### An ONNX model
+
+Live: https://tanishq-kumar.github.io/stratum/guide/onnx.html
 
 give it the path of an .onnx file. here a tiny model is made first, so you can run this as it is.
+
+- one box per operation: its name is the kind of operation, and the name it has in the file.
+- weights: are left out, because they would hide the shape of the model. `include_initializers=True` shows them.
 
 ```python
 from onnx import TensorProto, helper
@@ -893,26 +1282,36 @@ model = helper.make_model(helper.make_graph(steps, "tiny", [x], [y]))
 
 # or: stratum.from_onnx("model.onnx")
 result = stratum.from_onnx(model, direction="RIGHT", default_width=96, default_height=34)
-
-with open("onnx.svg", "w") as f:
-    f.write(stratum.to_svg(result, theme="blood"))
 ```
 
-### to Mermaid and Graphviz
+### Out to Mermaid and Graphviz
+
+Live: https://tanishq-kumar.github.io/stratum/guide/mermaid.html
+
+sometimes you want text instead: for a README on GitHub, or for a tool that reads DOT.
+
+- they lay it out themselves: only the boxes and lines go over, not the positions.
+- in a README: put the text in a code block with the language `mermaid`, and GitHub draws it.
 
 ```python
 import stratum
 
 nodes = [{"id": n, "width": 80, "height": 34} for n in ["idea", "draft", "post"]]
 edges = [{"source": "idea", "target": "draft"}, {"source": "draft", "target": "post"}]
+result = stratum.layout(nodes, edges)
 
 print(stratum.to_mermaid(nodes, edges))
-print(stratum.to_dot(nodes, edges))
 ```
 
-## Terminal, C and Blood
+### From the terminal
 
-The terminal program takes flat graphs: no groups, ports or labels yet.
+Live: https://tanishq-kumar.github.io/stratum/guide/terminal.html
+
+one small program, nothing to install. JSON in, a picture out. good for scripts and CI.
+
+- other computers: there are also downloads for linux-arm64, macos-arm64 and Windows on the releases page.
+- sizes: a box without a size is 100 by 40.
+- what it cannot do yet: groups, ports and labels. use JavaScript or Python for those.
 
 ```bash
 curl -fL https://github.com/tanishq-kumar/stratum/releases/latest/download/stratum-linux-x86_64.tar.gz | tar xz
@@ -924,8 +1323,18 @@ echo '{
     {"source": "push", "target": "test"}, {"source": "push", "target": "lint"},
     {"source": "test", "target": "ship"}, {"source": "lint", "target": "ship"}
   ]
-}' | ./stratum layout - --direction RIGHT --svg ship.svg
+}' | ./stratum layout - --direction RIGHT --routing orthogonal --svg ship.svg
 ```
+
+### From C
+
+Live: https://tanishq-kumar.github.io/stratum/guide/c.html
+
+and from every language that can call C: Rust, Go, Zig, Swift. the library and its header are in the same download as the terminal program.
+
+- you own the memory: you hand in the arrays that the answer goes into. nothing has to be freed by Stratum.
+- ask for the size: `stratum_max_bends()` says how much room the lines can need.
+- check the status: `size.status` is 0 when all went well.
 
 ```c
 #include <stdio.h>
@@ -936,6 +1345,7 @@ int main(void) {
     double w[] = {100, 100, 100}, h[] = {40, 40, 40};
     uint32_t from[] = {0, 0}, to[] = {1, 2};
     stratum_core_StratumOptions options = {
+        .direction = 0, // 0 right, 2 down
         .crossing_sweeps = 4, .spacing_node_node = 20,
         .spacing_between_layers = 40, .padding = 12,
     };
@@ -957,8 +1367,52 @@ int main(void) {
 // cc tree.c -I. -L. -lstratum -Wl,-rpath,. -o tree && ./tree
 ```
 
-```bash
-blood pkg add github:tanishq-kumar/stratum@v0.2.2 --path packages/stratum_core --caps Scheduler
+### From Blood
+
+Live: https://tanishq-kumar.github.io/stratum/guide/blood.html
+
+the engine itself, without anything in between. this is the language that Stratum is written in.
+
+- a workspace: keeps its memory between layouts. once it is warm, laying out again needs no new memory.
+- start small: start here, tree, groups and first and last have a Blood tab with a full program.
+- the capability: `Scheduler` is for laying out separate parts of a graph at the same time.
+
+```blood
+namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let count: u64 = 31
+    let widths = Vec.filled<f64>(count, 40.0)
+    let heights = Vec.filled<f64>(count, 24.0)
+    let from = Vec.new<u32>()
+    let to = Vec.new<u32>()
+    for i in 1..count {
+        from.push(((i - 1) / 2).to_u32())
+        to.push(i.to_u32())
+    }
+
+    let bends = stratum_core.max_bend_count(count, from, to)
+    let x = Vec.filled<f64>(count, 0.0)
+    let y = Vec.filled<f64>(count, 0.0)
+    let bend_start = Vec.filled<u32>(from.len(), 0)
+    let bend_len = Vec.filled<u32>(from.len(), 0)
+    let bend_x = Vec.filled<f64>(bends, 0.0)
+    let bend_y = Vec.filled<f64>(bends, 0.0)
+
+    // the workspace keeps its memory, so the next layouts reuse it
+    let workspace = stratum_core.workspace_new()
+    let options = stratum_core.default_options()
+    options.direction = 2
+
+    for step in 1..6 {
+        options.spacing_node_node = step.to_f64() * 10.0
+        let size = stratum_core.layout_flat_with_workspace(
+            mut workspace, widths, heights, from, to, options,
+            mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
+        )
+        std.sys.Stdio.write_out("space $step: ${size.width} by ${size.height}\n")?
+    }
+}
 ```
 
 ## When it goes wrong

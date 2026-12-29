@@ -1,25 +1,52 @@
-import { draw, ends } from "./notes.js";
+import { fold, install } from "./install.js";
 import { drip } from "./logo.js";
+import { draw, ends } from "./notes.js";
 import { Stage } from "./stage.js";
 
 const $ = (s) => document.querySelector(s);
+const all = (s) => document.querySelectorAll(s);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const recipes = new Map([...document.querySelectorAll(".recipe")].map((el) => [el.id, { el, first: el.querySelector(".js-code code").textContent }]));
+const narrow = matchMedia("(max-width: 700px)");
+const { codes, phone, frames } = JSON.parse($("#data").textContent);
 const lab = $("#lab");
-const status = $("#lab-status");
+const status = $("#status");
+// Which value each red word shows. The languages share it.
+const first = narrow.matches ? phone : {};
+let state = { ...first };
+let lang = Object.keys(codes)[0];
+let own = null; // the field with your own code
 let stage;
-let open = null; // the example on show
 let timer = 0;
-let clean = false; // the next graph is another one, so nothing moves over from the last
+let shown = null; // the layout on the stage
 
-const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-/** The same colours as the code in the page. Lines that you changed get a red tint. */
-function paint(code, first) {
-  const known = new Set(first.split("\n"));
-  return code.split("\n").map((line) => {
-    const html = escape(line).replace(/(\/\/.*)|("(?:[^"\\]|\\.)*"|`[^`]*`)|\b(import|from|await|const|let|for|of|new|return|if|else|function)\b/g, (all, note, text) => (note ? `<s>${all}</s>` : text ? `<b>${all}</b>` : `<i>${all}</i>`));
-    return known.has(line) ? html : `<u>${html}</u>`;
-  }).join("\n");
+/** The code with the values that are picked, as in tools/marks.py. */
+const expand = (code) => code.replace(/«([+&]?)(\w+):([\s\S]*?)»/g, (_, kind, key, body) => {
+  const at = state[key] ?? 0;
+  if (!kind) { const v = body.split("|"); return v[Math.min(at, v.length - 1)]; }
+  return at ? (kind === "+" ? body.slice(body.indexOf(":") + 1) : body) : "";
+});
+const text = () => (own && lang === "js" ? own.value : expand(codes[lang]));
+/** The name of the saved result for these values. */
+function saved(of) {
+  const keys = [...new Set([...codes[of].matchAll(/«[+&]?(\w+):/g)].map((m) => m[1]))].sort();
+  return frames[of]?.[keys.map((k) => `${k}=${state[k] ?? 0}`).join(",")];
+}
+
+function paint() {
+  for (const el of all("[data-with]")) el.hidden = !state[el.dataset.with];
+  for (const key of all("[data-key]")) {
+    const at = state[key.dataset.key] ?? 0;
+    if (key.className === "put") key.setAttribute("aria-pressed", String(at > 0));
+    else [...key.children].forEach((v, i) => { v.hidden = i !== Math.min(at, key.children.length - 1); });
+  }
+  $("#reset").disabled = !own && JSON.stringify(state) === JSON.stringify(first);
+}
+
+function say(words, wrong = false, out = "") {
+  status.textContent = words;
+  status.classList.toggle("wrong", wrong);
+  if (own) { if (wrong) own.setAttribute("aria-invalid", "true"); else own.removeAttribute("aria-invalid"); }
+  $("#said").textContent = out;
 }
 
 // The worker is replaced when code takes too long, for example in a loop without an end.
@@ -31,11 +58,7 @@ function start() {
   worker.onmessage = ({ data }) => {
     if (data.job !== job) return;
     if (data.started) {
-      watch = setTimeout(() => {
-        worker.terminate();
-        start();
-        say("that took longer than 3 seconds, so it was stopped. is there a loop without an end?", true);
-      }, 3000);
+      watch = setTimeout(() => { worker.terminate(); start(); say("that took longer than 3 seconds, so it was stopped. is there a loop without an end?", true); }, 3000);
       return;
     }
     clearTimeout(watch);
@@ -46,20 +69,20 @@ function start() {
 function run() {
   clearTimeout(timer);
   clearTimeout(watch);
-  worker.postMessage({ job: ++job, code: open.text.value });
-}
-function say(text, wrong = false, out = []) {
-  status.textContent = text;
-  status.classList.toggle("wrong", wrong);
-  if (wrong) open.text.setAttribute("aria-invalid", "true"); else open.text.removeAttribute("aria-invalid");
-  $("#lab-out").textContent = out.join("\n");
+  job++;
+  if (frames[lang]) {
+    const r = saved(lang);
+    play({ frames: r.svg ? [] : structuredClone(r.frames ?? [r]), svg: r.svg, said: r.said ? [r.said] : [], saved: true });
+  } else {
+    if (!worker) start();
+    worker.postMessage({ job, code: own && lang === "js" ? own.value : expand(codes.js) });
+  }
 }
 
-const narrow = matchMedia("(max-width: 700px)");
-const plural = (n, word) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "es"}`;
+const count = (n) => `${n.toLocaleString("en")} box${n === 1 ? "" : "es"}`;
 const time = (ms) => (ms < 0.1 ? "under 0.1 ms" : `${ms.toFixed(ms < 10 ? 1 : 0)} ms`);
 /** Points along the curve of an edge whose two bends pull it, from the middle of one box to the middle of the other. */
-function bend(e, nodes) {
+function curve(e, nodes) {
   if (e.bends.length !== 2 || e.sourcePoint) return;
   const middle = (id) => { const n = nodes.get(id); return [n.x + n.width / 2, n.y + n.height / 2]; };
   const p = [middle(e.source), ...e.bends, middle(e.target)];
@@ -70,150 +93,183 @@ function bend(e, nodes) {
   });
 }
 function show(frame, before) {
-  if (frame.style === "SPLINES") { const nodes = new Map(frame.nodes.map((n) => [n.id, n])); for (const e of frame.edges) bend(e, nodes); }
-  if (frame.style === "ORTHOGONAL") ends(frame);
-  if (clean) { stage.next = null; clean = false; }
+  if (!frame.ready) {
+    frame.ready = true;
+    if (frame.style === "SPLINES") { const nodes = new Map(frame.nodes.map((n) => [n.id, n])); for (const e of frame.edges) curve(e, nodes); }
+    if ((frame.style ?? "ORTHOGONAL") === "ORTHOGONAL") ends(frame);
+  }
   const old = before && new Set(before.nodes.map((n) => n.id));
+  shown = frame;
   draw(stage, frame, { down: frame.down, fresh: new Set(old ? frame.nodes.filter((n) => !old.has(n.id)).map((n) => n.id) : []) });
   for (const n of frame.nodes) if (n.name) { const tag = stage.tags.get(n.id); if (tag) tag.textContent = n.name; }
 }
 /** Shows the layouts one after the other, as they would arrive. */
-function play({ frames, said, error }) {
+function play({ frames: list, said = [], error, svg, saved: from }) {
   clearTimeout(timer);
-  $("#again").hidden = frames.length < 2;
-  if (error) { say(error, true, said); return; }
-  if (!frames.length) { say("nothing was laid out. call one of the layout functions.", true, said); return; }
-  const last = frames.length - 1;
-  const pause = Math.max(140, Math.min(900, 9000 / frames.length));
+  // An SVG that the code printed is shown as a picture.
+  const drawn = svg ?? said.find((s) => s.startsWith("<svg"));
+  const out = said.filter((s) => s !== drawn).join("\n");
+  const picture = $("#picture");
+  picture.hidden = !drawn;
+  lab.classList.toggle("drawn", Boolean(drawn));
+  if (drawn) picture.src = `data:image/svg+xml,${encodeURIComponent(drawn)}`;
+  $("#again").hidden = list.length < 2;
+  if (error) { say(error, true, out); return; }
+  if (drawn) { say(`an SVG of ${drawn.length.toLocaleString("en")} letters`, false, out); return; }
+  if (!list.length) { say("nothing was laid out. call one of the layout functions.", true, out); return; }
+  if ($("[name=step]")) { walk(list.at(-1)); return; }
+  const last = list.length - 1;
+  const pause = Math.max(140, Math.min(900, 9000 / list.length));
+  const names = { py: "Python", sh: "the terminal program", c: "the C program", blood: "the Blood program" };
+  const what = (f) => (from ? `${count(f.nodes.length)}, a saved result of ${names[lang]}` : `${count(f.nodes.length)}, laid out in ${time(f.ms)} in your browser`);
   const step = (i) => {
-    const f = frames[i];
-    show(f, i ? frames[i - 1] : null);
-    const what = `${plural(f.nodes.length, "box")}, laid out in ${time(f.ms)}`;
-    say(last ? `step ${i + 1} of ${last + 1}. ${what}` : what, false, i === last ? said : []);
+    show(list[i], i && !from ? list[i - 1] : null);
+    say(last ? `${i + 1} of ${last + 1}: ${what(list[i])}` : what(list[i]), false, i === last ? out : "");
     if (i < last) timer = setTimeout(step, pause, i + 1);
   };
-  // Without motion, only the finished graph.
-  if (calm.matches && last) { show(frames[last]); say(`${last + 1} steps. ${plural(frames[last].nodes.length, "box")}, the last one laid out in ${time(frames[last].ms)}`, false, said); } else step(0);
+  step(calm.matches ? last : 0);
 }
 
-const pairs = (key) => JSON.parse(key.dataset.swap);
-const swap = (code, key) => pairs(key).reduce((text, [a, b]) => text.replace(a, () => b), code);
-const back = (code, key) => pairs(key).reduce((text, [a, b]) => text.replace(b, () => a), code);
-/** Turns a change on or off: in the first code, or in yours once you have typed something. */
-function toggle(r, key) {
-  const on = !r.on.has(key);
-  if (on) {
-    // Two changes to the same place cannot both be on.
-    for (const other of r.on) if (pairs(other).some(([a]) => pairs(key).some(([c]) => a === c))) { r.on.delete(other); if (r.typed) edit(r, back(r.text.value, other)); }
-    // And one that changed the text this one looks for has to go first.
-    if (!r.typed && ![...r.on, key].reduce((code, k) => (k === key && !pairs(k).every(([a]) => code?.includes(a)) ? null : code && swap(code, k)), r.first)) r.on.clear();
-    r.on.add(key);
-  } else r.on.delete(key);
-  edit(r, r.typed ? (on ? swap : back)(r.text.value, key) : [...r.on].reduce(swap, r.first));
+/** How a layout comes to be: the same boxes after each step of the engine. */
+function walk(final) {
+  const words = [
+    "1. boxes and lines, in the order you wrote them.",
+    "2. each box goes one layer after what leads to it.",
+    "3. boxes in a layer trade places, so fewer lines cross.",
+    "4. each box moves close to its neighbors.",
+    "5. lines go through the gaps. done.",
+  ];
+  const down = final.down;
+  const [along, over] = down ? ["y", "x"] : ["x", "y"];
+  const gap = down ? 140 : 62;
+  const place = (order) => {
+    const used = new Map();
+    const spot = new Map();
+    for (const n of order) { const i = used.get(n[along]) ?? 0; used.set(n[along], i + 1); spot.set(n.id, i * gap); }
+    return (n) => ({ ...n, [over]: spot.get(n.id) });
+  };
+  const bare = final.edges.map((e) => ({ ...e, bends: [] }));
+  const at = [
+    final.nodes.map((n, i) => ({ ...n, x: (i % (down ? 2 : 4)) * 170, y: Math.floor(i / (down ? 2 : 4)) * 90 })),
+    final.nodes.map(place(final.nodes)),
+    final.nodes.map(place(final.nodes.toSorted((a, b) => a[over] - b[over]))),
+    final.nodes,
+    final.nodes,
+  ];
+  const go = (i) => {
+    $(`[name=step][value="${i}"]`).checked = true;
+    show({ nodes: at[i], edges: i === 4 ? final.edges : bare, down, style: i === 4 ? final.style : "NONE" });
+    say(words[i]);
+  };
+  const auto = (i) => { go(i); if (i < 4) timer = setTimeout(auto, 1700, i + 1); };
+  for (const input of all("[name=step]")) input.onchange = () => { clearTimeout(timer); go(Number(input.value)); };
+  $("#walk").onclick = () => { clearTimeout(timer); auto(0); };
+  go(Number($("[name=step]:checked").value));
 }
-function edit(r, code) {
-  r.text.value = code;
-  r.paper.innerHTML = `${paint(code, r.first)}\n`;
-  for (const key of r.el.querySelectorAll("[data-swap]")) {
-    const on = r.on.has(key);
-    key.setAttribute("aria-pressed", String(on));
-    // After typing, the place that a key changes may be gone.
-    const free = [...r.on].every((other) => pairs(other).every(([a]) => pairs(key).every(([c]) => a !== c)));
-    key.disabled = r.typed && (on || free) && !pairs(key).every(([a, b]) => (on ? b && code.includes(b) : code.includes(a)));
+
+/** Shows where a box is, and marks its name in the code. */
+function pick(id) {
+  const n = shown.nodes.find((v) => v.id === id);
+  const r = (v) => Math.round(v * 10) / 10;
+  say(`${n.name ?? id} is at x ${r(n.x)}, y ${r(n.y)}. it is ${r(n.width)} by ${r(n.height)}.`, false, $("#said").textContent);
+  if (!window.Highlight || own) return;
+  const ranges = [];
+  const words = document.createTreeWalker($(`#code-${lang}`), NodeFilter.SHOW_TEXT);
+  const name = new RegExp(`(?<![\\w-])${(n.name ?? id).replace(/[^\w ]/g, "\\$&")}(?![\\w-])`, "g");
+  for (let t = words.nextNode(); t; t = words.nextNode()) {
+    for (const m of t.data.matchAll(name)) { const range = new Range(); range.setStart(t, m.index); range.setEnd(t, m.index + m[0].length); ranges.push(range); }
   }
-  r.el.querySelector(".undo").disabled = code === r.first;
+  CSS.highlights.set("here", new Highlight(...ranges));
 }
-/** Turns the code of an example into a field that you can type in. The copy behind it gives the colours and the height. */
-function wake(r) {
-  const pre = r.el.querySelector(".js-code pre");
-  r.paper = pre.querySelector("code");
-  r.text = Object.assign(document.createElement("textarea"), { value: r.first, spellcheck: false, autocapitalize: "off", autocomplete: "off" });
-  r.text.setAttribute("aria-label", `code of ${r.el.querySelector("h2").textContent}`);
-  r.text.setAttribute("aria-describedby", "lab-status");
-  pre.removeAttribute("tabindex");
-  pre.removeAttribute("role");
-  pre.removeAttribute("aria-labelledby");
-  r.paper.setAttribute("aria-hidden", "true");
-  pre.append(r.text);
-  pre.classList.add("live");
-  r.on = new Set();
+
+function speak(to) {
+  lang = to;
+  for (const pre of all(".codes > pre")) pre.hidden = pre.id !== `code-${lang}`;
+  $("#edit").hidden = lang !== "js" || Boolean($("[name=step]"));
+  try { localStorage.setItem("lang", lang); } catch {}
+}
+/** Turns the code into a field that you can type in. A copy behind it gives the colours and the height. */
+function write() {
+  const pre = $("#code-js");
+  const code = expand(codes.js);
+  const known = new Set(code.split("\n"));
+  const escape = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const back = document.createElement("code");
+  back.setAttribute("aria-hidden", "true");
+  const colour = () => {
+    back.innerHTML = `${own.value.split("\n").map((line) => {
+      const html = escape(line).replace(/(\/\/.*)|("(?:[^"\\]|\\.)*")|\b(import|from|await|const|let|for|of|new|return|if|else|function)\b/g, (m, note, string) => (note ? `<s>${m}</s>` : string ? `<b>${m}</b>` : `<i>${m}</i>`));
+      return known.has(line) ? html : `<u>${html}</u>`;
+    }).join("\n")}\n`;
+  };
+  own = Object.assign(document.createElement("textarea"), { value: code, spellcheck: false, autocapitalize: "off" });
+  own.setAttribute("aria-label", "your code");
+  own.setAttribute("aria-describedby", "status");
   let wait = 0;
-  r.text.addEventListener("input", () => { r.typed = true; edit(r, r.text.value); clearTimeout(wait); wait = setTimeout(() => { if (open === r) run(); }, 300); });
-  r.el.addEventListener("click", ({ target }) => {
-    const key = target.closest("[data-swap], .undo");
-    if (!key) return;
-    if (key.matches(".undo")) { r.on.clear(); r.typed = false; edit(r, r.first); } else toggle(r, key);
-    run();
-  });
-  // Long graphs go down on a phone, and wide trees go right.
-  const down = narrow.matches && [...r.el.querySelectorAll("[data-swap]")].find((k) => /^go (down|right)$/.test(k.textContent));
-  if (down) r.on.add(down);
-  edit(r, [...r.on].reduce(swap, r.first));
+  own.addEventListener("input", () => { colour(); clearTimeout(wait); wait = setTimeout(() => { if (own) run(); }, 300); });
+  pre.firstElementChild.hidden = true;
+  pre.append(back, own);
+  pre.classList.add("live");
+  pre.removeAttribute("tabindex");
+  colour();
+  own.focus({ preventScroll: true });
+  $("#edit").hidden = true;
+  paint();
 }
-
-function choose(id, scroll = false) {
-  const r = recipes.get(id);
-  if (!r) return;
-  if (open !== r) {
-    open = r;
-    for (const [name, { el }] of recipes) el.classList.toggle("on", name === id);
-    for (const a of document.querySelectorAll("#recipes a")) { if (a.hash === `#${id}`) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
-    r.el.querySelector(".about").after(lab);
-    if (!r.text) wake(r);
-    clean = true;
-    run();
+function reset() {
+  if (own) {
+    const pre = $("#code-js");
+    pre.firstElementChild.nextElementSibling.remove();
+    own.remove();
+    own = null;
+    pre.firstElementChild.hidden = false;
+    pre.classList.remove("live");
+    pre.tabIndex = 0;
   }
-  if (scroll) r.el.scrollIntoView({ behavior: calm.matches ? "auto" : "smooth", block: "start" });
+  state = { ...first };
+  CSS.highlights?.delete("here");
+  speak(lang);
+  paint();
+  run();
 }
 
-// One language for all examples.
-function speak(lang) {
-  document.documentElement.dataset.lang = lang;
-  for (const input of document.querySelectorAll(".tabs input")) input.checked = input.value === lang;
-}
-document.addEventListener("change", ({ target }) => { if (target.matches(".recipe .tabs input")) speak(target.value); });
+fold();
+if ($("#install")) install();
 
-// Copying: the message is shown next to the button and read out.
-const timers = new WeakMap();
-async function copy(button, get) {
-  const tip = button.nextElementSibling;
-  clearTimeout(timers.get(button));
-  let text = "copied";
-  try { await navigator.clipboard.writeText(await get()); } catch { text = "could not copy"; }
-  tip.textContent = text;
-  timers.set(button, setTimeout(() => { tip.textContent = ""; }, 2000));
-}
-document.addEventListener("click", ({ target }) => {
-  const button = target.closest(".copy");
-  if (button) copy(button, () => { const box = document.getElementById(button.dataset.from); return box.querySelector("textarea")?.value ?? box.textContent; });
+let tip = 0;
+$("#copy").addEventListener("click", async () => {
+  const note = $(".copies .tip");
+  clearTimeout(tip);
+  let words = "copied";
+  try { await navigator.clipboard.writeText(text()); } catch { words = "could not copy"; }
+  note.textContent = words;
+  tip = setTimeout(() => { note.textContent = ""; }, 2000);
 });
-$("#for-agent").addEventListener("click", (e) => copy(e.currentTarget, async () => {
-  const r = await fetch("guide.md");
-  if (!r.ok) throw new Error(r.statusText);
-  return r.text();
-}));
+$(".codes").addEventListener("click", ({ target }) => {
+  const key = target.closest("[data-key]");
+  if (!key) return;
+  state[key.dataset.key] = ((state[key.dataset.key] ?? 0) + 1) % Number(key.dataset.n);
+  paint();
+  run();
+});
+$("#edit").addEventListener("click", write);
+$("#reset").addEventListener("click", reset);
+$("#again").addEventListener("click", run);
+for (const input of all("[name=lang]")) input.addEventListener("change", () => { speak(input.value); run(); });
 
 try {
-  stage = new Stage($("#lab-stage"));
-  start();
-  $("#again").addEventListener("click", run);
-  $("#recipes").addEventListener("click", (e) => {
-    const a = e.target.closest("a");
-    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
-    history.pushState(null, "", a.hash);
-    choose(a.hash.slice(1), narrow.matches);
-  });
-  const here = () => { const id = decodeURIComponent(location.hash.slice(1)); choose(recipes.has(id) ? id : id && open ? open.el.id : "first", recipes.has(id)); };
-  addEventListener("popstate", here);
-  lab.hidden = false;
-  speak("js");
-  here();
+  let want = null;
+  try { want = localStorage.getItem("lang"); } catch {}
+  if (codes[want]) { lang = want; $(`[name=lang][value="${want}"]`).checked = true; }
+  if (codes[lang]) { const keep = want; speak(lang); if (keep && !codes[keep]) try { localStorage.setItem("lang", keep); } catch {} }
+  paint();
+  stage = new Stage(lab, { onpick: pick });
+  run();
   document.documentElement.dataset.ready = "1";
 } catch (e) {
   console.error(e);
-  document.documentElement.classList.remove("js"); // all examples, as plain text
-  $("#problem").textContent = "the graphs on this page could not start. they need WebGL 2 and WebAssembly, which this browser or device does not offer. the code below still works in your project.";
+  lab.hidden = true;
+  $("#problem").textContent = "the graph on this page could not start. it needs WebGL 2 and WebAssembly, which this browser or device does not offer. the code still works in your project.";
   $("#problem").hidden = false;
 }
 drip();

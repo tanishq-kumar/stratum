@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep some boxes first or last - Stratum guide</title>
+<meta name="description" content="Where data comes from belongs at the start. where it ends up belongs at the end, however short the way is.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/pins.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Keep some boxes first or last - Stratum guide">
+<meta property="og:description" content="Where data comes from belongs at the start. where it ends up belongs at the end, however short the way is.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/pins.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/pins.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/pins.html", "headline": "Keep some boxes first or last", "name": "Keep some boxes first or last - Stratum guide", "description": "Where data comes from belongs at the start. where it ends up belongs at the end, however short the way is.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "Keep some boxes first or last", "item": "https://tanishq-kumar.github.io/stratum/guide/pins.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: first and last</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html" aria-current=page>first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">shapes</p>
+    <h1>Keep some boxes first or last</h1>
+    <p class="lead">where data comes from belongs at the start. where it ends up belongs at the end, however short the way is.</p>
+    <p class="try">data on its way to a dashboard. <span>click a red word in the code.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="first and last: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> ends = { <b>"web logs"</b>: <b>"FIRST"</b>, payments: <b>"<button type="button" class="flip" data-key="pay" data-n="2"><span>FIRST</span><span hidden>NONE</span></button>"</b>, dashboard: <b>"LAST"</b>, alerts: <b>"<button type="button" class="flip" data-key="alert" data-n="2"><span>LAST</span><span hidden>NONE</span></button>"</b> };
+
+<i>const</i> names = [<b>"web logs"</b>, <b>"payments"</b>, <b>"clean"</b>, <b>"join"</b>, <b>"score"</b>, <b>"dashboard"</b>, <b>"alerts"</b>];
+<i>const</i> nodes = names.map((id) =&gt; ({
+  id, width: 104, height: 34, layerConstraint: ends[id] ?? <b>"NONE"</b>,
+}));
+<i>const</i> edges = [
+  [<b>"web logs"</b>, <b>"clean"</b>],
+  [<b>"clean"</b>, <b>"join"</b>],
+  [<b>"payments"</b>, <b>"join"</b>],
+  [<b>"join"</b>, <b>"score"</b>],
+  [<b>"score"</b>, <b>"dashboard"</b>],
+  [<b>"clean"</b>, <b>"alerts"</b>],
+].map(([source, target]) =&gt; ({ source, target }));
+
+layout(nodes, edges, {
+  direction: <b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>,
+  layering: <b>"network_simplex"</b>,
+  spacingNodeNode: 24,
+  spacingBetweenLayers: 36,
+});</code></pre>
+<pre class="sample" id="code-py" role="region" aria-label="first and last: python" tabindex="0" hidden><code><i>import</i> stratum
+
+ends = {<b>"web logs"</b>: <b>"FIRST"</b>, <b>"payments"</b>: <b>"<button type="button" class="flip" data-key="pay" data-n="2"><span>FIRST</span><span hidden>NONE</span></button>"</b>, <b>"dashboard"</b>: <b>"LAST"</b>, <b>"alerts"</b>: <b>"<button type="button" class="flip" data-key="alert" data-n="2"><span>LAST</span><span hidden>NONE</span></button>"</b>}
+
+names = [<b>"web logs"</b>, <b>"payments"</b>, <b>"clean"</b>, <b>"join"</b>, <b>"score"</b>, <b>"dashboard"</b>, <b>"alerts"</b>]
+nodes = [
+    {<b>"id"</b>: n, <b>"width"</b>: 104, <b>"height"</b>: 34, <b>"layer_constraint"</b>: ends.get(n, <b>"NONE"</b>)}
+    <i>for</i> n <i>in</i> names
+]
+edges = [
+    {<b>"source"</b>: a, <b>"target"</b>: b}
+    <i>for</i> a, b <i>in</i> [
+        (<b>"web logs"</b>, <b>"clean"</b>),
+        (<b>"clean"</b>, <b>"join"</b>),
+        (<b>"payments"</b>, <b>"join"</b>),
+        (<b>"join"</b>, <b>"score"</b>),
+        (<b>"score"</b>, <b>"dashboard"</b>),
+        (<b>"clean"</b>, <b>"alerts"</b>),
+    ]
+]
+
+result = stratum.layout(
+    nodes,
+    edges,
+    direction=<b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>,
+    layering=<b>"network_simplex"</b>,
+    spacing_node_node=24,
+    spacing_node_between_layers=36,
+)</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="first and last: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <i>let</i> names: Vec&lt;str&gt; = [<b>"web logs"</b>, <b>"payments"</b>, <b>"clean"</b>, <b>"join"</b>, <b>"score"</b>, <b>"dashboard"</b>, <b>"alerts"</b>]
+    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 104.0)
+    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 34.0)
+    <i>let</i> from: Vec&lt;u32&gt; = [0, 2, 1, 3, 4, 2]
+    <i>let</i> to: Vec&lt;u32&gt; = [2, 3, 3, 4, 5, 6]
+    <i>let</i> ends: Vec&lt;u8&gt; = [1, <button type="button" class="flip" data-key="pay" data-n="2"><span>1</span><span hidden>0</span></button>, 0, 0, 0, 2, <button type="button" class="flip" data-key="alert" data-n="2"><span>2</span><span hidden>0</span></button>] <s>// 1 first, 2 last, 0 anywhere</s>
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button>
+    options.layering = 1 <s>// network simplex</s>
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 36.0
+
+    <s>// you own the memory that the answer goes into</s>
+    <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
+    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+
+    <i>let</i> _ = stratum_core.layout_flat_constrained(
+        widths, heights, from, to, ends, options,
+        <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+    )
+
+    <i>for</i> i <i>in</i> 0..names.len() {
+        std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>first and last</h3><p><code>layerConstraint</code> puts a box in the first or the last layer.</p></li><li><h3>when you need it</h3><p>without it, a box goes right after what leads to it. here, alerts would sit in the middle.</p></li><li><h3>only without groups</h3><p>in graphs with groups it is ignored for now.</p></li></ol>
+    
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst ends = { \"web logs\": \"FIRST\", payments: \"\u00abpay:FIRST|NONE\u00bb\", dashboard: \"LAST\", alerts: \"\u00abalert:LAST|NONE\u00bb\" };\n\nconst names = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"];\nconst nodes = names.map((id) => ({\n  id, width: 104, height: 34, layerConstraint: ends[id] ?? \"NONE\",\n}));\nconst edges = [\n  [\"web logs\", \"clean\"],\n  [\"clean\", \"join\"],\n  [\"payments\", \"join\"],\n  [\"join\", \"score\"],\n  [\"score\", \"dashboard\"],\n  [\"clean\", \"alerts\"],\n].map(([source, target]) => ({ source, target }));\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  layering: \"network_simplex\",\n  spacingNodeNode: 24,\n  spacingBetweenLayers: 36,\n});","py":"import stratum\n\nends = {\"web logs\": \"FIRST\", \"payments\": \"\u00abpay:FIRST|NONE\u00bb\", \"dashboard\": \"LAST\", \"alerts\": \"\u00abalert:LAST|NONE\u00bb\"}\n\nnames = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"]\nnodes = [\n    {\"id\": n, \"width\": 104, \"height\": 34, \"layer_constraint\": ends.get(n, \"NONE\")}\n    for n in names\n]\nedges = [\n    {\"source\": a, \"target\": b}\n    for a, b in [\n        (\"web logs\", \"clean\"),\n        (\"clean\", \"join\"),\n        (\"payments\", \"join\"),\n        (\"join\", \"score\"),\n        (\"score\", \"dashboard\"),\n        (\"clean\", \"alerts\"),\n    ]\n]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    layering=\"network_simplex\",\n    spacing_node_node=24,\n    spacing_node_between_layers=36,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"]\n    let widths = Vec.filled<f64>(names.len(), 104.0)\n    let heights = Vec.filled<f64>(names.len(), 34.0)\n    let from: Vec<u32> = [0, 2, 1, 3, 4, 2]\n    let to: Vec<u32> = [2, 3, 3, 4, 5, 6]\n    let ends: Vec<u8> = [1, \u00abpay:1|0\u00bb, 0, 0, 0, 2, \u00abalert:2|0\u00bb] // 1 first, 2 last, 0 anywhere\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb\n    options.layering = 1 // network simplex\n    options.spacing_node_node = 24.0\n    options.spacing_between_layers = 36.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat_constrained(\n        widths, heights, from, to, ends, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="ports.html"><small>before</small>ports</a><a class="on" href="lines.html"><small>next</small>line styles</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>

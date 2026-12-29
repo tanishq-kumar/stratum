@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From C - Stratum guide</title>
+<meta name="description" content="And from every language that can call C: Rust, Go, Zig, Swift. the library and its header are in the same download as the terminal program.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/c.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="From C - Stratum guide">
+<meta property="og:description" content="And from every language that can call C: Rust, Go, Zig, Swift. the library and its header are in the same download as the terminal program.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/c.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/c.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/c.html", "headline": "From C", "name": "From C - Stratum guide", "description": "And from every language that can call C: Rust, Go, Zig, Swift. the library and its header are in the same download as the terminal program.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "From C", "item": "https://tanishq-kumar.github.io/stratum/guide/c.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: c</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html" aria-current=page>c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">other languages</p>
+    <h1>From C</h1>
+    <p class="lead">and from every language that can call C: Rust, Go, Zig, Swift. the library and its header are in the same download as the terminal program.</p>
+    <p class="try">one box that leads to two. <span>click a red word in the code.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="c" checked>c</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-c" role="region" aria-label="c: c" tabindex="0"><code><s>#include</s> <b>&lt;stdio.h&gt;</b>
+<s>#include</s> <b>&lt;stdlib.h&gt;</b>
+<s>#include</s> <b>"stratum.h"</b>
+
+<i>int</i> main(<i>void</i>) {
+    <i>double</i> w[] = {100, 100, 100}, h[] = {40, 40, 40};
+    <i>uint32_t</i> from[] = {0, 0}, to[] = {1, 2};
+    stratum_core_StratumOptions options = {
+        .direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button>, <s>// 0 right, 2 down</s>
+        .crossing_sweeps = 4, .spacing_node_node = 20,
+        .spacing_between_layers = 40, .padding = 12,
+    };
+
+    <s>// ask how much room the lines can need</s>
+    <i>size_t</i> room = stratum_max_bends(3, from, 2, to, 2, 0);
+    <i>double</i> x[3], y[3], *bend_x = malloc(room * 8), *bend_y = malloc(room * 8);
+    <i>uint32_t</i> bend_start[2], bend_len[2];
+
+    stratum_core_StratumBounds size = stratum_layout_flat(
+        w, 3, h, 3, from, 2, to, 2, &amp;options, x, 3, y, 3,
+        bend_start, 2, bend_len, 2, bend_x, room, bend_y, room);
+    <i>if</i> (size.status != 0) <i>return</i> 1;
+
+    <i>for</i> (<i>int</i> i = 0; i &lt; 3; i++) printf(<b>"%d: %g %g\n"</b>, i, x[i], y[i]);
+    free(bend_x);
+    free(bend_y);
+}
+<s>// cc tree.c -I. -L. -lstratum -Wl,-rpath,. -o tree &amp;&amp; ./tree</s></code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>you own the memory</h3><p>you hand in the arrays that the answer goes into. nothing has to be freed by Stratum.</p></li><li><h3>ask for the size</h3><p><code>stratum_max_bends()</code> says how much room the lines can need.</p></li><li><h3>check the status</h3><p><code>size.status</code> is 0 when all went well.</p></li></ol>
+    
+    <script type="application/json" id="data">{"codes":{"c":"#include <stdio.h>\n#include <stdlib.h>\n#include \"stratum.h\"\n\nint main(void) {\n    double w[] = {100, 100, 100}, h[] = {40, 40, 40};\n    uint32_t from[] = {0, 0}, to[] = {1, 2};\n    stratum_core_StratumOptions options = {\n        .direction = \u00abdir:0|2\u00bb, // 0 right, 2 down\n        .crossing_sweeps = 4, .spacing_node_node = 20,\n        .spacing_between_layers = 40, .padding = 12,\n    };\n\n    // ask how much room the lines can need\n    size_t room = stratum_max_bends(3, from, 2, to, 2, 0);\n    double x[3], y[3], *bend_x = malloc(room * 8), *bend_y = malloc(room * 8);\n    uint32_t bend_start[2], bend_len[2];\n\n    stratum_core_StratumBounds size = stratum_layout_flat(\n        w, 3, h, 3, from, 2, to, 2, &options, x, 3, y, 3,\n        bend_start, 2, bend_len, 2, bend_x, room, bend_y, room);\n    if (size.status != 0) return 1;\n\n    for (int i = 0; i < 3; i++) printf(\"%d: %g %g\\n\", i, x[i], y[i]);\n    free(bend_x);\n    free(bend_y);\n}\n// cc tree.c -I. -L. -lstratum -Wl,-rpath,. -o tree && ./tree"},"phone":{},"frames":{"c":{"dir=0":{"nodes":[{"id":"0","name":null,"x":12.0,"y":42.0,"width":100.0,"height":40.0},{"id":"1","name":null,"x":152.0,"y":12.0,"width":100.0,"height":40.0},{"id":"2","name":null,"x":152.0,"y":72.0,"width":100.0,"height":40.0}],"edges":[{"id":"0","source":"0","target":"1","bends":[[124.0,62.0],[124.0,32.0]]},{"id":"1","source":"0","target":"2","bends":[[128.0,62.0],[128.0,92.0]]}],"said":"0: 12 42\n1: 152 12\n2: 152 72"},"dir=1":{"nodes":[{"id":"0","name":null,"x":72.0,"y":12.0,"width":100.0,"height":40.0},{"id":"1","name":null,"x":12.0,"y":92.0,"width":100.0,"height":40.0},{"id":"2","name":null,"x":132.0,"y":92.0,"width":100.0,"height":40.0}],"edges":[{"id":"0","source":"0","target":"1","bends":[[122.0,64.0],[62.0,64.0]]},{"id":"1","source":"0","target":"2","bends":[[122.0,68.0],[182.0,68.0]]}],"said":"0: 72 12\n1: 12 92\n2: 132 92"}}}}</script>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="terminal.html"><small>before</small>terminal</a><a class="on" href="blood.html"><small>next</small>blood</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A tree, from the top down - Stratum guide</title>
+<meta name="description" content="An org chart, a file tree, a family tree. two options turn a correct tree into a tidy one.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/tree.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="A tree, from the top down - Stratum guide">
+<meta property="og:description" content="An org chart, a file tree, a family tree. two options turn a correct tree into a tidy one.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/tree.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/tree.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/tree.html", "headline": "A tree, from the top down", "name": "A tree, from the top down - Stratum guide", "description": "An org chart, a file tree, a family tree. two options turn a correct tree into a tidy one.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "A tree, from the top down", "item": "https://tanishq-kumar.github.io/stratum/guide/tree.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: tree</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html" aria-current=page>tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">shapes</p>
+    <h1>A tree, from the top down</h1>
+    <p class="lead">an org chart, a file tree, a family tree. two options turn a correct tree into a tidy one.</p>
+    <p class="try">the people in a small company. <span>click a red word in the code.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="tree: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> reports = {
+  ceo: [<b>"product"</b>, <b>"tech"</b>, <b>"sales"</b>],
+  product: [<b>"design"</b>, <b>"research"</b>],
+  tech: [<b>"web"</b>, <b>"data"</b>, <b>"infra"</b><span class="more" data-with="boss" hidden>, <b>"research"</b></span><button type="button" class="put" data-key="boss" data-n="2" aria-pressed="false">a second boss</button>],
+  sales: [<b>"europe"</b>, <b>"asia"</b>],
+};
+
+<i>const</i> names = [...new Set(Object.entries(reports).flat(2))];
+<i>const</i> nodes = names.map((id) =&gt; ({ id, width: 96, height: 34 }));
+<i>const</i> edges = Object.entries(reports).flatMap(([boss, team]) =&gt;
+  team.map((person) =&gt; ({ source: boss, target: person })),
+);
+
+layout(nodes, edges, {
+  direction: <b>"<button type="button" class="flip" data-key="dir" data-n="3"><span>DOWN</span><span hidden>RIGHT</span><span hidden>UP</span></button>"</b>,
+  layering: <b>"<button type="button" class="flip" data-key="layers" data-n="2"><span>network_simplex</span><span hidden>longest_path</span></button>"</b>,
+  nodePlacement: <b>"<button type="button" class="flip" data-key="place" data-n="2"><span>brandes_koepf</span><span hidden>simple</span></button>"</b>,
+  edgeRouting: <b>"ORTHOGONAL"</b>,
+  spacingBetweenLayers: 44,
+});</code></pre>
+<pre class="sample" id="code-py" role="region" aria-label="tree: python" tabindex="0" hidden><code><i>import</i> stratum
+
+reports = {
+    <b>"ceo"</b>: [<b>"product"</b>, <b>"tech"</b>, <b>"sales"</b>],
+    <b>"product"</b>: [<b>"design"</b>, <b>"research"</b>],
+    <b>"tech"</b>: [<b>"web"</b>, <b>"data"</b>, <b>"infra"</b><span class="more" data-with="boss" hidden>, <b>"research"</b></span><button type="button" class="put" data-key="boss" data-n="2" aria-pressed="false">a second boss</button>],
+    <b>"sales"</b>: [<b>"europe"</b>, <b>"asia"</b>],
+}
+
+names = list(dict.fromkeys(n <i>for</i> boss, team <i>in</i> reports.items() <i>for</i> n <i>in</i> [boss, *team]))
+nodes = [{<b>"id"</b>: n, <b>"width"</b>: 96, <b>"height"</b>: 34} <i>for</i> n <i>in</i> names]
+edges = [{<b>"source"</b>: boss, <b>"target"</b>: n} <i>for</i> boss, team <i>in</i> reports.items() <i>for</i> n <i>in</i> team]
+
+result = stratum.layout(
+    nodes,
+    edges,
+    direction=<b>"<button type="button" class="flip" data-key="dir" data-n="3"><span>DOWN</span><span hidden>RIGHT</span><span hidden>UP</span></button>"</b>,
+    layering=<b>"<button type="button" class="flip" data-key="layers" data-n="2"><span>network_simplex</span><span hidden>longest_path</span></button>"</b>,
+    node_placement=<b>"<button type="button" class="flip" data-key="place" data-n="2"><span>brandes_koepf</span><span hidden>simple</span></button>"</b>,
+    edge_routing=<b>"ORTHOGONAL"</b>,
+    spacing_node_between_layers=44,
+)</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="tree: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <i>let</i> names: Vec&lt;str&gt; = [<b>"ceo"</b>, <b>"product"</b>, <b>"tech"</b>, <b>"sales"</b>, <b>"design"</b>, <b>"research"</b>, <b>"web"</b>, <b>"data"</b>, <b>"infra"</b>, <b>"europe"</b>, <b>"asia"</b>]
+    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 96.0)
+    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 34.0)
+
+    <i>let</i> from: Vec&lt;u32&gt; = [0, 0, 0, 1, 1, 2, 2, 2, <span class="more" data-with="boss" hidden>2, </span>3, 3]
+    <i>let</i> to: Vec&lt;u32&gt; = [1, 2, 3, 4, 5, 6, 7, 8, <span class="more" data-with="boss" hidden>5, </span><button type="button" class="put" data-key="boss" data-n="2" aria-pressed="false">a second boss</button>9, 10]
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="3"><span>2</span><span hidden>0</span><span hidden>3</span></button> <s>// 0 right, 1 left, 2 down, 3 up</s>
+    options.layering = <button type="button" class="flip" data-key="layers" data-n="2"><span>1</span><span hidden>0</span></button> <s>// network simplex: short lines</s>
+    options.node_placement = <button type="button" class="flip" data-key="place" data-n="2"><span>1</span><span hidden>0</span></button> <s>// brandes koepf: straight lines</s>
+    options.spacing_between_layers = 44.0
+
+    <s>// you own the memory that the answer goes into</s>
+    <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
+    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+
+    <i>let</i> _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+    )
+
+    <i>for</i> i <i>in</i> 0..names.len() {
+        std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>short lines</h3><p><code>network_simplex</code> puts boxes on the layers that keep lines short. it takes a little longer.</p></li><li><h3>straight lines</h3><p><code>brandes_koepf</code> puts a box in the middle of what is below it, so lines bend less.</p></li><li><h3>more than one parent</h3><p>this is not only for trees. if someone has two bosses, add the second line and it still works.</p></li></ol>
+    
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst reports = {\n  ceo: [\"product\", \"tech\", \"sales\"],\n  product: [\"design\", \"research\"],\n  tech: [\"web\", \"data\", \"infra\"\u00ab+boss:a second boss:, \"research\"\u00bb],\n  sales: [\"europe\", \"asia\"],\n};\n\nconst names = [...new Set(Object.entries(reports).flat(2))];\nconst nodes = names.map((id) => ({ id, width: 96, height: 34 }));\nconst edges = Object.entries(reports).flatMap(([boss, team]) =>\n  team.map((person) => ({ source: boss, target: person })),\n);\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:DOWN|RIGHT|UP\u00bb\",\n  layering: \"\u00ablayers:network_simplex|longest_path\u00bb\",\n  nodePlacement: \"\u00abplace:brandes_koepf|simple\u00bb\",\n  edgeRouting: \"ORTHOGONAL\",\n  spacingBetweenLayers: 44,\n});","py":"import stratum\n\nreports = {\n    \"ceo\": [\"product\", \"tech\", \"sales\"],\n    \"product\": [\"design\", \"research\"],\n    \"tech\": [\"web\", \"data\", \"infra\"\u00ab+boss:a second boss:, \"research\"\u00bb],\n    \"sales\": [\"europe\", \"asia\"],\n}\n\nnames = list(dict.fromkeys(n for boss, team in reports.items() for n in [boss, *team]))\nnodes = [{\"id\": n, \"width\": 96, \"height\": 34} for n in names]\nedges = [{\"source\": boss, \"target\": n} for boss, team in reports.items() for n in team]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:DOWN|RIGHT|UP\u00bb\",\n    layering=\"\u00ablayers:network_simplex|longest_path\u00bb\",\n    node_placement=\"\u00abplace:brandes_koepf|simple\u00bb\",\n    edge_routing=\"ORTHOGONAL\",\n    spacing_node_between_layers=44,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"ceo\", \"product\", \"tech\", \"sales\", \"design\", \"research\", \"web\", \"data\", \"infra\", \"europe\", \"asia\"]\n    let widths = Vec.filled<f64>(names.len(), 96.0)\n    let heights = Vec.filled<f64>(names.len(), 34.0)\n\n    let from: Vec<u32> = [0, 0, 0, 1, 1, 2, 2, 2, \u00ab&boss:2, \u00bb3, 3]\n    let to: Vec<u32> = [1, 2, 3, 4, 5, 6, 7, 8, \u00ab+boss:a second boss:5, \u00bb9, 10]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:2|0|3\u00bb // 0 right, 1 left, 2 down, 3 up\n    options.layering = \u00ablayers:1|0\u00bb // network simplex: short lines\n    options.node_placement = \u00abplace:1|0\u00bb // brandes koepf: straight lines\n    options.spacing_between_layers = 44.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="space.html"><small>before</small>direction and space</a><a class="on" href="labels.html"><small>next</small>labels and loops</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>

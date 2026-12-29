@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start here - Stratum guide</title>
+<meta name="description" content="You have boxes and lines between them. Stratum tells you where each box goes, and which way each line takes. you draw them however you like.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Start here - Stratum guide">
+<meta property="og:description" content="You have boxes and lines between them. Stratum tells you where each box goes, and which way each line takes. you draw them however you like.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/#page", "url": "https://tanishq-kumar.github.io/stratum/guide/", "headline": "Start here", "name": "Start here - Stratum guide", "description": "You have boxes and lines between them. Stratum tells you where each box goes, and which way each line takes. you draw them however you like.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "Start here", "item": "https://tanishq-kumar.github.io/stratum/guide/"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: start here</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html" aria-current=page>start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">guide</p>
+    <h1>Start here</h1>
+    <p class="lead">you have boxes and lines between them. Stratum tells you where each box goes, and which way each line takes. you draw them however you like.</p>
+    <fieldset class="tabs"><legend class="unseen">Install with</legend><label><input type="radio" name="install" value="npm install stratum-layout" checked>js</label><label><input type="radio" name="install" value="pip install strtm">python</label><label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.2 --path packages/stratum_core --caps Scheduler">blood</label><label><input type="radio" name="install" value="Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first.">agent</label></fieldset>
+    <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
+    <p class="try">a sign-up flow. <span>click a red word in the code.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label><label><input type="radio" name="lang" value="py">python</label><label><input type="radio" name="lang" value="blood">blood</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="start here: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> box = (id) =&gt; ({ id, width: 120, height: 36 });
+
+<i>const</i> nodes = [
+  box(<b>"visit"</b>),
+  box(<b>"sign up"</b>),
+  box(<b>"confirm"</b>),
+  box(<b>"log in"</b>),
+  box(<b>"welcome"</b>),<span class="more" data-with="step" hidden>
+  box(<b>"first project"</b>),</span><button type="button" class="put" data-key="step" data-n="2" aria-pressed="false">a step</button>
+];
+<i>const</i> edges = [
+  { source: <b>"visit"</b>, target: <b>"sign up"</b> },
+  { source: <b>"visit"</b>, target: <b>"log in"</b> },
+  { source: <b>"sign up"</b>, target: <b>"confirm"</b> },
+  { source: <b>"confirm"</b>, target: <b>"welcome"</b> },
+  { source: <b>"log in"</b>, target: <b>"welcome"</b> },<span class="more" data-with="step" hidden>
+  { source: <b>"welcome"</b>, target: <b>"first project"</b> },</span>
+];
+
+<i>const</i> result = layout(nodes, edges, {
+  direction: <b>"<button type="button" class="flip" data-key="dir" data-n="4"><span>RIGHT</span><span hidden>DOWN</span><span hidden>LEFT</span><span hidden>UP</span></button>"</b>,
+  spacingNodeNode: 24,
+  spacingBetweenLayers: <button type="button" class="flip" data-key="gap" data-n="2"><span>40</span><span hidden>90</span></button>,
+});
+
+<i>const</i> { id, x, y } = result.nodes[1];
+console.log(id, <b>"goes to"</b>, x, y);</code></pre>
+<pre class="sample" id="code-py" role="region" aria-label="start here: python" tabindex="0" hidden><code><i>import</i> stratum
+
+names = [<b>"visit"</b>, <b>"sign up"</b>, <b>"confirm"</b>, <b>"log in"</b>, <b>"welcome"</b><span class="more" data-with="step" hidden>, <b>"first project"</b></span><button type="button" class="put" data-key="step" data-n="2" aria-pressed="false">a step</button>]
+nodes = [{<b>"id"</b>: n, <b>"width"</b>: 120, <b>"height"</b>: 36} <i>for</i> n <i>in</i> names]
+edges = [
+    {<b>"source"</b>: <b>"visit"</b>, <b>"target"</b>: <b>"sign up"</b>},
+    {<b>"source"</b>: <b>"visit"</b>, <b>"target"</b>: <b>"log in"</b>},
+    {<b>"source"</b>: <b>"sign up"</b>, <b>"target"</b>: <b>"confirm"</b>},
+    {<b>"source"</b>: <b>"confirm"</b>, <b>"target"</b>: <b>"welcome"</b>},
+    {<b>"source"</b>: <b>"log in"</b>, <b>"target"</b>: <b>"welcome"</b>},<span class="more" data-with="step" hidden>
+    {<b>"source"</b>: <b>"welcome"</b>, <b>"target"</b>: <b>"first project"</b>},</span>
+]
+
+result = stratum.layout(
+    nodes,
+    edges,
+    direction=<b>"<button type="button" class="flip" data-key="dir" data-n="4"><span>RIGHT</span><span hidden>DOWN</span><span hidden>LEFT</span><span hidden>UP</span></button>"</b>,
+    spacing_node_node=24,
+    spacing_node_between_layers=<button type="button" class="flip" data-key="gap" data-n="2"><span>40</span><span hidden>90</span></button>,
+)
+
+<i>for</i> n <i>in</i> result[<b>"nodes"</b>]:
+    print(n[<b>"id"</b>], n[<b>"x"</b>], n[<b>"y"</b>])</code></pre>
+<pre class="sample" id="code-blood" role="region" aria-label="start here: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
+    <i>let</i> names: Vec&lt;str&gt; = [<b>"visit"</b>, <b>"sign up"</b>, <b>"confirm"</b>, <b>"log in"</b>, <b>"welcome"</b><span class="more" data-with="step" hidden>, <b>"first project"</b></span><button type="button" class="put" data-key="step" data-n="2" aria-pressed="false">a step</button>]
+    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 120.0)
+    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 36.0)
+
+    <s>// a line is the numbers of its two boxes: 0 to 1 is visit to sign up</s>
+    <i>let</i> from: Vec&lt;u32&gt; = [0, 0, 1, 2, 3<span class="more" data-with="step" hidden>, 4</span>]
+    <i>let</i> to: Vec&lt;u32&gt; = [1, 3, 2, 4, 4<span class="more" data-with="step" hidden>, 5</span>]
+
+    <i>let</i> options = stratum_core.default_options()
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="4"><span>0</span><span hidden>2</span><span hidden>1</span><span hidden>3</span></button> <s>// 0 right, 1 left, 2 down, 3 up</s>
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = <button type="button" class="flip" data-key="gap" data-n="2"><span>40.0</span><span hidden>90.0</span></button>
+
+    <s>// you own the memory that the answer goes into</s>
+    <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
+    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
+    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
+    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+
+    <i>let</i> _ = stratum_core.layout_flat(
+        widths, heights, from, to, options,
+        <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+    )
+
+    <i>for</i> i <i>in</i> 0..names.len() {
+        std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
+    }
+}</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>make boxes</h3><p>every box needs an <code>id</code> and its size in pixels. use the size you really draw, or boxes will overlap.</p></li><li><h3>say what leads where</h3><p>a line has a <code>source</code> and a <code>target</code>: the ids of its two boxes. the direction matters, because the graph flows that way.</p></li><li><h3>get places back</h3><p><code>x</code> and <code>y</code> are the top left corner of a box. each line comes back with <code>bends</code>, the corners to draw it through.</p></li><li><h3>start the engine once</h3><p>in JavaScript, <code>await initStratum()</code> loads it. after that, a layout is a normal call that returns right away. Python and Blood do not need it.</p></li></ol>
+    <h2>What are you building?</h2><ul class="picks"><li><a class="row" href="groups.html"><span>a system with parts inside parts</span><small>groups</small></a></li><li><a class="row" href="ports.html"><span>a node editor with sockets</span><small>ports</small></a></li><li><a class="row" href="agent.html"><span>a graph that grows live</span><small>an AI agent at work</small></a></li><li><a class="row" href="react-flow.html"><span>a React Flow app</span><small>react flow</small></a></li><li><a class="row" href="tree.html"><span>an org chart or a file tree</span><small>tree</small></a></li><li><a class="row" href="svg.html"><span>a picture for a README</span><small>draw an svg</small></a></li><li><a class="row" href="pytorch.html"><span>a view of a machine learning model</span><small>pytorch</small></a></li><li><a class="row" href="terminal.html"><span>a script, without any code</span><small>terminal</small></a></li></ul>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst box = (id) => ({ id, width: 120, height: 36 });\n\nconst nodes = [\n  box(\"visit\"),\n  box(\"sign up\"),\n  box(\"confirm\"),\n  box(\"log in\"),\n  box(\"welcome\"),\u00ab+step:a step:\n  box(\"first project\"),\u00bb\n];\nconst edges = [\n  { source: \"visit\", target: \"sign up\" },\n  { source: \"visit\", target: \"log in\" },\n  { source: \"sign up\", target: \"confirm\" },\n  { source: \"confirm\", target: \"welcome\" },\n  { source: \"log in\", target: \"welcome\" },\u00ab&step:\n  { source: \"welcome\", target: \"first project\" },\u00bb\n];\n\nconst result = layout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN|LEFT|UP\u00bb\",\n  spacingNodeNode: 24,\n  spacingBetweenLayers: \u00abgap:40|90\u00bb,\n});\n\nconst { id, x, y } = result.nodes[1];\nconsole.log(id, \"goes to\", x, y);","py":"import stratum\n\nnames = [\"visit\", \"sign up\", \"confirm\", \"log in\", \"welcome\"\u00ab+step:a step:, \"first project\"\u00bb]\nnodes = [{\"id\": n, \"width\": 120, \"height\": 36} for n in names]\nedges = [\n    {\"source\": \"visit\", \"target\": \"sign up\"},\n    {\"source\": \"visit\", \"target\": \"log in\"},\n    {\"source\": \"sign up\", \"target\": \"confirm\"},\n    {\"source\": \"confirm\", \"target\": \"welcome\"},\n    {\"source\": \"log in\", \"target\": \"welcome\"},\u00ab&step:\n    {\"source\": \"welcome\", \"target\": \"first project\"},\u00bb\n]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN|LEFT|UP\u00bb\",\n    spacing_node_node=24,\n    spacing_node_between_layers=\u00abgap:40|90\u00bb,\n)\n\nfor n in result[\"nodes\"]:\n    print(n[\"id\"], n[\"x\"], n[\"y\"])","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"visit\", \"sign up\", \"confirm\", \"log in\", \"welcome\"\u00ab+step:a step:, \"first project\"\u00bb]\n    let widths = Vec.filled<f64>(names.len(), 120.0)\n    let heights = Vec.filled<f64>(names.len(), 36.0)\n\n    // a line is the numbers of its two boxes: 0 to 1 is visit to sign up\n    let from: Vec<u32> = [0, 0, 1, 2, 3\u00ab&step:, 4\u00bb]\n    let to: Vec<u32> = [1, 3, 2, 4, 4\u00ab&step:, 5\u00bb]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2|1|3\u00bb // 0 right, 1 left, 2 down, 3 up\n    options.spacing_node_node = 24.0\n    options.spacing_between_layers = \u00abgap:40.0|90.0\u00bb\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <nav class="turn" aria-label="Next and previous page"><span></span><a class="on" href="how.html"><small>next</small>how it thinks</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>

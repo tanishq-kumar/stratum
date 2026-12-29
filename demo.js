@@ -1,7 +1,7 @@
 import { initStratum, layout, layoutCompound } from "./packages/js/src/index.mjs";
 import { cutEdges, swapped } from "./geometry.js";
 import { playground } from "./playground.js";
-import { bleed } from "./github.js";
+import { install } from "./install.js";
 import { drip } from "./logo.js";
 import { Stage } from "./stage.js";
 
@@ -202,21 +202,7 @@ async function wires() {
   await draw();
 }
 
-// The install line.
-function install() {
-  const line = $("#install");
-  const pick = () => { line.firstElementChild.textContent = $("[name=install]:checked").value; };
-  for (const input of document.querySelectorAll("[name=install]")) input.addEventListener("change", pick);
-  line.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(line.firstElementChild.textContent); } catch { return; }
-    line.lastElementChild.textContent = "copied";
-    setTimeout(() => { line.lastElementChild.textContent = "copy"; }, 1400);
-  });
-  pick();
-}
-
 install();
-bleed($(".bleeds")).catch(console.error); // without it, the link stays text
 try {
   await initStratum({ variant: "fast" });
   memory();

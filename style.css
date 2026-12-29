@@ -195,11 +195,18 @@ textarea {
   &::-moz-range-track { background: none; }
   &:disabled { cursor: default; &::-webkit-slider-thumb { opacity: 0; } &::-moz-range-thumb { opacity: 0; } }
 }
-/* The link to GitHub is text until its liquid is drawn. */
-.bleeds {
-  display: block; margin: -4px 0 -10px -6px; & canvas { display: none; width: 165px; height: 50px; image-rendering: pixelated; } & span { margin-left: 6px; }
-  &.wet { & canvas { display: block; } & span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* Small links with an icon as tall as the text. A drop falls when you point at one. */
+.links { display: flex; flex-wrap: wrap; gap: 4px 3.5ch; padding: 0; list-style: none; & a { display: flex; align-items: center; gap: 1ch; min-height: 32px; color: var(--soft); &:hover { color: var(--ink); } } }
+.mini {
+  position: relative; flex: none; width: 16px; height: 16px; background: url(mini.png); image-rendering: pixelated;
+  &.branch { background-position: -16px 0; } &.graph { background-position: -32px 0; }
+  &::after { content: ""; position: absolute; left: 6px; top: 14px; width: 4px; height: 5px; border-radius: 50% 50% 50% 50% / 70% 70% 40% 40%; background: var(--red); opacity: 0; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :is(a:hover, a:focus-visible) > .mini::after { animation: fall 0.9s ease-in infinite; }
+  @view-transition { navigation: auto; }
+}
+@keyframes fall { 0% { opacity: 1; translate: 0 -3px; scale: 0.4; } 30% { opacity: 1; translate: 0 0; scale: 1; } 100% { opacity: 0; translate: 0 16px; } }
 .uses { display: grid; gap: 1.2em; align-content: start; & h3 { font: inherit; color: var(--ink); } & > p { max-width: 68ch; color: var(--dim); } & .note { margin-top: 0; } & ul { padding: 0; list-style: none; color: var(--dim); } & li { padding-left: 2ch; text-indent: -2ch; &::before { content: "- "; color: var(--faint); } } }
 .sample { margin: 0; padding: 16px 22px; background: var(--panel); & i { font-style: normal; color: var(--hot); } & b { font-weight: inherit; color: var(--str); } & s { text-decoration: none; color: var(--faint); } }
 .fit { display: grid; grid-template-columns: 1fr 1fr; gap: 24px clamp(28px, 4vw, 56px); margin-top: 1em; & h3 { margin-bottom: 0.4em; } }
@@ -213,33 +220,42 @@ textarea {
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
 .stage#agent { height: 340px; } #pull { height: 220px; } #pipeline { height: 340px; }
 
-/* The guide: one graph, and the code of the example that is open. */
-.js .recipe:not(.on), .js[data-lang="js"] .py-code, .js[data-lang="py"] .recipe :is(.js-code, .tries), html:not(.js) :is(.recipe .head, .copies, #for-agent) { display: none; }
-.guide .body { min-width: 0; } .guide .uses { grid-template-columns: minmax(0, 1fr); }
-.for-agents { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 0.8em; }
-.tip { color: var(--hot); font-size: 14px; &:empty { margin-left: -16px; } }
-.recipe { scroll-margin-top: 16px; & + & { margin-top: 3em; } .js & + & { margin-top: 0; } & .about p { max-width: 68ch; margin-top: 0.4em; color: var(--dim); } & .head { margin: 1.2em 0 0.9em; align-items: center; } }
-#recipes { display: block; align-self: start; position: sticky; top: 24px; & ul { padding: 0; list-style: none; } & > ul { display: grid; gap: 1em; } & span { color: var(--faint); font-size: 14px; } & a { display: block; padding: 2px 0 2px 2ch; color: var(--soft); &:hover { color: var(--ink); } } & [aria-current] { color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 var(--red); } }
-#lab-stage { height: 330px; margin: 1em 0 0.6em; }
-.says-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 24px; min-height: 36px; color: var(--dim); & .wrong { color: var(--hot); } }
-#lab-out { margin: 0; color: var(--faint); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; &:not(:empty)::before { content: "printed: "; } }
-.tries { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; & .key[aria-pressed="true"] { background: var(--red) var(--p-blood) center / 8px 40px repeat-x; border-color: transparent; background-origin: border-box; image-rendering: pixelated; color: var(--ground); font-weight: 700; } }
-.undo { display: flex; align-items: center; gap: 9px; min-height: 36px; margin-left: 8px; padding: 0; border: 0; background: none; color: var(--soft); &:hover { color: var(--ink); } &:disabled { color: var(--off); cursor: default; & i { filter: var(--faded); } } }
-.codes { position: relative; }
-.copies { position: absolute; right: 10px; top: 8px; display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; & .tip { padding: 0 0.6ch; background: var(--panel); &:empty { display: none; } } }
-.copy { min-width: 44px; min-height: 28px; padding: 0 8px; border: 0; background: var(--panel); color: var(--faint); &:hover { color: var(--ink); } }
-.guide .rail h2 { text-transform: uppercase; }
-.guide .sample, .guide textarea { font-variant-ligatures: none; }
-.guide .sample { padding-right: 76px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; & u { text-decoration: none; background: var(--tint); box-shadow: 0 0 0 2px var(--tint); } }
-.live {
-  position: relative; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden;
-  & textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; font: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; tab-size: 2; }
+/* The guide: chapters on the left, one lesson on the right. */
+.book { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 72px); padding-bottom: clamp(56px, 7vw, 96px); }
+.chapters {
+  align-self: start; position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  & summary { display: none; } & nav { display: block; } & ul { padding: 0; list-style: none; } & nav > ul { display: grid; gap: 1.1em; } & span { color: var(--faint); font-size: 14px; }
+  & a { display: block; padding: 2px 0 2px 2ch; border-left: 1px solid var(--line); color: var(--dim); line-height: 1.5; &:hover { color: var(--ink); } &[aria-current] { color: var(--ink); font-weight: 700; border-color: transparent; box-shadow: inset 3px 0 var(--red); } }
 }
-.snip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7em; & + & { margin-top: 1.6em; } & > p { max-width: 68ch; color: var(--dim); } }
-.shot { & img { display: block; max-width: 100%; height: auto; } :root:not([data-theme="light"]) & .still, [data-theme="light"] & .drip { display: none; } }
+#lesson {
+  max-width: 900px;
+  & h1 { padding: 0; font-size: 1.7em; } & .where { color: var(--hot); font-size: 14px; } & .lead { margin-top: 0.5em; color: var(--dim); } & h2 { margin: 2.6em 0 0.8em; }
+  & > .try { margin-top: 2em; } & > .tabs { margin-top: 1.6em; } & .command { margin-top: 14px; } & .head { margin: 1.6em 0 0.8em; align-items: center; }
+  & a:not([class]) { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+}
+/* The graph stays in view while you click through the code. */
+#lab { position: sticky; top: 0; z-index: 2; height: 340px; margin: 1em 0 0.6em; background: var(--ground); &.drawn :is(canvas, .labels, .notes) { visibility: hidden; } & img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } }
+.told { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 24px; min-height: 36px; color: var(--dim); & .wrong { color: var(--hot); } }
+#said { margin: 0; color: var(--faint); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; &:not(:empty)::before { content: "it printed\A"; color: var(--hot); } }
+.codes { position: relative; & .sample { padding: 20px 76px 20px 22px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; tab-size: 2; } & .sample, & textarea { font-variant-ligatures: none; } & u { text-decoration: none; background: var(--tint); box-shadow: 0 0 0 2px var(--tint); } }
+/* The red words. A click changes the code, and the graph. */
+.flip, .put { position: relative; z-index: 0; padding: 0 0.4ch; border: 0; background: none; font: inherit; cursor: pointer; &:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; } }
+.flip {
+  color: var(--ground); font-weight: 700;
+  &::before { content: ""; position: absolute; z-index: -1; inset: 1px 0; border-radius: 2px; background: var(--red); filter: url(#ink); } &:hover::before { background: #f23652; } &:active { translate: 0 1px; }
+  & .gone { text-decoration: line-through; opacity: 0.7; }
+}
+.put { margin-left: 1ch; color: var(--hot); border-bottom: 1px dashed currentColor; &::before { content: "+ "; } &[aria-pressed="true"]::before { content: "\2212 "; } &:hover { color: var(--ink); } }
+.more { background: var(--tint); }
+::highlight(here) { background: var(--red); color: var(--ground); }
+.copies { position: absolute; right: 10px; top: 14px; display: flex; flex-direction: row-reverse; align-items: center; gap: 10px; & .tip { padding: 0 0.6ch; background: var(--panel); color: var(--hot); font-size: 14px; &:empty { display: none; } } & button { min-width: 44px; min-height: 28px; padding: 0 8px; border: 0; background: var(--panel); color: var(--faint); &:hover { color: var(--ink); } } }
+.live { position: relative; overflow: hidden; & textarea { position: absolute; inset: 0; width: 100%; height: 100%; padding: inherit; border: 0; font: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; tab-size: 2; } }
+.points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.6em clamp(28px, 4vw, 48px); padding: 0; list-style: none; & h3 { font: inherit; color: var(--ink); } & p { margin-top: 0.2em; color: var(--dim); } & code { font: inherit; color: var(--text); overflow-wrap: anywhere; } }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 8px; padding: 0; list-style: none; & .row { text-decoration: none; & small { flex: none; color: var(--hot); } } }
+.turn { justify-content: space-between; margin-top: 4em; padding-top: 1.4em; border-top: 1px solid var(--line); & a { display: grid; color: var(--text); &:hover { color: var(--hot); } } & small { color: var(--faint); font-size: 14px; } & .on { text-align: right; } }
 .wide { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--dim); & code { font: inherit; color: var(--text); } & th, & td { padding: 7px 18px 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; } & thead th { border: 0; color: var(--faint); } }
-dl { display: grid; gap: 0.3em; & dt { color: var(--text); } & dd { margin: 0 0 1em; color: var(--dim); max-width: 76ch; } }
+dl { display: grid; gap: 0.3em; margin-top: 2em; & dt { color: var(--text); } & dd { margin: 0 0 1.2em; color: var(--dim); max-width: 76ch; } }
 
 footer {
   display: grid; justify-items: center; gap: 14px; padding: clamp(8px, 2vw, 32px) 0 40px; color: var(--faint); font-size: 14px; text-align: center;
@@ -262,9 +278,10 @@ footer {
   footer li:nth-child(2)::before { display: none; }
   .band { grid-template-columns: minmax(0, 1fr); }
   nav { flex-wrap: wrap; gap: 4px 12px; font-size: 14px; }
-  #recipes { position: static; & > ul { gap: 0.6em; } & ul ul { display: flex; flex-wrap: wrap; gap: 2px 16px; } & a { padding: 4px 0; } & [aria-current] { box-shadow: inset 0 -3px var(--red); } }
-  #lab-stage { height: 360px; }
-  .guide .sample { padding: 44px 14px 14px; }
+  .book { grid-template-columns: minmax(0, 1fr); }
+  .chapters { position: static; max-height: none; margin-bottom: 32px; border: 1px solid var(--line); border-radius: 2px; & summary { display: block; padding: 10px 14px; cursor: pointer; &::before { content: "\25B8"; color: var(--red); margin-right: 1ch; } } &[open] summary::before { content: "\25BE"; } & nav { padding: 4px 14px 16px; } & a { padding-block: 5px; } }
+  #lab { height: 340px; }
+  .codes .sample { padding: 48px 14px 16px; }
   /* Tables become lists: one block for each row. */
   table, tbody, tr, th, td { display: block; } thead { display: none; } tr { padding: 8px 0; border-top: 1px solid var(--line); } tbody :is(th, td) { padding: 1px 0; border: 0; } td::before { content: attr(data-name) ": "; color: var(--faint); }
   .stage#agent, #pipeline { height: 460px; } #pull { height: 380px; }

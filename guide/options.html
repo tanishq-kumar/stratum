@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every option - Stratum guide</title>
+<meta name="description" content="All options of Stratum in JavaScript and Python, what goes on a box and a line, and what comes back.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/options.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Every option - Stratum guide">
+<meta property="og:description" content="All options of Stratum in JavaScript and Python, what goes on a box and a line, and what comes back.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/options.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<script type="module">import { drip } from "../logo.js"; import { fold } from "../install.js"; fold(); drip();</script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/options.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/options.html", "headline": "Every option", "name": "Every option - Stratum guide", "description": "All options of Stratum in JavaScript and Python, what goes on a box and a line, and what comes back.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "Every option", "item": "https://tanishq-kumar.github.io/stratum/guide/options.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: every option</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html" aria-current=page>every option</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">look it up</p>
+    <h1>Every option</h1>
+    <p class="lead">JavaScript and Python have the same options. only the spelling is different.</p>
+    <h2>Options</h2>
+    <div class="wide"><table><thead><tr><th scope="col">javascript</th><th scope="col">python</th><th scope="col">values</th><th scope="col">default</th><th scope="col">what it does</th></tr></thead><tbody><tr><th scope="row"><code>direction</code></th><td data-name="python"><code>direction</code></td><td data-name="values">RIGHT, LEFT, DOWN, UP</td><td data-name="default">RIGHT</td><td data-name="what it does">where the graph flows to. <a href="space.html">see it</a></td></tr>
+<tr><th scope="row"><code>spacingNodeNode</code></th><td data-name="python"><code>spacing_node_node</code></td><td data-name="values">pixels</td><td data-name="default">20</td><td data-name="what it does">space between boxes in one layer. <a href="space.html">see it</a></td></tr>
+<tr><th scope="row"><code>spacingBetweenLayers</code></th><td data-name="python"><code>spacing_node_between_layers</code></td><td data-name="values">pixels</td><td data-name="default">20</td><td data-name="what it does">space between layers. labels can make it bigger. <a href="space.html">see it</a></td></tr>
+<tr><th scope="row"><code>padding</code></th><td data-name="python"><code>padding</code></td><td data-name="values">pixels</td><td data-name="default">12</td><td data-name="what it does">space around the whole graph. <a href="space.html">see it</a></td></tr>
+<tr><th scope="row"><code>layering</code></th><td data-name="python"><code>layering</code></td><td data-name="values">longest_path, network_simplex</td><td data-name="default">longest_path</td><td data-name="what it does">network_simplex keeps lines short, and takes longer. <a href="tree.html">see it</a></td></tr>
+<tr><th scope="row"><code>nodePlacement</code></th><td data-name="python"><code>node_placement</code></td><td data-name="values">simple, brandes_koepf</td><td data-name="default">simple</td><td data-name="what it does">brandes_koepf gives straighter lines. <a href="tree.html">see it</a></td></tr>
+<tr><th scope="row"><code>edgeRouting</code></th><td data-name="python"><code>edge_routing</code></td><td data-name="values">ORTHOGONAL, POLYLINE, SPLINES</td><td data-name="default">ORTHOGONAL</td><td data-name="what it does">corners, straight lines or curves. <a href="lines.html">see it</a></td></tr>
+<tr><th scope="row"><code>previous</code></th><td data-name="python"><code>previous</code></td><td data-name="values">the last result</td><td data-name="default">none</td><td data-name="what it does">keeps the order of boxes after an edit. only without groups. <a href="agent.html">see it</a></td></tr>
+<tr><th scope="row"><code>groupPadding</code></th><td data-name="python"><code>group_padding</code></td><td data-name="values">pixels</td><td data-name="default">24</td><td data-name="what it does">space inside a group. <a href="groups.html">see it</a></td></tr>
+<tr><th scope="row"><code>groupHeaderHeight</code></th><td data-name="python"><code>group_header_height</code></td><td data-name="values">pixels</td><td data-name="default">28</td><td data-name="what it does">room for the name of a group. <a href="groups.html">see it</a></td></tr></tbody></table></div>
+    <h2>On a box</h2>
+    <div class="wide"><table><thead><tr><th scope="col">javascript</th><th scope="col">python</th><th scope="col">what it is</th></tr></thead><tbody><tr><th scope="row"><code>id</code></th><td data-name="python"><code>id</code></td><td data-name="what it is">the name you use in edges</td></tr>
+<tr><th scope="row"><code>width, height</code></th><td data-name="python"><code>width, height</code></td><td data-name="what it is">the size of the box, in pixels</td></tr>
+<tr><th scope="row"><code>parentId</code></th><td data-name="python"><code>parent_id</code></td><td data-name="what it is">the group it is in. for layoutCompound() and reactFlow()</td></tr>
+<tr><th scope="row"><code>layerConstraint</code></th><td data-name="python"><code>layer_constraint</code></td><td data-name="what it is">FIRST, LAST or NONE. only without groups</td></tr>
+<tr><th scope="row"><code>ports</code></th><td data-name="python"><code>ports</code></td><td data-name="what it is">a list of { id, side, offset }. side is NORTH, SOUTH, EAST or WEST</td></tr></tbody></table></div>
+    <h2>On a line</h2>
+    <div class="wide"><table><thead><tr><th scope="col">javascript</th><th scope="col">python</th><th scope="col">what it is</th></tr></thead><tbody><tr><th scope="row"><code>source, target</code></th><td data-name="python"><code>source, target</code></td><td data-name="what it is">the ids of its two boxes</td></tr>
+<tr><th scope="row"><code>label</code></th><td data-name="python"><code>label</code></td><td data-name="what it is">text that gets its own room</td></tr>
+<tr><th scope="row"><code>sourcePort, targetPort</code></th><td data-name="python"><code>source_port, target_port</code></td><td data-name="what it is">the ids of the ports it uses</td></tr></tbody></table></div>
+    <h2>What you get back</h2>
+    <div class="wide"><table><thead><tr><th scope="col">javascript</th><th scope="col">python</th><th scope="col">what it is</th></tr></thead><tbody><tr><th scope="row"><code>nodes[].x, y</code></th><td data-name="python"><code>nodes[]["x"], ["y"]</code></td><td data-name="what it is">the top left corner of the box</td></tr>
+<tr><th scope="row"><code>edges[].bends</code></th><td data-name="python"><code>edges[]["bends"]</code></td><td data-name="what it is">the corners of the line, as [x, y]</td></tr>
+<tr><th scope="row"><code>edges[].sourcePoint, targetPoint</code></th><td data-name="python"><code>edges[]["source_point"], ["target_point"]</code></td><td data-name="what it is">where the line starts and ends. there with ports, or with corners in groups</td></tr>
+<tr><th scope="row"><code>edges[].labelPosition</code></th><td data-name="python"><code>edges[]["label_position"]</code></td><td data-name="what it is">the box for the label, with its center in cx and cy</td></tr>
+<tr><th scope="row"><code>width, height</code></th><td data-name="python"><code>result["width"], ["height"]</code></td><td data-name="what it is">the size of the whole graph</td></tr></tbody></table></div>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="blood.html"><small>before</small>blood</a><a class="on" href="problems.html"><small>next</small>when it goes wrong</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li></ul>
+</footer>
+</body>
+</html>
