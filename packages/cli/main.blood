@@ -59,29 +59,6 @@ pub struct OutputGraph {
 priv const MAX_STDIN_BYTES: u64 = 67108864u64 // 64 MiB cap against stdin OOM DoS
 priv const MAX_BENCH_NODES: u64 = 500000u64   // 500k node cap for built-in bench
 
-priv fn xml_escape(s: str) -> str fails { std.Malformed } {
-    let out = std.bytes.Bytes.new()
-    let i: u64 = 0u64
-    while i < s.len() {
-        let ch = s.byte(i)
-        if ch == 38u8 {
-            out.push_str("&amp;")
-        } else if ch == 60u8 {
-            out.push_str("&lt;")
-        } else if ch == 62u8 {
-            out.push_str("&gt;")
-        } else if ch == 34u8 {
-            out.push_str("&quot;")
-        } else if ch == 39u8 {
-            out.push_str("&#39;")
-        } else {
-            out.push_byte(ch)
-        }
-        i = i + 1u64
-    }
-    out.view_of().to_str()?
-}
-
 priv fn fmt1(v: f64) -> str {
     let neg = v < 0.0
     let mag = if neg { -v } else { v }
@@ -268,55 +245,29 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     }
 }
 
-pub fn render_svg_blood(out: OutputGraph, edge_routing: u32 = 0) -> str fails { std.Malformed } {
-    let pad = 16.0
-    let w = if out.width + pad * 2.0 > 64.0 { out.width + pad * 2.0 } else { 64.0 }
-    let h = if out.height + pad * 2.0 > 64.0 { out.height + pad * 2.0 } else { 64.0 }
-    let sw = fmt1(w)
-    let sh = fmt1(h)
-    let buf = std.bytes.Bytes.new()
-    buf.push_str("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$sw\" height=\"$sh\" viewBox=\"0 0 $sw $sh\">\n")
-    buf.push_str("<defs>\n")
-    buf.push_str("  <marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n")
-    buf.push_str("    <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"#dc1f3a\"/>\n")
-    buf.push_str("  </marker>\n")
-    buf.push_str("</defs>\n")
-    buf.push_str("<rect width=\"$sw\" height=\"$sh\" fill=\"#080808\"/>\n")
-    buf.push_str("<g transform=\"translate(16.0,16.0)\">\n")
-
-    // Edges
-    let e: u64 = 0u64
-    while e < out.edges.len() {
-        let edge = out.edges[e]
-        let source = Box { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
-        let target = source
-        for node in out.nodes {
-            if node.id == edge.source { source = box_of(node) }
-            if node.id == edge.target { target = box_of(node) }
-        }
-        let d = edge_path(source, target, edge.bends, edge.source == edge.target, edge_routing)
-        buf.push_str("  <path d=\"$d\" fill=\"none\" stroke=\"#dc1f3a\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>\n")
-        e = e + 1u64
+priv fn find_node(nodes: [OutputNode], id: str) -> Option<u32> {
+    for i in 0..nodes.len() {
+        if nodes[i].id == id { return .Some(i.to_u32()) }
     }
+    .None
+}
 
-    // Nodes
-    let i: u64 = 0u64
-    while i < out.nodes.len() {
-        let nd = out.nodes[i]
-        let nx = fmt1(nd.x)
-        let ny = fmt1(nd.y)
-        let nw = fmt1(nd.width)
-        let nh = fmt1(nd.height)
-        let cx = fmt1(nd.x + nd.width * 0.5)
-        let cy = fmt1(nd.y + nd.height * 0.5 + 4.0)
-        let safe_id = xml_escape(nd.id)?
-        buf.push_str("  <rect x=\"$nx\" y=\"$ny\" width=\"$nw\" height=\"$nh\" rx=\"6\" fill=\"#141414\" stroke=\"#dc1f3a\" stroke-width=\"1.8\"/>\n")
-        buf.push_str("  <text x=\"$cx\" y=\"$cy\" text-anchor=\"middle\" fill=\"#edece7\" font-family=\"monospace\" font-size=\"13\" font-weight=\"700\">$safe_id</text>\n")
-        i = i + 1u64
+pub fn render_svg_blood(out: OutputGraph, edge_routing: u32 = 0) -> str {
+    let nodes: Vec<f64> = []
+    let names: Vec<str> = []
+    for node in out.nodes {
+        for v in [node.x, node.y, node.width, node.height] { nodes.push(v) }
+        names.push(node.id.clone())
     }
-
-    buf.push_str("</g>\n</svg>\n")
-    buf.view_of().to_str()?
+    let lines: Vec<u32> = []
+    let points: Vec<f64> = []
+    for edge in out.edges {
+        for p in edge.bends { points.push(p.x); points.push(p.y) }
+        let from = find_node(out.nodes, edge.source) ?? std.u32.MAX
+        let to = find_node(out.nodes, edge.target) ?? std.u32.MAX
+        for v in [from, to, (points.len() / 2).to_u32(), 0] { lines.push(v) }
+    }
+    stratum_core.draw_svg(stratum_core.Drawing { width: out.width, height: out.height, edge_routing, nodes, names, lines, points })
 }
 
 priv fn run_bench_cmd(n: u64) needs { std.sys.Stdio } fails { std.sys.IoError } {
@@ -478,7 +429,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
 
             match svg_path {
                 .Some(sp) => {
-                    let svg_str = render_svg_blood(positioned, opts.edge_routing)?
+                    let svg_str = render_svg_blood(positioned, opts.edge_routing)
                     let sb = std.bytes.Bytes.new()
                     sb.push_str(svg_str)
                     std.sys.Fs.write(sp, sb.view_of().to_vec())?

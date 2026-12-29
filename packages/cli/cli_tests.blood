@@ -11,14 +11,14 @@ test "cli: layout_json_graph positions nodes and respects FIRST/LAST constraints
     assert res.nodes[0u64].x < res.nodes[1u64].x
     assert res.nodes[3u64].x == res.nodes[2u64].x
 
-    let svg = render_svg_blood(res)?
+    let svg = render_svg_blood(res)
     assert svg.len() > 100u64
 }
 
 test "cli: render_svg_blood XML-escapes untrusted node IDs against XSS" {
     let raw = "{\"nodes\":[{\"id\":\"<script>alert(1)</script>\",\"width\":80,\"height\":40}],\"edges\":[]}"
     let res = layout_json_graph(raw, stratum_core.default_options())?
-    let svg = render_svg_blood(res)?
+    let svg = render_svg_blood(res)
     assert !svg.contains("<script>")
     assert svg.contains("&lt;script&gt;")
 }
@@ -50,12 +50,12 @@ test "cli: edges that skip many layers keep all their bends" {
 test "cli: edges end on the borders of their nodes, and splines are curves" {
     let raw = r#"{"nodes":[{"id":"a","width":96,"height":40},{"id":"b","width":96,"height":40},{"id":"c","width":96,"height":40}],"edges":[{"source":"a","target":"b"},{"source":"a","target":"c"},{"source":"c","target":"c"}]}"#
     let opts = stratum_core.default_options()
-    let orthogonal = render_svg_blood(layout_json_graph(raw, opts)?)?
+    let orthogonal = render_svg_blood(layout_json_graph(raw, opts)?)
     assert orthogonal.contains("d=\"M 108.0,62.0 L 114.0,62.0 L 114.0,32.0 L 128.0,32.0\"")
     assert !orthogonal.contains(" C ")
 
     opts.edge_routing = 2
     let res = layout_json_graph(raw, opts)?
-    let curves = render_svg_blood(res, opts.edge_routing)?
+    let curves = render_svg_blood(res, opts.edge_routing)
     assert curves.split(" C ").len() == 3
 }

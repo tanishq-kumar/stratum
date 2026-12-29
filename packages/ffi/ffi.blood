@@ -500,3 +500,63 @@ pub fn stratum_bench_layout(
         status: last_status,
     }
 }
+
+// Draws a graph with its layout as SVG, as `stratum_core.draw_svg`: `Drawing` has the format of every input.
+// `text` has all texts one after the other: the name of each node, the text of each label, and the 10 colors
+// in the order of `SvgStyle`. `text_end` says where each of them ends. An empty color is that of the theme.
+// `theme` is 0 for blood, 1 for dark and 2 for light.
+//
+// Returns the length of the SVG in bytes. If it is longer than `out`, nothing is written: call again with
+// more room.
+@export("stratum_to_svg")
+pub fn stratum_to_svg(
+    width: f64,
+    height: f64,
+    edge_routing: u32,
+    nodes: [f64],
+    groups: [u8],
+    ports: [f64],
+    lines: [u32],
+    points: [f64],
+    labels: [f64],
+    text: [u8],
+    text_end: [u32],
+    theme: u32,
+    padding: f64,
+    mut out: [u8],
+) -> u64 {
+    let texts: Vec<str> = []
+    let start = 0u64
+    for end in text_end {
+        texts.push(std.text.from_utf8_lossy(text[start..end.to_u64()]))
+        start = end.to_u64()
+    }
+    let n = nodes.len() / 4
+    let c = n + labels.len() / 5
+    let style = stratum_core.SvgStyle {
+        theme: if theme == 1 { .Dark } else if theme == 2 { .Light } else { .Blood },
+        padding,
+        bg: texts[c].clone(),
+        node_fill: texts[c + 1].clone(),
+        node_stroke: texts[c + 2].clone(),
+        node_text: texts[c + 3].clone(),
+        group_fill: texts[c + 4].clone(),
+        group_stroke: texts[c + 5].clone(),
+        edge: texts[c + 6].clone(),
+        port: texts[c + 7].clone(),
+        label_bg: texts[c + 8].clone(),
+        label_text: texts[c + 9].clone(),
+    }
+    let svg = stratum_core.draw_svg(
+        stratum_core.Drawing {
+            width, height, edge_routing, nodes, names: texts[0..n], groups, ports, lines, points, labels,
+            label_texts: texts[n..c],
+        },
+        style,
+    )
+    let bytes: [u8] = svg
+    if bytes.len() <= out.len() {
+        for i in 0..bytes.len() { out[i] = bytes[i] }
+    }
+    bytes.len()
+}

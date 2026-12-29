@@ -1,0 +1,387 @@
+namespace stratum_core
+
+// Draws a graph with its layout as an SVG document.
+//
+//     let result = stratum_core.layout(widths, heights, from, to, options)?
+//     let svg = stratum_core.to_svg(result, names, from, to, options, .{}, [], theme: .Light, edge: "#7c3aed")
+//
+// `draw_svg` draws the same from flat lists. Neither of them is in the WASM files.
+
+@derive(Copy, Eq, Show)
+pub enum SvgTheme { Blood, Dark, Light }
+
+pub struct SvgStyle {
+    pub theme: SvgTheme = .Blood
+    pub padding: f64 = 16.0
+    // Your own colors, such as "#7c3aed". Those that stay empty come from the theme.
+    pub bg: str = ""
+    pub node_fill: str = ""
+    pub node_stroke: str = ""
+    pub node_text: str = ""
+    pub group_fill: str = ""
+    pub group_stroke: str = ""
+    pub edge: str = ""
+    pub port: str = ""
+    pub label_bg: str = ""
+    pub label_text: str = ""
+}
+
+pub struct Drawing {
+    pub width: f64
+    pub height: f64
+    // As in `StratumOptions`.
+    pub edge_routing: u32
+    // The x, y, width, height and text of each node.
+    pub nodes: [f64]
+    pub names: [str]
+    // 1 for each node that is a group. Can be empty.
+    pub groups: [u8] = []
+    // The node, x and y of each port, in the order of the nodes.
+    pub ports: [f64] = []
+    // 4 values per edge: its two nodes, how many of the `points` there are up to the end of its line, and
+    // `LINE_STARTS`, `LINE_ENDS`, both or 0. Edges of a node that does not exist are not drawn.
+    pub lines: [u32]
+    // The x and y of all points of all lines.
+    pub points: [f64]
+    // 5 values per label: x, y, width, height, and the length of its longest line in font sizes. 0 if you do
+    // not know this length.
+    pub labels: [f64] = []
+    pub label_texts: [str] = []
+}
+
+// The first or last point of a line is on the border of its node. Without them, it is in the middle of the
+// node, and the line is cut off at the border.
+pub const LINE_STARTS: u32 = 1u32
+pub const LINE_ENDS: u32 = 2u32
+
+priv fn theme_colors(theme: SvgTheme) -> SvgStyle {
+    match theme {
+        .Blood => .{
+            bg: "#080808",
+            node_fill: "#141414",
+            node_stroke: "#dc1f3a",
+            node_text: "#edece7",
+            group_fill: "#dc1f3a",
+            group_stroke: "#dc1f3a",
+            edge: "#dc1f3a",
+            port: "#ff3552",
+            label_bg: "#1a1a1a",
+            label_text: "#edece7",
+        },
+        .Dark => .{
+            bg: "#0f172a",
+            node_fill: "#1e293b",
+            node_stroke: "#38bdf8",
+            node_text: "#f8fafc",
+            group_fill: "#38bdf8",
+            group_stroke: "#38bdf8",
+            edge: "#94a3b8",
+            port: "#38bdf8",
+            label_bg: "#0f172a",
+            label_text: "#e2e8f0",
+        },
+        .Light => .{
+            bg: "#ffffff",
+            node_fill: "#f8fafc",
+            node_stroke: "#334155",
+            node_text: "#0f172a",
+            group_fill: "#0ea5e9",
+            group_stroke: "#0284c7",
+            edge: "#475569",
+            port: "#0284c7",
+            label_bg: "#ffffff",
+            label_text: "#0f172a",
+        },
+    }
+}
+
+priv fn color(own: str, theme: str) -> str { if own.is_empty() { theme.clone() } else { escape_xml(own) } }
+
+priv fn escape_xml(s: str) -> str {
+    let out = ""
+    let from = 0u64
+    for i in 0..s.len() {
+        let safe = match s.byte(i) {
+            '&' => "&amp;",
+            '<' => "&lt;",
+            '>' => "&gt;",
+            '"' => "&quot;",
+            '\'' => "&#x27;",
+            _ => continue,
+        }
+        out.push(s[from..i])
+        out.push(safe)
+        from = i + 1
+    }
+    out.push(s[from..s.len()])
+    out
+}
+
+// A number with a fixed count of decimals, rounded to the nearest one. A tie goes to the even one.
+priv fn decimal(v: f64, places: u64) -> str {
+    if v != v { return "nan" }
+    let mag = v.abs()
+    let sign = if v < 0.0 { "-" } else { "" }
+    if mag >= 1e18 { return "${sign}inf" }
+    let whole = mag.to_u64()
+    // The part after the point, in units of 1 / 2^59. Each step moves one digit out of it.
+    let one = 1u64 << 59
+    let rest = ((mag - whole.to_f64()) * one.to_f64()).to_u64()
+    let digits = 0u64
+    let limit = 1u64
+    for _ in 0..places {
+        rest = rest * 10
+        digits = digits * 10 + rest / one
+        rest = rest % one
+        limit = limit * 10
+    }
+    if rest > one / 2 || (rest == one / 2 && digits % 2 == 1) { digits = digits + 1 }
+    if digits == limit {
+        digits = 0
+        whole = whole + 1
+    }
+    let out = "$sign$whole."
+    // Leading zeros.
+    let place = limit / 10
+    while place > 1 && digits < place {
+        out.push("0")
+        place = place / 10
+    }
+    out.push("$digits")
+    out
+}
+
+priv fn fmt1(v: f64) -> str { decimal(v, 1) }
+
+// Three digits that count, without zeros at the end. For font sizes, so from 0 to 11.
+priv fn fmt_font(v: f64) -> str {
+    let places = 1u64
+    let at = 10.0
+    while v < at && places < 6 {
+        at = at / 10.0
+        places = places + 1
+    }
+    let s = decimal(v, places)
+    let end = s.len()
+    while s.byte(end - 1) == '0' { end = end - 1 }
+    if s.byte(end - 1) == '.' { end = end - 1 }
+    s[0..end].clone()
+}
+
+// The length of a line of text in a monospace font, in font sizes. Most East Asian characters and emoji
+// are wide.
+priv fn line_ems(line: str) -> f64 {
+    let ems = 0.0
+    for c in line.chars() {
+        let wide = (c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3)
+            || (c >= 0xf900 && c <= 0xfaff) || (c >= 0xfe30 && c <= 0xfe6f) || (c >= 0xff00 && c <= 0xff60)
+            || (c >= 0x1f300 && c <= 0x1faff) || (c >= 0x20000 && c <= 0x3fffd)
+        ems = ems + if wide { 1.0 } else { 0.6 }
+    }
+    ems
+}
+
+// Lines end with "\n", "\r\n" or "\r".
+priv fn text_lines(text: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    let from = 0u64
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == '\n' && i > 0 && text.byte(i - 1) == '\r' {
+            from = i + 1
+        } else if c == '\n' || c == '\r' {
+            lines.push(text[from..i].clone())
+            from = i + 1
+        }
+    }
+    lines.push(text[from..text.len()].clone())
+    lines
+}
+
+// Draws label text one line under the other, in a font small enough to stay in its box. `label` has the
+// 5 values of `Drawing.labels`.
+priv fn push_label_text(mut out: str, text: str, label: [f64], fill: str) {
+    let lines = text_lines(text)
+    let count = lines.len().to_f64()
+    let line_height = if count > 1.0 { low(14.0, label[3] / count) } else { 14.0 }
+    let size = low(11.0, line_height * 11.0 / 14.0)
+    let ems = label[4]
+    if ems == 0.0 {
+        for line in lines { ems = high(ems, line_ems(line)) }
+    }
+    if ems * size > label[2] { size = high(label[2] - 4.0, 0.0) / ems }
+    let x = fmt1(label[0] + label[2] * 0.5)
+    let middle = label[1] + label[3] * 0.5
+    let style = "text-anchor=\"middle\" fill=\"$fill\" font-family=\"monospace\" font-size=\"${fmt_font(size)}\""
+    if lines.len() == 1 {
+        out.push("  <text x=\"$x\" y=\"${fmt1(middle + 4.0)}\" $style>${escape_xml(text)}</text>\n")
+        return
+    }
+    let first = middle - line_height * (count - 1.0) * 0.5 + size * 4.0 / 11.0
+    out.push("  <text $style>")
+    for i in 0..lines.len() {
+        out.push("<tspan x=\"$x\" y=\"${fmt1(first + i.to_f64() * line_height)}\">${escape_xml(lines[i])}</tspan>")
+    }
+    out.push("</text>\n")
+}
+
+pub fn draw_svg(d: Drawing, style: SvgStyle = .{}) -> str {
+    let theme = theme_colors(style.theme)
+    let edge = color(style.edge, theme.edge)
+    let n = d.names.len()
+    let pad = style.padding
+    let width = high(d.width + pad * 2.0, 64.0)
+    let height = high(d.height + pad * 2.0, 64.0)
+
+    // A layout with an offset or with nodes that stay put can have labels outside its width and height.
+    let left = 0.0
+    let top = 0.0
+    if d.labels.len() > 0 {
+        let right = -std.f64.INFINITY
+        let bottom = right
+        for i in 0..d.label_texts.len() {
+            let l = d.labels[5 * i..5 * i + 4]
+            left = low(left, l[0])
+            top = low(top, l[1])
+            right = high(right, l[0] + l[2])
+            bottom = high(bottom, l[1] + l[3])
+        }
+        width = high(width, right + pad * 2.0) - left
+        height = high(height, bottom + pad * 2.0) - top
+    }
+    let w = fmt1(width)
+    let h = fmt1(height)
+    let out = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$w\" height=\"$h\" viewBox=\"0 0 $w $h\">\n"
+    out.push("<defs>\n")
+    out.push("  <marker id=\"stratum-arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\">\n")
+    out.push("    <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"$edge\"/>\n")
+    out.push("  </marker>\n</defs>\n")
+    out.push("<rect width=\"$w\" height=\"$h\" fill=\"${color(style.bg, theme.bg)}\"/>\n")
+    out.push("<g transform=\"translate(${fmt1(pad - left)},${fmt1(pad - top)})\">\n")
+
+    // Groups are behind everything else.
+    let group_fill = color(style.group_fill, theme.group_fill)
+    let group_stroke = color(style.group_stroke, theme.group_stroke)
+    for i in 0..d.groups.len() {
+        if d.groups[i] == 0 { continue }
+        out.push("  <rect ${rect_of(d.nodes, 4 * i)} rx=\"8\" fill=\"$group_fill\" fill-opacity=\"0.06\" stroke=\"$group_stroke\" stroke-width=\"1.5\" stroke-dasharray=\"6 4\"/>\n")
+        out.push("  <text x=\"${fmt1(d.nodes[4 * i] + 10.0)}\" y=\"${fmt1(d.nodes[4 * i + 1] + 18.0)}\" fill=\"$group_stroke\" font-family=\"monospace\" font-size=\"12\" font-weight=\"700\">${escape_xml(d.names[i])}</text>\n")
+    }
+
+    let first = 0u64
+    for e in 0..d.lines.len() / 4 {
+        let from = d.lines[4 * e].to_u64()
+        let to = d.lines[4 * e + 1].to_u64()
+        let last = d.lines[4 * e + 2].to_u64()
+        if from < n && to < n {
+            let line = [Point { x: d.points[2 * i], y: d.points[2 * i + 1] } for i in first..last]
+            let path = edge_path(line, d.lines[4 * e + 3], corners_of(d.nodes, from), corners_of(d.nodes, to), from == to, d.edge_routing)
+            out.push("  <path d=\"$path\" fill=\"none\" stroke=\"$edge\" stroke-width=\"2\" marker-end=\"url(#stratum-arrow)\"/>\n")
+        }
+        first = last
+    }
+
+    let node_fill = color(style.node_fill, theme.node_fill)
+    let node_stroke = color(style.node_stroke, theme.node_stroke)
+    let node_text = color(style.node_text, theme.node_text)
+    let port = color(style.port, theme.port)
+    let p = 0u64
+    for i in 0..n {
+        let group = i < d.groups.len() && d.groups[i] != 0
+        if !group {
+            let x = d.nodes[4 * i] + d.nodes[4 * i + 2] * 0.5
+            let y = d.nodes[4 * i + 1] + d.nodes[4 * i + 3] * 0.5 + 4.0
+            out.push("  <rect ${rect_of(d.nodes, 4 * i)} rx=\"6\" fill=\"$node_fill\" stroke=\"$node_stroke\" stroke-width=\"1.8\"/>\n")
+            out.push("  <text x=\"${fmt1(x)}\" y=\"${fmt1(y)}\" text-anchor=\"middle\" fill=\"$node_text\" font-family=\"monospace\" font-size=\"13\" font-weight=\"600\">${escape_xml(d.names[i])}</text>\n")
+        }
+        while p < d.ports.len() && d.ports[p] == i.to_f64() {
+            if !group { out.push("  <circle cx=\"${fmt1(d.ports[p + 1])}\" cy=\"${fmt1(d.ports[p + 2])}\" r=\"3.5\" fill=\"$port\"/>\n") }
+            p = p + 3
+        }
+    }
+
+    let label_bg = color(style.label_bg, theme.label_bg)
+    let label_text = color(style.label_text, theme.label_text)
+    for i in 0..d.label_texts.len() {
+        out.push("  <rect ${rect_of(d.labels, 5 * i)} rx=\"4\" fill=\"$label_bg\" stroke=\"$edge\" stroke-width=\"1\"/>\n")
+        push_label_text(mut out, d.label_texts[i], d.labels[5 * i..5 * i + 5], label_text)
+    }
+    out.push("</g>\n</svg>\n")
+    out
+}
+
+priv fn rect_of(values: [f64], at: u64) -> str {
+    "x=\"${fmt1(values[at])}\" y=\"${fmt1(values[at + 1])}\" width=\"${fmt1(values[at + 2])}\" height=\"${fmt1(values[at + 3])}\""
+}
+
+// Draws the result of `layout`. `names` has the text of each node. `from`, `to`, `options` and `extras` are
+// those of the layout, and `label_texts` has the text of each edge label, or is empty.
+pub fn to_svg(
+    l: Layout,
+    names: [str],
+    from: [u32],
+    to: [u32],
+    options: StratumOptions,
+    extras: Extras,
+    label_texts: [str],
+    style: SvgStyle = .{},
+) -> str {
+    let nodes: Vec<f64> = []
+    for i in 0..l.x.len() {
+        for v in [l.x[i], l.y[i], l.w[i], l.h[i]] { nodes.push(v) }
+    }
+    let groups = Vec.filled(extras.parents.len(), 0u8)
+    for p in extras.parents {
+        if p >= 0 { groups[p.to_u64()] = 1 }
+    }
+    let lines: Vec<u32> = []
+    let points: Vec<f64> = []
+    let labels: Vec<f64> = []
+    let texts: Vec<str> = []
+    for e in 0..from.len() {
+        let ends = 0u32
+        // The orthogonal routes of graphs with groups have both ends already.
+        if groups.len() > 0 && options.edge_routing == 0 && l.bends[e].len() > 1 {
+            ends = LINE_STARTS | LINE_ENDS
+            for p in l.bends[e] { points.push(p.x); points.push(p.y) }
+        } else {
+            let start = port_end(extras.port_sides, extras.port_offsets, e, 0)
+            let stop = port_end(extras.port_sides, extras.port_offsets, e, 1)
+            if start.side != PORT_NONE {
+                ends = LINE_STARTS
+                let p = end_point(l, from[e].to_u64(), start)
+                points.push(p.x)
+                points.push(p.y)
+            }
+            for p in l.bends[e] { points.push(p.x); points.push(p.y) }
+            if stop.side != PORT_NONE {
+                ends = ends | LINE_ENDS
+                let p = end_point(l, to[e].to_u64(), stop)
+                points.push(p.x)
+                points.push(p.y)
+            }
+        }
+        for v in [from[e], to[e], (points.len() / 2).to_u32(), ends] { lines.push(v) }
+        if e < l.labels.len() && (l.labels[e].width > 0.0 || l.labels[e].height > 0.0) {
+            for v in [l.labels[e].x, l.labels[e].y, l.labels[e].width, l.labels[e].height, 0.0] { labels.push(v) }
+            texts.push(if e < label_texts.len() { label_texts[e].clone() } else { "" })
+        }
+    }
+    let ports: Vec<f64> = []
+    if extras.port_sides.len() > 0 {
+        for i in 0..names.len() {
+            for end in 0..2 * from.len() {
+                let e = end / 2
+                let node = if end % 2 == 0 { from[e] } else { to[e] }
+                let port = port_end(extras.port_sides, extras.port_offsets, e, end % 2)
+                if node.to_u64() != i || port.side == PORT_NONE { continue }
+                let p = end_point(l, i, port)
+                for v in [i.to_f64(), p.x, p.y] { ports.push(v) }
+            }
+        }
+    }
+    draw_svg(
+        Drawing { width: l.width, height: l.height, edge_routing: options.edge_routing, nodes, names, groups, ports, lines, points, labels, label_texts: texts },
+        style,
+    )
+}

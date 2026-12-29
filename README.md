@@ -160,11 +160,19 @@ let heights = [40.0f64, 40.0, 40.0]
 let from = [0u32, 0]
 let to = [1u32, 2]
 
-let result = stratum_core.layout(widths, heights, from, to, stratum_core.default_options())?
+let options = stratum_core.default_options()
+let result = stratum_core.layout(widths, heights, from, to, options)?
 // result.x[i], result.y[i], result.bends[e]
 ```
 
-Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. With label sizes, `result.labels[e]` is the place of each label. To lay out graphs many times per second, reuse a workspace and your own memory:
+Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. With label sizes, `result.labels[e]` is the place of each label. `to_svg` draws the result, with the themes of `to_svg()` in Python and your own colors:
+
+```blood
+// After the options: the same groups, labels and ports as for `layout`, and the text of each label.
+let svg = stratum_core.to_svg(result, ["a", "b", "c"], from, to, options, .{}, [], theme: .Light, edge: "#7c3aed")
+```
+
+To lay out graphs many times per second, reuse a workspace and your own memory:
 
 ```blood
 let ws = stratum_core.workspace_new()
