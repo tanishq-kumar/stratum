@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-29
+
+SVG exports show their arrowheads and curves, and take your own colors. Blood gets a simple `layout()`, and `stratum.wasm` is smaller. Positions do not change.
+
 ### Added
 
 - `to_svg()` takes your own colors in Python: `theme={"base": "light", "edge": "#7c3aed"}`. Colors you leave out come from `base`.
