@@ -133,7 +133,7 @@
     <p class="try">build a graph by hand or as text. <span id="own-hint">drag a box in, or drop it on a wire.</span></p>
     <div class="bench">
       <div class="tray">
-        <span class="cue">drag in</span>
+        <span class="cue">drag in</span><span class="cue many">10,000 nodes are too many to edit by hand.</span>
         <div class="chips" role="group" aria-label="Boxes to add">
           <button class="key" type="button" data-chip="input">input</button>
           <button class="key" type="button" data-chip="step">step</button>
@@ -146,10 +146,11 @@
         <label for="graph">text</label>
         <div class="paper"><pre id="ink-text" aria-hidden="true"></pre><textarea id="graph" placeholder="build -> test" spellcheck="false" autocapitalize="off" aria-describedby="own-status"></textarea></div>
       </div>
-      <div class="stage" id="own" tabindex="0" role="group" aria-label="Your graph. Arrow keys move it, plus and minus zoom. The text box edits it.">
+      <div class="stage" id="own" tabindex="0" role="group" aria-label="Your graph. Plus and minus zoom, and arrow keys move it when zoomed in. Tab goes to its boxes.">
         <canvas aria-hidden="true"></canvas><div class="labels"></div>
         <div class="menu" id="menu" role="group" aria-label="Selected box" hidden>
           <button id="after" type="button">add after</button>
+          <button id="connect" type="button">connect</button>
           <button id="rename" type="button">rename</button>
           <button id="remove" type="button">remove</button>
         </div>
@@ -163,7 +164,8 @@
       </div>
     </div>
     <p class="result"><strong id="ms" class="stamp">0 ms</strong> <span id="own-status" role="status"></span></p>
-    <p class="note">double-click a box to rename it. nothing leaves your browser.</p>
+    <p class="note"><span id="own-note">double-click a box to rename it.</span> nothing leaves your browser.</p>
+    <p class="note">the playground has boxes and wires only. the guide has <a href="guide/groups.html">groups</a>, <a href="guide/ports.html">ports</a>, <a href="guide/labels.html">labels</a> and <a href="guide/lines.html">curved wires</a>.</p>
   </section>
 
   <section class="band" id="code-example" aria-labelledby="h-use">

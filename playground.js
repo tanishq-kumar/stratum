@@ -24,10 +24,39 @@ function read(text) {
   return { nodes: [...nodes], edges: [...edges.values()] };
 }
 
-/** The graph as text. Each line follows a path, as far as fits next to the graph. */
-function write({ nodes, edges }) {
-  const left = [...edges];
+/** The graph as text. Lines of `was`, the text so far, stay as they are. Only what changed is written again. */
+function write({ nodes, edges }, was = "") {
+  const key = (a, b) => `${a}>${b}`;
+  const now = new Set(edges.map((e) => key(...e)));
+  const split = (line) => line.split("->").map((n) => n.trim());
+  const pairs = (line) => line.slice(1).map((b, i) => key(line[i], b));
+  const old = new Set(was.split("\n").flatMap((line) => pairs(split(line))));
   const lines = [];
+  for (const raw of was.split("\n")) {
+    const names = split(raw);
+    if (names.every((n) => nodes.includes(n)) && pairs(names).every((k) => now.has(k))) { lines.push(raw); continue; }
+    let line = [];
+    const end = () => { if (line.length > 1) lines.push(line.join(" -> ")); };
+    for (const n of names.filter((n) => nodes.includes(n))) {
+      const last = line.at(-1);
+      // A new box on this wire goes in here.
+      const mid = line.length && !now.has(key(last, n)) && nodes.find((m) => [key(last, m), key(m, n)].every((k) => now.has(k) && !old.has(k)));
+      if (mid) {
+        line.push(mid);
+        if ([...line, n].join(" -> ").length > 25) { end(); line = [mid]; }
+        line.push(n);
+      } else if (!line.length || now.has(key(last, n))) line.push(n);
+      else { end(); line = [n]; }
+    }
+    end();
+  }
+  const written = new Set(lines.flatMap((line) => pairs(split(line))));
+  const left = edges.filter((e) => !written.has(key(...e)));
+  // A new edge continues a line that ends where it starts, if it fits.
+  for (let i = 0; i < left.length; i++) {
+    const at = lines.findIndex((line) => split(line).at(-1) === left[i][0] && `${line} -> ${left[i][1]}`.length <= 25);
+    if (at >= 0) { lines[at] += ` -> ${left[i][1]}`; left.splice(i, 1); i = -1; }
+  }
   while (left.length) {
     const start = left.findIndex(([a]) => !left.some(([, b]) => b === a));
     let [edge] = left.splice(Math.max(start, 0), 1);
@@ -40,8 +69,8 @@ function write({ nodes, edges }) {
     }
     lines.push(line.join(" -> "));
   }
-  const used = new Set(edges.flat());
-  return [...lines, ...nodes.filter((n) => !used.has(n))].join("\n");
+  const used = new Set(lines.flatMap(split));
+  return [...lines, ...nodes.filter((n) => !used.has(n))].join("\n").trim();
 }
 
 /** 10,000 nodes in layers of changing width. Every seed gives another graph. */
@@ -123,6 +152,24 @@ function elbow(a, b, down) {
   return { sourcePoint: back([x0, y0]), bends: bends.map(back), targetPoint: back([x1, y1]) };
 }
 
+/** The next box from `n` when an arrow key is pressed: first one in line with it, then the closest. */
+function beside(n, key, nodes) {
+  const flat = key === "ArrowLeft" || key === "ArrowRight";
+  const side = key === "ArrowRight" || key === "ArrowDown" ? 1 : -1;
+  const span = (o, x) => (x ? [o.x, o.x + o.width] : [o.y, o.y + o.height]);
+  const [[a, b], [c, d]] = [span(n, flat), span(n, !flat)];
+  let [best, least] = [null, Infinity];
+  for (const o of nodes) {
+    const [[e, f], [g, h]] = [span(o, flat), span(o, !flat)];
+    const gap = side > 0 ? e - b : a - f;
+    if (o === n || gap < -1) continue;
+    const off = Math.abs(g + h - c - d) / 2;
+    const cost = g < d && h > c ? gap + off / 1e3 : 1e6 + gap + 2 * off;
+    if (cost < least) [best, least] = [o, cost];
+  }
+  return best;
+}
+
 /** Follows one pointer until it is let go. */
 function follow(e, { move, drop, end }) {
   const mine = (f) => (ev) => { if (ev.pointerId === e.pointerId) f(ev); };
@@ -152,6 +199,7 @@ export function playground(narrow, OPTIONS) {
   let picked = null;
   let over = null;
   let linking = null; // the box a new wire starts from, after a click on its dot
+  let active = null; // the box that the Tab key goes to
   let past = [];
   let wait;
 
@@ -171,11 +219,12 @@ export function playground(narrow, OPTIONS) {
     while (runs < 5 || (t1 - t0 < 40 && runs < 5000)) { r = layout(nodes, edges, options); runs++; t1 = performance.now(); }
     const ms = (t1 - t0) / runs;
     $("#ms").textContent = `${ms < 0.01 ? "<0.01" : ms < 10 ? ms.toFixed(2) : ms.toFixed(0)} ms`;
-    message.textContent = `${plural(nodes.length, "node")}, ${plural(edges.length, "edge")}. average of ${plural(runs, "run")} in this browser.`;
+    message.textContent = `${plural(nodes.length, "node")}, ${plural(edges.length, "edge")}. layout only, average of ${plural(runs, "run")} in this browser.`;
     return r;
   }
   /** Shows a graph. Boxes keep their order from `previous`, the last layout. In free mode they keep their places. */
   function show(next, previous, say, { at = {}, relayout = !free.checked } = {}) {
+    const focused = stage.labels.contains(document.activeElement);
     graph = next;
     picked = next.nodes.includes(picked) ? picked : null;
     over = linking = stage.hover = null;
@@ -195,6 +244,7 @@ export function playground(narrow, OPTIONS) {
     if (say) message.textContent = `${say} ${message.textContent}`;
     text.removeAttribute("aria-invalid");
     controls();
+    if (focused) focus();
   }
   function big() {
     remember();
@@ -214,7 +264,10 @@ export function playground(narrow, OPTIONS) {
     $("#own-hint").textContent = !graph ? "drag to move, zoom in to read the numbers."
       : linking ? `click a smoking box to connect ${linking}.`
       : picked ? `drag the dot on ${picked} to connect it.` : free.checked ? "boxes stay where you put them." : "drag a box in, or drop it on a wire.";
-    for (const c of chips) c.disabled = !graph;
+    $(".tray").classList.toggle("off", !graph);
+    $("#own-note").textContent = graph ? "double-click a box to rename it." : "to edit again, press undo or pick another example.";
+    text.placeholder = graph ? "build -> test" : "type to start your own:\nbuild -> test";
+    for (const [k, v] of [["role", "listbox"], ["aria-label", "Boxes"]]) if (graph) stage.labels.setAttribute(k, v); else stage.labels.removeAttribute(k);
     root.classList.toggle("editing", !!graph);
     paint();
     ports();
@@ -232,16 +285,26 @@ export function playground(narrow, OPTIONS) {
   }
   /** Stamps the selected box and lights its wires. */
   function mark(target = null) {
-    if (graph) stage.point({ node: picked, target, edges: graph.edges.filter((e) => e.includes(picked)).map(id) });
+    if (!graph) return;
+    stage.point({ node: picked, target, edges: graph.edges.filter((e) => e.includes(picked)).map(id) });
+    active = picked ?? (graph.nodes.includes(active) ? active : graph.nodes[0]);
+    for (const [name, el] of stage.tags) {
+      const to = graph.edges.filter((e) => e[0] === name).map((e) => e[1]);
+      el.setAttribute("role", "option");
+      el.tabIndex = name === active ? 0 : -1;
+      el.setAttribute("aria-selected", String(name === picked));
+      el.setAttribute("aria-label", to.length ? `${name}, leads to ${to.join(", ")}` : name);
+    }
   }
+  const focus = (name = active) => stage.tags.get(name)?.focus({ preventScroll: true });
 
   // Editing.
 
   const remember = () => { if (graph) past = [...past.slice(-49), { graph, shown, text: text.value }]; };
-  function edit(next, { previous = shown, say, at, relayout } = {}) {
+  function edit(next, { previous = shown, say, at, relayout, was = text.value } = {}) {
     remember();
     for (const s of samples) s.checked = false;
-    text.value = write(next);
+    text.value = write(next, was);
     show(next, previous, say, { at, relayout });
   }
   function fresh(name) {
@@ -293,23 +356,31 @@ export function playground(narrow, OPTIONS) {
     input.setAttribute("aria-label", `New name for ${from}`);
     Object.assign(input.style, { left: `${n.x * stage.s + stage.ox - 6}px`, top: `${n.y * stage.s + stage.oy}px`, width: `${Math.max(n.width * stage.s + 12, 120)}px`, height: `${n.height * stage.s}px` });
     let open = true;
-    const close = (keep) => {
+    const close = (keep, back) => {
       if (!open) return;
       open = false;
       const to = input.value.replaceAll("->", " ").replace(/\s+/g, " ").trim();
       input.remove();
+      if (back) focus(from);
       if (!keep || !to || to === from) return;
       if (graph.nodes.includes(to)) { message.textContent = `there is already a box called ${to}.`; return; }
       const swap = (s) => (s === from ? to : s);
       picked = to;
-      edit({ nodes: graph.nodes.map(swap), edges: graph.edges.map((e) => e.map(swap)) }, { previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })), edges: shown.edges.map((o) => ({ ...o, id: id([swap(o.source), swap(o.target)]), source: swap(o.source), target: swap(o.target) })) }, say: `${from} is now ${to}.` });
+      edit({ nodes: graph.nodes.map(swap), edges: graph.edges.map((e) => e.map(swap)) }, { previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })), edges: shown.edges.map((o) => ({ ...o, id: id([swap(o.source), swap(o.target)]), source: swap(o.source), target: swap(o.target) })) }, was: text.value.split("\n").map((line) => line.split("->").map((n) => (n.trim() === from ? n.replace(from, () => to) : n)).join("->")).join("\n"), say: `${from} is now ${to}.` });
     };
-    input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") close(true); if (e.key === "Escape") close(false); });
+    input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") close(true, true); if (e.key === "Escape") close(false, true); });
     input.addEventListener("blur", () => close(true));
     root.append(input);
     input.select();
   }
   function pick(name) { picked = name; linking = null; stage.drag(); mark(); controls(); }
+  /** Ends the wire that was started, on a box. */
+  function finish(to) {
+    picked = linking;
+    linking = null;
+    stage.drag();
+    connect(picked, to);
+  }
 
   // Dragging.
 
@@ -420,14 +491,7 @@ export function playground(narrow, OPTIONS) {
     if (!graph || e.button) return false;
     const n = stage.at(x, y);
     if (!n) return false;
-    if (linking && linking !== n.id) {
-      const from = linking;
-      picked = from;
-      linking = null;
-      stage.drag();
-      connect(from, n.id);
-      return true;
-    }
+    if (linking && linking !== n.id) { finish(n.id); return true; }
     carry(e, n.id, {
       self: n.id,
       tap: () => pick(picked === n.id ? null : n.id),
@@ -531,6 +595,35 @@ export function playground(narrow, OPTIONS) {
     const n = graph && stage.at(...place(e));
     if (n) { pick(n.id); rename(); }
   });
+  // The keyboard: arrows go from box to box, Enter selects, and Enter again renames.
+  stage.labels.addEventListener("focusin", (e) => {
+    const n = node(e.target.textContent);
+    if (!graph || !n) return;
+    active = n.id;
+    for (const [name, el] of stage.tags) el.tabIndex = name === active ? 0 : -1;
+    const [x, y] = [n.x * stage.s + stage.ox, n.y * stage.s + stage.oy];
+    if (x < 0 || y < 0 || x + n.width * stage.s > stage.w || y + n.height * stage.s > stage.h) stage.center(n);
+  });
+  stage.labels.addEventListener("keydown", (e) => {
+    const n = graph && node(e.target.textContent);
+    if (!n || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.startsWith("Arrow")) {
+      const next = beside(n, e.key, stage.next.nodes.values());
+      if (!next) return;
+      focus(next.id);
+      if (linking) { if (next.id === linking) stage.drag({}, targets(linking)); else loose(linking, null, next.id); }
+      else if (picked) pick(next.id);
+    } else if (e.key === "Enter" || e.key === " ") {
+      if (linking) { if (n.id === linking) pick(linking); else finish(n.id); }
+      else if (picked !== n.id) pick(n.id);
+      else if (e.key === " ") pick(null);
+      else rename();
+    } else if (e.key === "F2") { pick(n.id); rename(); }
+    else if ((e.key === "Delete" || e.key === "Backspace") && picked) { remove(); focus(); }
+    else if (e.key === "Escape") pick(linking);
+    else return;
+    e.preventDefault();
+  });
   root.addEventListener("keydown", (e) => {
     if (e.target !== root || !graph) return;
     if (e.key === "Delete" || e.key === "Backspace") remove();
@@ -540,9 +633,16 @@ export function playground(narrow, OPTIONS) {
     e.preventDefault();
   });
 
-  $("#remove").addEventListener("click", () => { remove(); root.focus({ preventScroll: true }); });
+  $("#remove").addEventListener("click", () => { remove(); focus(); });
+  $("#connect").addEventListener("click", () => {
+    linking = picked;
+    stage.drag({}, targets(linking));
+    controls();
+    focus(linking);
+    message.textContent = `choose the box that comes after ${linking}.`;
+  });
   $("#rename").addEventListener("click", rename);
-  $("#after").addEventListener("click", () => add("step", { after: picked }));
+  $("#after").addEventListener("click", () => { add("step", { after: picked }); focus(); });
   text.addEventListener("scroll", () => ink.scrollTo(text.scrollLeft, text.scrollTop));
   $("#clear").addEventListener("click", () => { if (!graph) { graph = { nodes: [], edges: [] }; } picked = null; edit({ nodes: ["start"], edges: [] }, { previous: undefined }); });
   $("#undo").addEventListener("click", () => {

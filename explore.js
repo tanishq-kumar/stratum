@@ -44,7 +44,7 @@ export function explore(stage, { ontap, grab } = {}) {
   root.addEventListener("dblclick", (e) => { if (!e.target.closest(".tools, .box, .menu, .here")) stage.zoom(2.5, ...at(e)); });
   root.addEventListener("keydown", (e) => {
     const move = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
-    if (e.target !== root || e.ctrlKey || e.metaKey) return;
+    if ((e.target !== root && !e.target.matches(".box")) || e.defaultPrevented || e.ctrlKey || e.metaKey) return;
     if (move && stage.view.z > 1) stage.pan(...move);
     else if (e.key === "+" || e.key === "=") stage.zoom(1.5);
     else if (e.key === "-") stage.zoom(1 / 1.5);
