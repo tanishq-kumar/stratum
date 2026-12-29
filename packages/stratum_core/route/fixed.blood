@@ -21,10 +21,12 @@ const FIXED_STEP: u64 = 4
 // Searches for one edge, if the path is free by then.
 const FIXED_ROUNDS: u64 = 2
 // Work is counted in search steps, not in time, so that results never depend on the machine. An edge may
-// cross nodes after its part of the work, and all edges after the work for the whole call: the first
-// number for each edge, or much less with a previous result.
+// cross nodes after its part of the work, and all edges after the work for the whole call. With a previous
+// result a call does much less, and leaves the rest to the next one.
 const FIXED_EDGE_WORK: u64 = 64000
+// For each edge.
 const FIXED_WORK: u64 = 2000
+const FIXED_DRAG_EDGE_WORK: u64 = 10000
 const FIXED_DRAG_WORK: u64 = 20000
 // Edges that cross a node, but could stay as they are, are only searched again up to this much work.
 const FIXED_SPARE_WORK: u64 = 10000
@@ -543,7 +545,7 @@ priv fn search_path(mut ws: FixedScratch, gap: f64) -> bool {
     let high = open == 5u64 && ws.work < ws.work_end
     // Without clearance there is only something to win if there is a free path.
     if !high && ws.share == 0.0 { return true }
-    if !high { ws.hurry = 2.0 }
+    if !high { ws.hurry = 3.0 }
 
     let best = FIXED_NEVER
     let best_state: u64 = 0u64
@@ -720,7 +722,7 @@ priv fn save_path(mut ws: FixedScratch, e: u64) {
 @overflow(wrap)
 priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u32 {
     let most = if ws.dragging { FIXED_DRAG_WORK } else { FIXED_WORK * ws.place.len() }
-    let end = ws.work + (if ws.dragging { FIXED_DRAG_WORK / 2u64 } else { FIXED_EDGE_WORK })
+    let end = ws.work + (if ws.dragging { FIXED_DRAG_EDGE_WORK } else { FIXED_EDGE_WORK })
     ws.work_end = if end < most { end } else { most }
     let start = ws.found.len()
     ws.place[e] = start.to_u32()
@@ -744,7 +746,8 @@ priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u3
         if ws.share == 0.0 { break }
         ws.share = 0.0
     }
-    ((ws.found.len() - start) / 2u64).to_u32() | ROUTE_CROSSES
+    // It waits for the next call if this one has no time left.
+    ((ws.found.len() - start) / 2u64).to_u32() | (if ws.work < most { ROUTE_CROSSES } else { ROUTE_CROSSES | ROUTE_WAITS })
 }
 
 // Writes a path of right-angled lines for each edge, from the border of its source to the border of its
