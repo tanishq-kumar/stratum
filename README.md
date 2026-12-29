@@ -148,6 +148,8 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 
 ### 4. Blood Package (`stratum_core`)
 
+<a href="https://builtwithblood.com/p/tanishq-kumar/stratum"><img src="https://builtwithblood.com/badge/tanishq-kumar/stratum" height="24" alt="Listed on Built with Blood"></a>
+
 ```bash
 blood pkg add github:tanishq-kumar/stratum@v0.2.3 --path packages/stratum_core --caps Scheduler
 ```
