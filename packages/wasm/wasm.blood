@@ -157,3 +157,24 @@ pub fn stratum_place_labels(
         offset_x, offset_y, width, height, padding, true, mut out,
     )
 }
+
+// Paths for edges between nodes that keep their positions, as `route_fixed` in the core. Returns the
+// number of points, or a negative status.
+@export("stratum_route_fixed")
+pub fn stratum_route_fixed(
+    nodes: [f64],
+    edges: [u32],
+    port_side: [u8],
+    port_offset: [f64],
+    previous_len: [u32],
+    previous: [f64],
+    direction: u32,
+    gap: f64,
+    mut out_len: [u32],
+    mut out: [f64],
+) -> i32 {
+    let ws = stratum_core.fixed_scratch_new()
+    stratum_core.route_fixed(
+        mut ws, nodes, edges, port_side, port_offset, previous_len, previous, direction, gap, mut out_len, mut out,
+    )
+}
