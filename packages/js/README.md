@@ -102,7 +102,7 @@ Constraints and `previous` only work in flat graphs so far. With containers they
 
 ## When not to use it
 
-Stratum is for graphs with a direction, such as workflows, pipelines and dependencies. It has no force, radial or circular layouts, and it does not draw anything.
+Stratum is for graphs with a direction, such as workflows, pipelines and dependencies. Layered is its only layout algorithm today, so it has no force, radial or circular layouts yet. It also does not draw anything: you do that, for example with React Flow.
 
 ## More ways to use it
 
