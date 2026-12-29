@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import sys
 from array import array
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -105,6 +106,15 @@ class _StratumBoundsC(ctypes.Structure):
         ("height", ctypes.c_double),
         ("total_bends", ctypes.c_uint64),
         ("status", ctypes.c_int32),
+    ]
+
+
+class _LabelCanvasC(ctypes.Structure):
+    _fields_ = [
+        ("move_x", ctypes.c_double),
+        ("move_y", ctypes.c_double),
+        ("width", ctypes.c_double),
+        ("height", ctypes.c_double),
     ]
 
 
@@ -243,8 +253,35 @@ def _load_lib() -> ctypes.CDLL:
     lib.stratum_max_bends_compound.argtypes = compound_argtypes[4:10]
     lib.stratum_max_bends_compound.restype = ctypes.c_uint64
 
+    lib.stratum_place_labels.argtypes = [
+        c_dbl_p,
+        ctypes.c_size_t,  # nodes
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_size_t,  # parents
+        c_u32_p,
+        ctypes.c_size_t,  # lines
+        c_dbl_p,
+        ctypes.c_size_t,  # labels
+        c_dbl_p,
+        ctypes.c_size_t,  # points
+        ctypes.c_uint32,  # vertical
+        *[ctypes.c_double] * 5,  # offset, size, padding
+        ctypes.c_uint32,  # can_move
+        c_dbl_p,
+        ctypes.c_size_t,  # out
+    ]
+    lib.stratum_place_labels.restype = _LabelCanvasC
+
     _LIB = lib
     return lib
+
+
+def _check_trap(lib: ctypes.CDLL) -> None:
+    trap_code = int(lib.blood_last_trap_code())
+    if trap_code != 0:
+        raw_msg = lib.blood_last_trap_msg()
+        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
+        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
 
 
 def _bend_buffer(cap: int) -> Any:
@@ -451,11 +488,7 @@ def run_layout_flat(
             bend_cap,
         )
 
-    trap_code = int(lib.blood_last_trap_code())
-    if trap_code != 0:
-        raw_msg = lib.blood_last_trap_msg()
-        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
-        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    _check_trap(lib)
 
     if bounds.status != 0:
         raise StratumNativeError(f"stratum_layout_flat failed with status {bounds.status}")
@@ -580,11 +613,7 @@ def run_layout_compound(
         4 * label_count,
     )
 
-    trap_code = int(lib.blood_last_trap_code())
-    if trap_code != 0:
-        raw_msg = lib.blood_last_trap_msg()
-        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
-        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    _check_trap(lib)
     if bounds.status != 0:
         raise StratumNativeError(f"stratum_layout_compound_ex failed with status {bounds.status}")
     total_bends = int(bounds.total_bends)
@@ -604,6 +633,53 @@ def run_layout_compound(
         total_height=float(bounds.height),
         label_room=list(out_room),
     )
+
+
+def run_place_labels(
+    nodes: Sequence[float],
+    parents: Sequence[int],
+    lines: Sequence[int],
+    labels: Sequence[float],
+    points: Sequence[float],
+    *,
+    vertical: bool,
+    offset: tuple[float, float],
+    size: tuple[float, float],
+    padding: float,
+    can_move: bool,
+) -> tuple[list[float], tuple[float, float, float, float]]:
+    """Place edge labels with ``stratum_core.place_labels``, which describes every input.
+
+    Returns six values per label: x, y, width, height and its center. Then how far the drawing has
+    to move, and its new size.
+    """
+    lib = _load_lib()
+
+    def buffer(kind: Any, code: str, values: Sequence[float]) -> Any:
+        return (kind * len(values)).from_buffer(array(code, values)) if values else None
+
+    out = (ctypes.c_double * len(labels))()
+    canvas = lib.stratum_place_labels(
+        buffer(ctypes.c_double, "d", nodes),
+        len(nodes),
+        buffer(ctypes.c_int32, "i", parents),
+        len(parents),
+        buffer(ctypes.c_uint32, "I", lines),
+        len(lines),
+        buffer(ctypes.c_double, "d", labels),
+        len(labels),
+        buffer(ctypes.c_double, "d", points),
+        len(points),
+        int(vertical),
+        *offset,
+        *size,
+        padding,
+        int(can_move),
+        out,
+        len(out),
+    )
+    _check_trap(lib)
+    return out[:], (canvas.move_x, canvas.move_y, canvas.width, canvas.height)
 
 
 def run_layout_buffers(
@@ -722,11 +798,7 @@ def run_layout_buffers(
             bend_cap,
         )
 
-    trap_code = int(lib.blood_last_trap_code())
-    if trap_code != 0:
-        raw_msg = lib.blood_last_trap_msg()
-        msg = raw_msg.decode("utf-8", errors="replace") if raw_msg else "unknown trap"
-        raise StratumNativeError(f"Blood trap {trap_code}: {msg}")
+    _check_trap(lib)
 
     if bounds.status != 0:
         raise StratumNativeError(f"stratum_layout_flat failed with status {bounds.status}")

@@ -1,8 +1,9 @@
 /**
  * Collision-free edge label placement along routed polylines.
  *
- * Mirrors `packages/python/stratum/labels.py` operation for operation, so that both give the
- * same positions. Change them together.
+ * Mirrors `packages/stratum_core/place/place_labels.blood` operation for operation, so that both
+ * give the same positions. Change them together. The WASM files do not have the core version,
+ * because it is larger than this one.
  */
 
 // Clear space kept between a label and a node or another label.

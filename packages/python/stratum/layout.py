@@ -8,7 +8,7 @@ from typing import Any
 
 from stratum._native import run_layout_flat
 from stratum._nodes import check_unique_ids, node_size
-from stratum.labels import EdgeLabel, cover_labels, label_size, label_text, place_edge_labels
+from stratum.labels import add_labels, label_size, label_text
 from stratum.options import (
     Direction,
     EdgeRouting,
@@ -250,9 +250,7 @@ def layout(
             "edge_routing": effective_opts.edge_routing.name,
         }
 
-    labels: list[EdgeLabel] = []
-    labeled_edges: list[dict[str, Any]] = []
-    node_center_by_id: dict[str, tuple[float, float]] | None = None
+    label_rooms: dict[int, tuple[float, float, float, float]] = {}
     positioned_edges = []
     for idx, eid in enumerate(edge_ids):
         start = bend_start[idx]
@@ -268,64 +266,39 @@ def layout(
             "target": tgt_id,
             "bends": bends,
         }
-        src_pt: tuple[float, float] | None = None
-        tgt_pt: tuple[float, float] | None = None
         if has_ports:
             sp_id, tp_id = edge_port_ids(raw_edge)
             src_port = ports_by_node.get(src_id, {}).get(str(sp_id)) if sp_id is not None else None
             tgt_port = ports_by_node.get(tgt_id, {}).get(str(tp_id)) if tp_id is not None else None
             # The bends already lead from port to port.
             if src_port is not None:
-                src_pt = edge_out["source_point"] = (src_port.x, src_port.y)
+                edge_out["source_point"] = (src_port.x, src_port.y)
             if tgt_port is not None:
-                tgt_pt = edge_out["target_point"] = (tgt_port.x, tgt_port.y)
+                edge_out["target_point"] = (tgt_port.x, tgt_port.y)
 
         if idx in label_sizes:
-            if node_center_by_id is None:
-                node_center_by_id = {
-                    str(n["id"]): (
-                        float(n["x"]) + float(n["width"]) * 0.5,
-                        float(n["y"]) + float(n["height"]) * 0.5,
-                    )
-                    for n in positioned_nodes
-                }
-            lw, lh = label_sizes[idx]
-            start_pt = src_pt if src_pt is not None else node_center_by_id[src_id]
-            end_pt = tgt_pt if tgt_pt is not None else node_center_by_id[tgt_id]
-            polyline: list[tuple[float, float]] = [start_pt, *bends, end_pt]
-            gap: tuple[float, float] | None = None
             lo, hi = label_gaps[idx]
             # A pinned node was moved after layout, so the gap no longer describes its edges.
             moved = has_fixed and any(i in fixed and i in pinned for i in (src_id, tgt_id))
-            if hi > lo and not moved:
-                shift = oy if vertical else ox
-                gap = (lo + shift, hi + shift)
-            labels.append(EdgeLabel(polyline, lw, lh, gap))
-            labeled_edges.append(edge_out)
+            label_rooms[idx] = (0.0, 0.0, 0.0, 0.0) if moved else (lo, hi, 0.0, 0.0)
             text = label_text(raw_edge.get("label"))
             if text is not None:
                 edge_out["label"] = text
         positioned_edges.append(edge_out)
 
     if label_sizes:
-        node_boxes = [
-            (float(n["x"]), float(n["y"]), float(n["width"]), float(n["height"]))
-            for n in positioned_nodes
-        ]
-        placed_labels = place_edge_labels(labels, node_boxes, vertical=vertical)
-        for edge_out, placed in zip(labeled_edges, placed_labels, strict=True):
-            edge_out["label_position"] = placed.as_dict()
-        padding = effective_opts.padding
-        if not (math.isfinite(padding) and padding >= 0.0):
-            padding = 12.0
-        total_w, total_h = cover_labels(
+        total_w, total_h = add_labels(
             positioned_nodes,
             positioned_edges,
-            (total_w, total_h),
-            offset,
-            padding,
+            list(zip(edge_src, edge_tgt, strict=True)),
+            label_sizes,
+            label_rooms,
+            size=(total_w, total_h),
+            offset=offset,
+            padding=effective_opts.padding,
+            vertical=vertical,
             # Pinned nodes have to stay where the caller put them.
-            may_shift=not has_fixed,
+            can_move=not has_fixed,
         )
 
     return {

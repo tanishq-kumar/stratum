@@ -164,7 +164,7 @@ let result = stratum_core.layout(widths, heights, from, to, stratum_core.default
 // result.x[i], result.y[i], result.bends[e]
 ```
 
-Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. To lay out graphs many times per second, reuse a workspace and your own memory:
+Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. With label sizes, `result.labels[e]` is the place of each label. To lay out graphs many times per second, reuse a workspace and your own memory:
 
 ```blood
 let ws = stratum_core.workspace_new()
@@ -261,7 +261,7 @@ Every engine uses network simplex layering and Brandes–Köpf placement. This c
 - **P4 Coordinate Assignment**: balanced simple placement and 4-pass Brandes–Köpf alignment/compaction/legalization across all 4 directions (`RIGHT`, `LEFT`, `DOWN`, `UP`).
 - **P5 Edge Routing**: orthogonal channel routing, polylines, cubic Bézier splines, concentric exterior self-loop arches with their own room, and parallel/antiparallel multi-edge lane separation.
 - **Hierarchical Compound Layout**: native Blood bottom-up container sizing (`group_padding`, `group_header_height`) and orthogonal routes for edges between containers, around unrelated nodes and containers (available in Blood core, Python, and JS/WASM).
-- **Edge Labels**: layer gaps and containers grow to fit labels, and Python and JS/WASM place them at the same positions.
+- **Edge Labels**: layer gaps and containers grow to fit labels, and Blood, Python and JS/WASM place them at the same positions.
 - **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (Blood core, Python, and JS/WASM, also in graphs with containers).
 - **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
 - **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.

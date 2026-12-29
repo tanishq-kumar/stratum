@@ -1,0 +1,328 @@
+namespace stratum_core
+
+// Places edge labels beside their lines, clear of the nodes and of each other.
+//
+// A label with room between two layers stays in the middle of it, level with the part of its line that
+// crosses it, and moves across the flow only. The labels of one room are placed together, in the order of
+// their lines, so that the labels of two edges side by side do not change sides. Labels without such a room
+// come last. They go to the middle of their line and move along either axis, whichever is shorter. A line
+// that ends where it starts is a self-loop: its label moves across the flow only, away from the node.
+
+// Blocked places that overlap by less than this only touch: it is a rounding error.
+const LABEL_TOUCH: f64 = 1e-9
+
+// How far a drawing has to move to hold all labels, and its size then.
+@repr(C)
+@derive(Copy)
+pub struct LabelCanvas {
+    pub move_x: f64
+    pub move_y: f64
+    pub width: f64
+    pub height: f64
+}
+
+pub struct LabelScratch {
+    // The ranges along one axis where a label cannot be, and their order.
+    // For the labels of one room: how far each is from the first, and the sum and length of each block.
+    pub lo: Vec<f64>
+    pub hi: Vec<f64>
+    pub len: Vec<f64>
+    pub ids: Vec<u32>
+    // The middle of each label across the flow.
+    pub middle: Vec<f64>
+    // 3 for the groups around a whole edge: its label can cover them.
+    pub around: Vec<u8>
+}
+
+pub fn label_scratch_new() -> LabelScratch {
+    LabelScratch {
+        lo: Vec.new<f64>(),
+        hi: Vec.new<f64>(),
+        len: Vec.new<f64>(),
+        ids: Vec.new<u32>(),
+        middle: Vec.new<f64>(),
+        around: Vec.new<u8>(),
+    }
+}
+
+// The point halfway along the part of a line that is between `from` and `to` on the flow axis, or none if
+// this part has no length. The line has the points `first` to `last`.
+priv fn line_middle(points: [f64], first: u64, last: u64, from: f64, to: f64, flow: u64) -> Option<[f64; 2]> {
+    let whole = to == std.f64.INFINITY
+    // First without a goal, to measure the line.
+    let goal = std.f64.INFINITY
+    let end = [0.0f64, 0.0]
+    for _ in 0..2 {
+        let passed = 0.0f64
+        for k in first..last {
+            let p = [points[2 * k], points[2 * k + 1]]
+            let q = [points[2 * k + 2], points[2 * k + 3]]
+            let dx = q[0] - p[0]
+            let dy = q[1] - p[1]
+            let a = p[flow]
+            let b = q[flow]
+            if a == b {
+                if !(from <= a && a <= to) { continue }
+            } else if !whole {
+                let t0 = (from - a) / (b - a)
+                let t1 = (to - a) / (b - a)
+                let begin = high(low(t0, t1), 0.0)
+                let stop = low(high(t0, t1), 1.0)
+                if !(stop > begin) { continue }
+                q = [p[0] + dx * stop, p[1] + dy * stop]
+                p = [p[0] + dx * begin, p[1] + dy * begin]
+                dx = q[0] - p[0]
+                dy = q[1] - p[1]
+            }
+            let length = (dx * dx + dy * dy).sqrt()
+            if passed + length >= goal && length > 1e-9 {
+                let t = (goal - passed) / length
+                return .Some([p[0] + dx * t, p[1] + dy * t])
+            }
+            passed = passed + length
+            end = q
+        }
+        if !(passed > 1e-9) { return .None }
+        goal = passed * 0.5
+    }
+    .Some(end)
+}
+
+// Adds the ranges along `axis` where a label of this size cannot be, because a box is there. `at` is its
+// place on both axes. Each box starts with x, y, width and height, and has `stride` values.
+priv fn block_ranges(mut ls: LabelScratch, boxes: [f64], stride: u64, skip: bool, axis: u64, at: [f64; 2], size: [f64; 2]) {
+    let other = 1 - axis
+    for i in 0..boxes.len() / stride {
+        if skip && ls.around[i] == 3 { continue }
+        let b = stride * i
+        if at[other] < boxes[b + other] + boxes[b + other + 2] + LABEL_MARGIN && at[other] + size[other] + LABEL_MARGIN > boxes[b + other] {
+            ls.lo.push(boxes[b + axis] - size[axis] - LABEL_MARGIN)
+            ls.hi.push(boxes[b + axis] + boxes[b + axis + 2] + LABEL_MARGIN)
+        }
+    }
+}
+
+// The free place along `axis` that is closest to `at`.
+priv fn nearest_free(mut ls: LabelScratch, nodes: [f64], placed: [f64], axis: u64, at: [f64; 2], size: [f64; 2]) -> f64 {
+    let start = at[axis]
+    ls.lo.clear()
+    ls.hi.clear()
+    block_ranges(mut ls, nodes, 4, ls.around.len() > 0, axis, at, size)
+    block_ranges(mut ls, placed, 6, false, axis, at, size)
+    let blocked = false
+    ls.ids.clear()
+    for i in 0..ls.lo.len() {
+        blocked = blocked || (ls.lo[i] < start && start < ls.hi[i])
+        ls.ids.push(i.to_u32())
+    }
+    if !blocked { return start }
+
+    // Ranges that overlap are one range.
+    sort_ids(mut ls.ids, 0, ls.ids.len(), ls.lo)
+    let from = -std.f64.INFINITY
+    let to = from
+    for id in ls.ids {
+        let next = ls.lo[id.to_u64()]
+        if next >= to - LABEL_TOUCH {
+            if from < start && start < to { break }
+            from = next
+            to = next
+        }
+        to = high(to, ls.hi[id.to_u64()])
+    }
+    if to - start <= start - from { to } else { from }
+}
+
+// Moves the labels `ls.ids` of one room apart, as little as possible: labels that touch share the shift.
+// With `side_to` above `side_from` they stay between them, if there is room for all. `axis` is the one
+// across the flow. Changes the middles in `out`.
+priv fn spread_labels(mut ls: LabelScratch, labels: [f64], axis: u64, side_from: f64, side_to: f64, mut out: [f64]) {
+    let count = ls.ids.len()
+    sort_ids(mut ls.ids, 0, count, ls.middle)
+    ls.lo.clear()
+    ls.hi.clear()
+    ls.len.clear()
+    let offset = 0.0
+    let before = 0.0
+    for k in 0..count {
+        let i = ls.ids[k].to_u64()
+        let size = labels[6 * i + axis]
+        if k > 0 { offset = offset + ((before + size) * 0.5 + LABEL_MARGIN) }
+        before = size
+        ls.lo.push(offset)
+        let sum = ls.middle[i] - offset
+        let len = 1.0
+        while ls.hi.len() > 0 {
+            let last = ls.hi.len() - 1
+            if ls.hi[last] / ls.len[last] <= sum / len { break }
+            sum = ls.hi[last] + sum
+            len = ls.len[last] + len
+            ls.hi.truncate(last)
+            ls.len.truncate(last)
+        }
+        ls.hi.push(sum)
+        ls.len.push(len)
+    }
+    let least = side_from + labels[6 * ls.ids[0].to_u64() + axis] * 0.5
+    let most = side_to - before * 0.5 - offset
+    let k = 0u64
+    for b in 0..ls.hi.len() {
+        let shift = ls.hi[b] / ls.len[b]
+        if side_to > side_from { shift = high(low(shift, most), least) }
+        for _ in 0..ls.len[b].to_u64() {
+            out[6 * ls.ids[k].to_u64() + 4 + axis] = shift + ls.lo[k]
+            k = k + 1
+        }
+    }
+}
+
+// Puts label `i` at the free place closest to its middle in `out`. With `both` it may move along both axes.
+priv fn put_label(mut ls: LabelScratch, nodes: [f64], labels: [f64], i: u64, flow: u64, both: bool, mut out: [f64]) {
+    let center = [out[6 * i + 4], out[6 * i + 5]]
+    let size = [labels[6 * i], labels[6 * i + 1]]
+    let at = [center[0] - size[0] * 0.5, center[1] - size[1] * 0.5]
+    let axis = 1 - flow
+    let free = nearest_free(mut ls, nodes, out, axis, at, size)
+    if both {
+        let along = nearest_free(mut ls, nodes, out, flow, at, size)
+        if (along - at[flow]).abs() < (free - at[axis]).abs() {
+            axis = flow
+            free = along
+        }
+    }
+    if free != at[axis] {
+        at[axis] = free
+        center[axis] = free + size[axis] * 0.5
+    }
+    for a in 0..2 {
+        out[6 * i + a] = at[a]
+        out[6 * i + a + 2] = size[a]
+        out[6 * i + a + 4] = center[a]
+    }
+}
+
+// Adds `bit` to the marks of node `x` and of the groups around it.
+priv fn mark_around(mut around: Vec<u8>, parents: [i32], x: u32, bit: u8) {
+    let p = x.to_i32()
+    // Parents that form a cycle end the walk.
+    while p >= 0 && around[p.to_u64()] & bit == 0 {
+        around[p.to_u64()] = around[p.to_u64()] | bit
+        p = parents[p.to_u64()]
+    }
+}
+
+// Two labels are in the same room if these are equal. No room is 0..0.
+priv fn same_room(labels: [f64], i: u64, j: u64) -> bool {
+    for v in 2..6 {
+        if labels[6 * i + v] != labels[6 * j + v] { return false }
+    }
+    true
+}
+
+// Places labels after a layout. All places are final ones: with `offset_x` and `offset_y` if the drawing has
+// an offset. Only the rooms are without it, as the layout gives them.
+//
+// - `nodes`: x, y, width and height of each node.
+// - `parents`: the group of each node as for the layout, or empty without groups.
+// - `lines`: 3 values per label, the two nodes of its edge and then how many of the `points` there are up to
+//   the end of its line.
+// - `labels`: 6 values per label, its width and height and then its `LabelRoom`.
+// - `points`: x and y of all points of all lines. A line goes from node to node, ends included.
+//
+// `out` gets 6 values per label: x, y, width, height and its center. The canvas grows to hold every label
+// with `padding` around it. If a label is too far to the left or top, and `can_move` is true, the caller has
+// to move the drawing by `move_x` and `move_y`. The places in `out` are already moved.
+pub fn place_labels(
+    mut ls: LabelScratch,
+    nodes: [f64],
+    parents: [i32],
+    lines: [u32],
+    labels: [f64],
+    points: [f64],
+    vertical: bool,
+    offset_x: f64,
+    offset_y: f64,
+    width: f64,
+    height: f64,
+    padding: f64,
+    can_move: bool,
+    mut out: [f64],
+) -> LabelCanvas {
+    let count = lines.len() / 3
+    let flow = if vertical { 1u64 } else { 0 }
+    let cross = 1 - flow
+    let offset = [offset_x, offset_y]
+    let nested = parents.len() > 0
+    ls.middle.clear()
+    ls.around.clear()
+
+    // Every label starts in the middle of its line, or of the part in its room.
+    let first = 0u64
+    for i in 0..count {
+        let last = lines[3 * i + 2].to_u64() - 1
+        let from_room = labels[6 * i + 2] + offset[flow]
+        let to_room = labels[6 * i + 3] + offset[flow]
+        let middle = line_middle(points, first, last, -std.f64.INFINITY, std.f64.INFINITY, flow) ?? [points[2 * first], points[2 * first + 1]]
+        if to_room > from_room {
+            middle = line_middle(points, first, last, from_room, to_room, flow) ?? middle
+            middle[flow] = (from_room + to_room) * 0.5
+        }
+        // Without a place yet, it is in nobody's way.
+        out[6 * i] = std.f64.NAN
+        out[6 * i + 1] = std.f64.NAN
+        out[6 * i + 4] = middle[0]
+        out[6 * i + 5] = middle[1]
+        ls.middle.push(middle[cross])
+        first = last + 1
+    }
+
+    // In a graph with groups, nothing but labels is in a room.
+    let near: [f64] = if nested { [] } else { nodes }
+    for i in 0..count {
+        let r = 6 * i + 2
+        if !(labels[r + 1] > labels[r]) || out[6 * i] == out[6 * i] { continue }
+        ls.ids.clear()
+        for j in i..count {
+            if same_room(labels, i, j) { ls.ids.push(j.to_u32()) }
+        }
+        spread_labels(mut ls, labels, cross, labels[r + 2] + offset[cross], labels[r + 3] + offset[cross], mut out)
+        for j in i..count {
+            if same_room(labels, i, j) { put_label(mut ls, near, labels, j, flow, false, mut out) }
+        }
+    }
+
+    first = 0
+    for i in 0..count {
+        let last = lines[3 * i + 2].to_u64() - 1
+        if out[6 * i] != out[6 * i] {
+            if nested {
+                reset_fill_u8(mut ls.around, parents.len(), 0)
+                mark_around(mut ls.around, parents, lines[3 * i], 1)
+                mark_around(mut ls.around, parents, lines[3 * i + 1], 2)
+                if lines[3 * i] == lines[3 * i + 1] { ls.around[lines[3 * i].to_u64()] = 0 }
+            }
+            let both = points[2 * first] != points[2 * last] || points[2 * first + 1] != points[2 * last + 1]
+            put_label(mut ls, nodes, labels, i, flow, both, mut out)
+        }
+        first = last + 1
+    }
+
+    let margin = sanitize_non_neg(padding, 12.0)
+    let move_by = [0.0f64, 0.0]
+    let size = [width, height]
+    if count > 0 {
+        for a in 0..2 {
+            let least = std.f64.INFINITY
+            for i in 0..count { least = low(least, out[6 * i + a]) }
+            if can_move { move_by[a] = high(margin - (least - offset[a]), 0.0) }
+            let most = -std.f64.INFINITY
+            for i in 0..count {
+                out[6 * i + a] = out[6 * i + a] + move_by[a]
+                out[6 * i + a + 4] = out[6 * i + a + 4] + move_by[a]
+                most = high(most, out[6 * i + a] + out[6 * i + a + 2])
+            }
+            size[a] = high(size[a] + move_by[a], most - offset[a] + margin)
+        }
+    }
+    LabelCanvas { move_x: move_by[0], move_y: move_by[1], width: size[0], height: size[1] }
+}

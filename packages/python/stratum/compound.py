@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stratum._native import run_layout_compound
 from stratum._nodes import check_unique_ids
-from stratum.labels import EdgeLabel, cover_labels, label_size, label_text, place_edge_labels
+from stratum.labels import add_labels, label_size, label_text
 from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
 from stratum.ports import edge_port_ids, edge_port_specs, resolve_node_ports
 
@@ -161,31 +160,21 @@ def layout_compound(
         positioned_edges.append(edge_out)
 
     width, height = result.total_width, result.total_height
-    labeled = [
-        i for i, s in enumerate(label_sizes) if s and sources[i] < count and targets[i] < count
-    ]
+    labeled = {
+        i: s for i, s in enumerate(label_sizes) if s and sources[i] < count and targets[i] < count
+    }
     if labeled:
-        vertical = effective_opts.direction in (Direction.DOWN, Direction.UP)
-        labels = _nested_labels(
-            labeled,
+        width, height = add_labels(
             positioned_nodes,
             positioned_edges,
-            label_sizes,
-            result.label_room,
-            parents,
             ends,
-            vertical,
-            (ox, oy),
-        )
-        for i, placed in zip(
-            labeled, place_edge_labels(labels, (), vertical=vertical), strict=True
-        ):
-            positioned_edges[i]["label_position"] = placed.as_dict()
-        usable = effective_opts.padding
-        if not (math.isfinite(usable) and usable >= 0.0):
-            usable = 12.0
-        width, height = cover_labels(
-            positioned_nodes, positioned_edges, (width, height), offset, usable
+            labeled,
+            {i: result.label_room[4 * i : 4 * i + 4] for i in labeled},
+            size=(width, height),
+            offset=offset,
+            padding=effective_opts.padding,
+            vertical=effective_opts.direction in (Direction.DOWN, Direction.UP),
+            parents=parents,
         )
 
     if relative_children:
@@ -220,65 +209,3 @@ def _label_size(edge: Mapping[str, Any]) -> tuple[float, float] | None:
         edge.get("labelWidth") if width is None else width,
         edge.get("labelHeight") if height is None else height,
     )
-
-
-def _nested_labels(
-    labeled: Sequence[int],
-    nodes: Sequence[Mapping[str, Any]],
-    edges: Sequence[Mapping[str, Any]],
-    sizes: Sequence[tuple[float, float] | None],
-    room: Sequence[float],
-    parents: Sequence[int],
-    ends: Sequence[tuple[int, int]],
-    vertical: bool,
-    offset: tuple[float, float],
-) -> list[EdgeLabel]:
-    """Return the labels of a graph with containers, for ``place_edge_labels``.
-
-    Nothing else is in the gap of a label. A label without one stays clear of every box, except
-    the containers around its whole edge.
-    """
-    flow, across = (offset[1], offset[0]) if vertical else offset
-    boxes = [(n["x"], n["y"], n["width"], n["height"]) for n in nodes]
-    around: dict[frozenset[int], list[tuple[float, float, float, float]]] = {}
-
-    def containers_of(i: int) -> set[int]:
-        out: set[int] = set()
-        p = parents[i]
-        # Parents that form a cycle end the walk.
-        while p >= 0 and p not in out:
-            out.add(p)
-            p = parents[p]
-        return out
-
-    def obstacles(u: int, v: int) -> list[tuple[float, float, float, float]]:
-        shared = (containers_of(u) | {u}) & (containers_of(v) | {v})
-        if u == v:
-            shared.discard(u)
-        key = frozenset(shared)
-        if key not in around:
-            around[key] = [box for i, box in enumerate(boxes) if i not in shared]
-        return around[key]
-
-    def center(i: int) -> tuple[float, float]:
-        x, y, w, h = boxes[i]
-        return x + w * 0.5, y + h * 0.5
-
-    labels: list[EdgeLabel] = []
-    for i in labeled:
-        size = sizes[i]
-        assert size is not None
-        u, v = ends[i]
-        edge = edges[i]
-        line = [
-            edge.get("source_point") or center(u),
-            *edge["bends"],
-            edge.get("target_point") or center(v),
-        ]
-        lo, hi, start, end = room[4 * i : 4 * i + 4]
-        if hi > lo:
-            inside = (start + across, end + across) if end > start else None
-            labels.append(EdgeLabel(line, *size, (lo + flow, hi + flow), inside, ()))
-        else:
-            labels.append(EdgeLabel(line, *size, None, None, obstacles(u, v)))
-    return labels
