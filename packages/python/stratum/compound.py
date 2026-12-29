@@ -203,6 +203,7 @@ def layout_compound(
         "edges": positioned_edges,
         "width": width,
         "height": height,
+        "edge_routing": effective_opts.edge_routing.name,
     }
 
 

@@ -247,6 +247,7 @@ def layout(
             "edges": positioned_edges,
             "width": total_w,
             "height": total_h,
+            "edge_routing": effective_opts.edge_routing.name,
         }
 
     labels: list[EdgeLabel] = []
@@ -332,4 +333,5 @@ def layout(
         "edges": positioned_edges,
         "width": total_w,
         "height": total_h,
+        "edge_routing": effective_opts.edge_routing.name,
     }
