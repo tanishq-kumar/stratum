@@ -1435,6 +1435,118 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
 }
 ```
 
+### Coming from elkjs
+
+Live: https://tanishq-kumar.github.io/stratum/guide/elkjs.html
+
+change one import, and keep the graph you already build. it covers common layered graphs, not all of ELK.
+
+- one line changes: `stratum-layout/elk` takes the same JSON, and gives it back with `x`, `y` and `sections`. the first `layout()` loads the engine by itself.
+- a new graph comes back: elkjs writes into the graph you hand in. Stratum leaves it alone, so read the result, not the input.
+- not the same drawing: it is another engine. boxes and lines can end up in other places than before, so look at your own graphs before you ship it.
+
+Works:
+
+- boxes, edges, ports and edge labels, also with `children` inside `children`
+- direction, padding, and the space between boxes and layers
+- the three edge routings: orthogonal, polyline and splines
+- network simplex and longest path layers, Brandes-Köpf and simple placement, thoroughness
+- option names with `elk.` or `org.eclipse.elk.`, and `defaultLayoutOptions`
+
+Different or missing:
+
+- only the layered algorithm. force, stress, radial and mrtree are missing
+- `cytoscape-elk` does not work with it, because it reads the graph it handed in
+- only the first label of an edge is placed
+- fixed port positions are ignored, and `elk.padding` uses its largest side for all four
+- with groups, polylines and splines can cross other boxes
+- a box without a size is 100 by 40. in elkjs it is 0 by 0
+
+```js
+// before: import ELK from "elkjs/lib/elk.bundled.js";
+import ELK from "stratum-layout/elk";
+
+const elk = new ELK();
+
+const box = (id) => ({ id, width: 100, height: 36 });
+const line = (a, b) => ({ id: `${a} to ${b}`, sources: [a], targets: [b] });
+
+const graph = await elk.layout({
+  id: "root",
+  layoutOptions: {
+    "elk.algorithm": "layered",
+    "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+    "elk.direction": "RIGHT",
+    "elk.spacing.nodeNode": "24",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "40",
+  },
+  children: [
+    box("upload"),
+    { id: "checks", children: [box("virus scan"), box("file type")] },
+    box("resize"),
+    box("save"),
+  ],
+  edges: [
+    line("upload", "virus scan"), line("upload", "file type"),
+    line("virus scan", "resize"), line("file type", "resize"),
+    line("resize", "save"),
+  ],
+});
+
+graph.children[0].x; // the top left corner, as before
+```
+
+### Coming from dagre
+
+Live: https://tanishq-kumar.github.io/stratum/guide/dagre.html
+
+change the import and load the engine once. your graph code stays as it is.
+
+- two lines change: `stratum-layout/dagre` has the same `Graph` and `layout()`. the engine is WebAssembly, so call `initStratum()` once, before the first layout.
+- x and y are the center: as in dagre. code that does `x - width / 2` keeps working.
+- set the ranker: dagre uses `network-simplex` by itself. Stratum uses the faster longest path unless you ask for it.
+- with React Flow: if dagre only sits in a helper for React Flow, you do not need it. reactFlow() takes your nodes and edges directly, also with groups.
+
+Works:
+
+- nodes, edges, groups with `setParent()`, and more than one edge between two nodes
+- `rankdir`, `nodesep`, `ranksep`, `marginx`, `marginy` and `ranker`
+- edge labels with a `width` and `height` get their own room
+- edge `points`, from border to border
+
+Different or missing:
+
+- `minlen`, `weight`, `labelpos`, `edgesep`, `align` and `acyclicer` are ignored
+- some `Graph` methods are missing, such as `removeEdge`, `hasEdge`, `successors`, `predecessors` and `setPath`
+- `graphlib.alg` is missing
+- edges have mostly right angles. dagre gives points for a curve
+
+```js
+// before: import dagre from "@dagrejs/dagre";
+import dagre from "stratum-layout/dagre";
+
+await dagre.initStratum(); // new: once, before the first layout
+
+const g = new dagre.graphlib.Graph();
+g.setGraph({ rankdir: "LR", nodesep: 24, ranksep: 44, ranker: "network-simplex" });
+g.setDefaultEdgeLabel(() => ({}));
+
+for (const id of ["question", "search", "memory", "model", "check", "answer"]) {
+  g.setNode(id, { width: 92, height: 36 });
+}
+g.setEdge("question", "search");
+g.setEdge("question", "memory");
+g.setEdge("search", "model");
+g.setEdge("memory", "model");
+g.setEdge("model", "check");
+g.setEdge("check", "search"); // not sure yet, so look again
+g.setEdge("check", "answer");
+
+dagre.layout(g);
+
+g.node("answer").x; // the center of the box, as before
+```
+
 ### A NetworkX graph
 
 Live: https://tanishq-kumar.github.io/stratum/guide/networkx.html
@@ -1665,6 +1777,32 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     }
 }
 ```
+
+## Limits and compatibility
+
+|  | JavaScript | Python | Blood | C | terminal |
+| --- | --- | --- | --- | --- | --- |
+| boxes, lines and self-loops | yes | yes | yes | yes | yes |
+| corners, straight lines and curves | yes | yes | yes | yes | yes |
+| first and last layer | yes | yes | yes | yes | yes |
+| groups | yes | yes | yes | yes | no |
+| ports | yes | yes | yes | yes | no |
+| room for edge labels | yes | yes | yes | yes | no |
+| places edge labels for you | yes | yes | no | no | no |
+| previous | yes | yes | yes | yes | no |
+| saves an SVG | no | yes | no | no | yes |
+
+- layered is the only layout: it is made for graphs with a direction. for networks like friends of friends, or for radial and circular pictures, use another library.
+- it does not draw: you get positions, line routes and label places. only Python and the terminal can save an SVG.
+- first and last layer, and previous: they are ignored in graphs with groups. they only work without groups for now.
+- straight lines and curves: they can cross other boxes. corners go around every box.
+- previous keeps the order, not the place: boxes that share a layer do not swap. they can still move a little to make room.
+- long lines over 2,048 boxes: the engine then stops saving room for every long line. those lines still go around the boxes, but some take a detour past the outside.
+- common graphs work, not everything: each page has the full list: from elkjs and from dagre.
+- the picture will be different: it is another engine. the same graph gets other positions.
+- JavaScript: everywhere with WebAssembly: browsers, Node, Bun and Deno. Vite 8 works as it is. Vite 5 to 7 need one line in their config.
+- Python: 3.11 or newer.
+- Python, C and terminal: Linux with glibc 2.28 or newer and Windows, on x86-64 and arm64. macOS 15 or newer on Apple silicon. not Alpine Linux or Intel Macs.
 
 ## When it goes wrong
 

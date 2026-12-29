@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coming from elkjs - Stratum guide</title>
+<meta name="description" content="Change one import, and keep the graph you already build. it covers common layered graphs, not all of ELK.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/elkjs.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Coming from elkjs - Stratum guide">
+<meta property="og:description" content="Change one import, and keep the graph you already build. it covers common layered graphs, not all of ELK.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/elkjs.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<link rel="modulepreload" href="../stage.js">
+<link rel="modulepreload" href="../liquid.js">
+<link rel="modulepreload" href="../blood.js">
+<link rel="modulepreload" href="../geometry.js">
+<script type="module" src="../guide.js"></script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/elkjs.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/elkjs.html", "headline": "Coming from elkjs", "name": "Coming from elkjs - Stratum guide", "description": "Change one import, and keep the graph you already build. it covers common layered graphs, not all of ELK.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "Coming from elkjs", "item": "https://tanishq-kumar.github.io/stratum/guide/elkjs.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: from elkjs</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>switching over</span><ul><li><a href="elkjs.html" aria-current=page>from elkjs</a></li><li><a href="dagre.html">from dagre</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="limits.html">limits and compatibility</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">switching over</p>
+    <h1>Coming from elkjs</h1>
+    <p class="lead">change one import, and keep the graph you already build. it covers common layered graphs, not all of ELK.</p>
+    <p class="try">a photo on its way into an app. <span>this is elkjs code, with one line changed.</span></p>
+    
+    <div class="demo">
+    <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
+    <div class="told"><p id="status" aria-live="polite"></p><button type="button" class="go" id="again" hidden><i class="icon loop"></i>play again</button></div>
+    <pre id="said" aria-label="What the code printed"></pre>
+    <p id="problem" hidden></p>
+    <div class="head"><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang" value="js" checked>js</label></fieldset><div class="actions" role="group" aria-label="Code"><button type="button" id="edit" hidden><i class="icon plus"></i><span>write your own</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></div></div>
+    <noscript><style>.codes pre[hidden] { display: block !important; } #lab, .actions, .copies { display: none; }</style></noscript>
+    <div class="codes"><pre class="sample" id="code-js" role="region" aria-label="from elkjs: js" tabindex="0"><code><s>// before: import ELK from "elkjs/lib/elk.bundled.js";</s>
+<i>import</i> ELK <i>from</i> <b>"stratum-layout/elk"</b>;
+
+<i>const</i> elk = <i>new</i> ELK();
+
+<i>const</i> box = (id) =&gt; ({ id, width: 100, height: 36 });
+<i>const</i> line = (a, b) =&gt; ({ id: <b>`${a} to ${b}`</b>, sources: [a], targets: [b] });
+
+<i>const</i> graph = <i>await</i> elk.layout({
+  id: <b>"root"</b>,
+  layoutOptions: {
+    <b>"elk.algorithm"</b>: <b>"layered"</b>,
+    <b>"elk.hierarchyHandling"</b>: <b>"INCLUDE_CHILDREN"</b>,
+    <b>"elk.direction"</b>: <b>"<button type="button" class="flip" data-key="dir" data-n="2"><span>RIGHT</span><span hidden>DOWN</span></button>"</b>,
+    <b>"elk.spacing.nodeNode"</b>: <b>"24"</b>,
+    <b>"elk.layered.spacing.nodeNodeBetweenLayers"</b>: <b>"<button type="button" class="flip" data-key="gap" data-n="2"><span>40</span><span hidden>80</span></button>"</b>,
+  },
+  children: [
+    box(<b>"upload"</b>),
+    { id: <b>"checks"</b>, children: [box(<b>"virus scan"</b>), box(<b>"file type"</b>)] },
+    box(<b>"resize"</b>),
+    box(<b>"save"</b>),
+  ],
+  edges: [
+    line(<b>"upload"</b>, <b>"virus scan"</b>), line(<b>"upload"</b>, <b>"file type"</b>),
+    line(<b>"virus scan"</b>, <b>"resize"</b>), line(<b>"file type"</b>, <b>"resize"</b>),
+    line(<b>"resize"</b>, <b>"save"</b>),
+  ],
+});
+
+graph.children[0].x; <s>// the top left corner, as before</s></code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
+    </div>
+    <h2>What is going on</h2>
+    <ol class="points"><li><h3>one line changes</h3><p><code>stratum-layout/elk</code> takes the same JSON, and gives it back with <code>x</code>, <code>y</code> and <code>sections</code>. the first <code>layout()</code> loads the engine by itself.</p></li><li><h3>a new graph comes back</h3><p>elkjs writes into the graph you hand in. Stratum leaves it alone, so read the result, not the input.</p></li><li><h3>not the same drawing</h3><p>it is another engine. boxes and lines can end up in other places than before, so look at your own graphs before you ship it.</p></li></ol>
+    <h2>Does it fit your app?</h2><div class="fit"><div><h3>works</h3><ul><li>boxes, edges, ports and edge labels, also with <code>children</code> inside <code>children</code></li><li>direction, padding, and the space between boxes and layers</li><li>the three edge routings: orthogonal, polyline and splines</li><li>network simplex and longest path layers, Brandes-Köpf and simple placement, thoroughness</li><li>option names with <code>elk.</code> or <code>org.eclipse.elk.</code>, and <code>defaultLayoutOptions</code></li></ul></div><div><h3>different or missing</h3><ul><li>only the layered algorithm. force, stress, radial and mrtree are missing</li><li><code>cytoscape-elk</code> does not work with it, because it reads the graph it handed in</li><li>only the first label of an edge is placed</li><li>fixed port positions are ignored, and <code>elk.padding</code> uses its largest side for all four</li><li>with groups, polylines and splines can cross other boxes</li><li>a box without a size is 100 by 40. in elkjs it is 0 by 0</li></ul></div></div><p class="note">more detail in the <a href="https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md">migration guide</a> on github. something else broke? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me</a>.</p>
+    
+    <script type="application/json" id="data">{"codes":{"js":"// before: import ELK from \"elkjs/lib/elk.bundled.js\";\nimport ELK from \"stratum-layout/elk\";\n\nconst elk = new ELK();\n\nconst box = (id) => ({ id, width: 100, height: 36 });\nconst line = (a, b) => ({ id: `${a} to ${b}`, sources: [a], targets: [b] });\n\nconst graph = await elk.layout({\n  id: \"root\",\n  layoutOptions: {\n    \"elk.algorithm\": \"layered\",\n    \"elk.hierarchyHandling\": \"INCLUDE_CHILDREN\",\n    \"elk.direction\": \"\u00abdir:RIGHT|DOWN\u00bb\",\n    \"elk.spacing.nodeNode\": \"24\",\n    \"elk.layered.spacing.nodeNodeBetweenLayers\": \"\u00abgap:40|80\u00bb\",\n  },\n  children: [\n    box(\"upload\"),\n    { id: \"checks\", children: [box(\"virus scan\"), box(\"file type\")] },\n    box(\"resize\"),\n    box(\"save\"),\n  ],\n  edges: [\n    line(\"upload\", \"virus scan\"), line(\"upload\", \"file type\"),\n    line(\"virus scan\", \"resize\"), line(\"file type\", \"resize\"),\n    line(\"resize\", \"save\"),\n  ],\n});\n\ngraph.children[0].x; // the top left corner, as before"},"phone":{"dir":1},"frames":{}}</script>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="big.html"><small>before</small>thousands of boxes</a><a class="on" href="dagre.html"><small>next</small>from dagre</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li><li><a href="../llms.txt">llms.txt</a></li></ul>
+</footer>
+</body>
+</html>

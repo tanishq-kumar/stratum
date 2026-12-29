@@ -203,6 +203,17 @@ async function wires() {
 }
 
 install();
+/** The small example, in the language that was picked last, here or in the guide. */
+function speak(lang) {
+  for (const pre of document.querySelectorAll("#code-example [data-lang]")) pre.hidden = pre.dataset.lang !== lang;
+}
+const uses = [...document.querySelectorAll("[name=use]")];
+let known = null;
+try { known = localStorage.getItem("lang"); } catch {}
+for (const input of uses) {
+  if (input.value === known) { input.checked = true; speak(known); }
+  input.addEventListener("change", () => { speak(input.value); try { localStorage.setItem("lang", input.value); } catch {} });
+}
 try {
   await initStratum({ variant: "fast" });
   memory();

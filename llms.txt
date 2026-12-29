@@ -12,6 +12,10 @@ Packages: `stratum-layout` on npm, `strtm` on PyPI (imported as `stratum`).
 
 Layered is the only layout algorithm today. For graphs without a direction (such as social networks), or for force-directed, radial or circular layouts, use another library for now. Stratum does not draw graphs. It has APIs compatible with common use of elkjs and dagre, but not every option of them.
 
+Size: the WebAssembly engine is 51.2 KiB gzipped (69.5 KiB for the faster build), against 470 KiB for elkjs and 64 KiB for dagre. No dependencies.
+
+Limits: `previous` and first/last layers are ignored in graphs with groups. The terminal program has no groups, ports, edge labels or `previous`. The full list is on https://tanishq-kumar.github.io/stratum/guide/limits.html
+
 ## JavaScript and TypeScript
 
 ```bash
@@ -78,6 +82,7 @@ result["nodes"][0]["x"]
 - [Guide with live graphs](https://tanishq-kumar.github.io/stratum/guide/): the same lessons for people, one page each, with code that changes the graph
 - [README](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/README.md): all languages, benchmarks and current limits
 - [React Flow guide](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/react-flow.md): full example with groups, ports, routed edges and labels
+- [From elkjs](https://tanishq-kumar.github.io/stratum/guide/elkjs.html) and [from dagre](https://tanishq-kumar.github.io/stratum/guide/dagre.html): tested code, what works and what is different
 - [Moving from elkjs or dagre](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/docs/drop-in-migration.md): what works and what does not
 - [TypeScript types](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/packages/js/src/index.d.ts): every option and result
 - [Changelog](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/CHANGELOG.md): every change

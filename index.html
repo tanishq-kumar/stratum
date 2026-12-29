@@ -64,6 +64,7 @@
       <label><input type="radio" name="install" value="Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first.">agent</label>
     </fieldset>
     <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
+    <p class="note">no dependencies. 51 KiB gzipped, <a href="#speed">9 times smaller than elkjs</a>.</p>
     <ul class="links"><li><a href="guide/index.html"><i class="mini"></i>guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum"><i class="mini branch"></i>github</a></li><li><a href="models.html"><i class="mini graph"></i>model graphs</a></li></ul>
     <p id="problem" hidden></p>
   </section>
@@ -183,8 +184,8 @@
 setNodes(next.nodes);
 setEdges(next.edges);</code></pre>
       <p class="note">nodes with a <code>parentId</code> go inside their group. the <a href="https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md">guide</a> shows ports, routed edges and labels.</p>
-      <h3 id="use-plain">with anything else</h3>
-      <pre class="sample" role="region" aria-labelledby="use-plain" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
+      <!-- code plain --><div class="head"><h3>with anything else</h3><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="use" value="js" checked>js</label><label><input type="radio" name="use" value="py">python</label><label><input type="radio" name="use" value="blood">blood</label></fieldset></div>
+      <pre class="sample" data-lang="js" role="region" aria-label="A small layout: js" tabindex="0"><code><i>import</i> { initStratum, layout } <i>from</i> <b>"stratum-layout"</b>;
 
 <i>await</i> initStratum();
 
@@ -196,13 +197,98 @@ setEdges(next.edges);</code></pre>
   [{ source: <b>"build"</b>, target: <b>"test"</b> }],
   { direction: <b>"RIGHT"</b> },
 );
-nodes[0].x; <s>// nodes have x and y, edges have bends</s></code></pre>
+nodes[1].x; <s>// nodes have x and y, edges have bends</s></code></pre><pre class="sample" data-lang="py" role="region" aria-label="A small layout: python" tabindex="0" hidden><code><i>import</i> stratum
+
+result = stratum.layout(
+    [
+        {<b>"id"</b>: <b>"build"</b>, <b>"width"</b>: 120, <b>"height"</b>: 40},
+        {<b>"id"</b>: <b>"test"</b>, <b>"width"</b>: 120, <b>"height"</b>: 40},
+    ],
+    [{<b>"source"</b>: <b>"build"</b>, <b>"target"</b>: <b>"test"</b>}],
+    direction=<b>"RIGHT"</b>,
+)
+result[<b>"nodes"</b>][1][<b>"x"</b>]  <s># nodes have x and y, edges have bends</s></code></pre><pre class="sample" data-lang="blood" role="region" aria-label="A small layout: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError, stratum_core.LayoutError } {
+    <i>let</i> widths = [120.0f64, 120.0]
+    <i>let</i> heights = [40.0f64, 40.0]
+    <i>let</i> from = [0u32]
+    <i>let</i> to = [1u32]
+
+    <i>let</i> result = stratum_core.layout(widths, heights, from, to, stratum_core.default_options())?
+    std.sys.Stdio.write_out(<b>"${result.x[1]}\n"</b>)? <s>// x and y of each box, bends of each line</s>
+}</code></pre><!-- end -->
       <div class="fit">
         <div><h3>good for</h3>
           <ul><li>workflow and node editors</li><li>pipelines, build steps and data flows</li><li>model graphs and dependency graphs</li><li>groups inside groups, ports and edge labels</li></ul></div>
         <div><h3>not today</h3>
-          <ul><li>networks without a direction, like friends of friends. they need another kind of layout</li><li>radial, circular or force layouts. Stratum has one layout for now: layered</li></ul></div>
+          <ul><li>networks without a direction, like friends of friends. they need another kind of layout</li><li>radial, circular or force layouts. Stratum has one layout for now: layered</li><li>groups in the terminal, and a few other gaps. see <a href="guide/limits.html">the limits</a></li></ul></div>
       </div>
+    </div>
+  </section>
+
+  <section class="band" id="switch" aria-labelledby="h-switch">
+    <div class="rail">
+      <h2 id="h-switch">Using elkjs or dagre?</h2>
+      <p>change the import and keep most of your code.</p>
+      <p>it covers common layered graphs, not every option. the drawing will not be identical.</p>
+    </div>
+    <div class="body uses">
+      <pre class="sample" role="region" aria-label="The changed imports" tabindex="0"><code><s>// was "elkjs/lib/elk.bundled.js"</s>
+<i>import</i> ELK <i>from</i> <b>"stratum-layout/elk"</b>;
+
+<s>// was "@dagrejs/dagre"</s>
+<i>import</i> dagre <i>from</i> <b>"stratum-layout/dagre"</b>;
+<i>await</i> dagre.initStratum(); <s>// new, once</s></code></pre>
+      <ul class="picks">
+        <li><a class="row" href="guide/elkjs.html"><span>coming from elkjs</span><small>what works</small></a></li>
+        <li><a class="row" href="guide/dagre.html"><span>coming from dagre</span><small>what works</small></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="speed" aria-labelledby="h-speed">
+    <div class="rail">
+      <h2 id="h-speed">Speed and size</h2>
+      <p>the same graphs and the same methods in every engine.</p>
+      <p>only the layout is timed, on an Intel i5-11300H, in December 2026.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum#benchmarks">all benchmarks</a></p>
+    </div>
+    <div class="body uses">
+      <div class="wide stack" role="region" aria-labelledby="h-speed" tabindex="0"><table>
+        <thead><tr><td></td><th scope="col">Stratum, in JavaScript</th><th scope="col">elkjs</th><th scope="col">dagre</th><th scope="col">Stratum, native</th><th scope="col">layerd, native</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, in JavaScript"><b>0.67 ms</b></td><td data-of="elkjs">206 ms</td><td data-of="dagre">343 ms</td><td data-of="Stratum, native"><b>0.18 ms</b></td><td data-of="layerd, native">2.99 ms</td></tr>
+          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, in JavaScript"><b>2.18 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="dagre">2.7 s</td><td data-of="Stratum, native"><b>1.31 ms</b></td><td data-of="layerd, native">43.9 ms</td></tr>
+          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, in JavaScript"><b>14.1 ms</b></td><td data-of="elkjs">34.7 s</td><td data-of="dagre">over 60 s</td><td data-of="Stratum, native"><b>8.23 ms</b></td><td data-of="layerd, native">1.8 s</td></tr>
+          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, in JavaScript"><b>34.1 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="dagre">stack overflow</td><td data-of="Stratum, native"><b>22.5 ms</b></td><td data-of="layerd, native">19.0 s</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">elkjs 0.12.2 and dagre 3.1.5 in Node 26. layerd is written in Rust. a run is stopped after 60 s.</p>
+      <ul class="facts">
+        <li><b>51.2 KiB</b> the engine in WebAssembly, gzipped. elkjs is 470 KiB, dagre is 64 KiB.</li>
+        <li><b>69.5 KiB</b> the faster build, which this page and the table use.</li>
+        <li><b>0</b> dependencies, in JavaScript and in Python.</li>
+        <li><b>47 MiB</b> peak memory for transformer-x64 from Python. layerd needs 2,187 MiB.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band" id="more" aria-labelledby="h-more">
+    <div class="rail">
+      <h2 id="h-more">More ways to use it</h2>
+      <p>the same engine, outside the browser too.</p>
+      <p>ready for Linux, Windows and macOS on the <a href="https://github.com/tanishq-kumar/stratum/releases/latest">releases page</a>.</p>
+    </div>
+    <div class="body uses">
+      <ul class="picks">
+        <li><a class="row" href="guide/terminal.html"><span>the terminal, for scripts and CI</span><small>one program</small></a></li>
+        <li><a class="row" href="guide/c.html"><span>C, Rust, Go, Zig and Swift</span><small>C library</small></a></li>
+        <li><a class="row" href="guide/blood.html"><span>Blood</span><small>package</small></a></li>
+        <li><a class="row" href="guide/networkx.html"><span>NetworkX, Graphviz, PyTorch, ONNX</span><small>Python</small></a></li>
+        <li><a class="row" href="guide/svg.html"><span>a picture, without a browser</span><small>SVG</small></a></li>
+        <li><a class="row" href="guide/limits.html"><span>what works where, and what does not</span><small>limits</small></a></li>
+      </ul>
     </div>
   </section>
 </main>

@@ -23,7 +23,7 @@ WORDS = {
     "sh": r"$^",
 }
 NOTE = {"js": r"//.*", "py": r"#.*", "c": r"//.*|#\w+", "blood": r"//.*", "sh": r"$^"}
-plain = lambda s: html.unescape(re.sub(r"<a href=\"(.*?)\">(.*?)</a>", r"\2", s).replace("<code>", "`").replace("</code>", "`"))
+plain = lambda s: html.unescape(re.sub(r"<a href=[\"'](.*?)[\"']>(.*?)</a>", r"\2", s).replace("<code>", "`").replace("</code>", "`"))
 esc = lambda s: html.escape(s, quote=False)
 
 
@@ -116,6 +116,17 @@ def changelog():
     page.write_text(s)
 
 
+def home():
+    """The same small example in three languages on the main page."""
+    page = ROOT / "index.html"
+    tabs = "".join(f'<label><input type="radio" name="use" value="{k}"{" checked" if k == "js" else ""}>{LANGS[k]}</label>' for k in r.HOME)
+    shown = "".join(f'<pre class="sample" data-lang="{k}" role="region" aria-label="A small layout: {LANGS[k]}" tabindex="0"{" hidden" if k != "js" else ""}><code>{colour(c, k)}</code></pre>' for k, c in r.HOME.items())
+    block = f'<!-- code plain --><div class="head"><h3>with anything else</h3><fieldset class="tabs"><legend class="unseen">Language</legend>{tabs}</fieldset></div>\n      {shown}<!-- end -->'
+    s, n = re.subn(r"<!-- code plain -->.*?<!-- end -->", lambda _: block, page.read_text(), flags=re.S)
+    assert n == 1
+    page.write_text(s)
+
+
 def lesson(x):
     langs = [k for k in LANGS if k in x]
     tabs = "".join(f'<label><input type="radio" name="lang" value="{k}"{" checked" if i == 0 else ""}>{LANGS[k]}</label>' for i, k in enumerate(langs))
@@ -135,6 +146,10 @@ def lesson(x):
     if x.get("steps"):
         names = ("boxes", "layers", "order", "places", "lines")
         steps = '<div class="head"><div class="tabs" role="radiogroup" aria-label="Step">' + "".join(f'<label><input type="radio" name="step" value="{i}"{" checked" if not i else ""}>{i + 1} {n}</label>' for i, n in enumerate(names)) + '</div><button type="button" class="go" id="walk">play<i class="icon arrow"></i></button></div>'
+    both = ""
+    if "works" in x:
+        lists = [f"<div><h3>{n}</h3><ul>{''.join(f'<li>{i}</li>' for i in x[k])}</ul></div>" for k, n in (("works", "works"), ("differs", "different or missing"))]
+        both = f'<h2>Does it fit your app?</h2><div class="fit">{"".join(lists)}</div><p class="note">more detail in the <a href="{MOVING}">migration guide</a> on github. something else broke? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me</a>.</p>'
     choose = ""
     if x["id"] == "index":
         why = {k["id"]: k["scene"][0] for k in r.LESSONS}
@@ -157,11 +172,13 @@ def lesson(x):
     </div>
     <h2>What is going on</h2>
     <ol class="points">{points}</ol>
+    {both}
     {choose}
     <script type="application/json" id="data">{json.dumps(data, separators=(",", ":")).replace("</", "<\\/")}</script>"""
     shell(x["id"], x["title"], f'{x["lead"][0].upper()}{x["lead"][1:]}', body)
 
 
+MOVING = "https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md"
 TONGUES = ("js", "py", "blood")
 
 
@@ -216,6 +233,17 @@ def reference():
     <h1>When it goes wrong</h1>
     <p class="lead">the things people run into first. something else? <a href="https://github.com/tanishq-kumar/stratum/issues">tell me on github</a>.</p>
     <dl>{wrong}</dl>""", False)
+    names, rows = r.WHERE
+    mark = lambda v: '<b>yes</b>' if v else '<span>no</span>'
+    table = f'<div class="wide" role="region" aria-label="What works where" tabindex="0"><table><thead><tr><td></td>{"".join(f"<th scope=col>{n}</th>" for n in names)}</tr></thead><tbody>{"".join(f"<tr><th scope=row>{esc(w)}</th>{"".join(f"<td>{mark(v)}</td>" for v in has)}</tr>" for w, *has in rows)}</tbody></table></div>'
+    parts = "".join(f"<h2>{g}</h2><dl>{"".join(f"<dt>{esc(a)}</dt><dd>{b}</dd>" for a, b in items)}</dl>" for g, items in r.LIMITS)
+    shell("limits", "Limits and compatibility", "What Stratum cannot do yet, which features work in JavaScript, Python, Blood, C and the terminal, and how it compares to elkjs and dagre.", f"""    <p class="where">look it up</p>
+    <h1>Limits and compatibility</h1>
+    <p class="lead">what works where, and what does not work yet. better to know it now than after a week.</p>
+    <h2>What works where</h2>
+    {table}
+    <p class="note">Blood and C give you the gap that a label goes into. JavaScript and Python also place the text.</p>
+    {parts}""", False)
 
 
 def text():
@@ -225,6 +253,8 @@ def text():
     for x in r.LESSONS:
         codes = "\n\n".join(f"```{fence[k]}\n{expand(x[k])}\n```" for k in LANGS if k in x)
         points = "\n".join(f"- {a}: {plain(b)}" for a, b in x["points"])
+        if "works" in x:
+            points += "".join(f"\n\n{n}:\n\n" + "\n".join(f"- {plain(i)}" for i in x[k]) for k, n in (("works", "Works"), ("differs", "Different or missing")))
         parts.append(f"### {x['title']}\n\nLive: {SITE}guide/{x['id']}.html\n\n{x['lead']}\n\n{points}\n\n{codes}")
     four = ("JavaScript", "Python", "Blood", "What it is")
     names_row = lambda items: [[*(n or "-" for n in names), what] for names, what in items]
@@ -293,6 +323,12 @@ In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow
 
 {(chr(10) * 2).join(parts)}
 
+## Limits and compatibility
+
+{rows([[w, *("yes" if v else "no" for v in has)] for w, *has in r.WHERE[1]], ("", *r.WHERE[0]))}
+
+{chr(10).join(f"- {a}: {plain(b)}" for _, items in r.LIMITS for a, b in items)}
+
 ## When it goes wrong
 
 {chr(10).join(f"- {a}: {b}" for a, b in r.MISTAKES)}
@@ -308,11 +344,12 @@ In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow
 GROUPS = {}
 for x in r.LESSONS:
     GROUPS.setdefault(x["group"], []).append((x["id"], x["name"], x["title"]))
-GROUPS["look it up"] = [("options", "every option", ""), ("problems", "when it goes wrong", "")]
+GROUPS["look it up"] = [("options", "every option", ""), ("limits", "limits and compatibility", ""), ("problems", "when it goes wrong", "")]
 ORDER = [i for items in GROUPS.values() for i, _, _ in items]
 NAMES = {i: n for items in GROUPS.values() for i, n, _ in items}
 
 changelog()
+home()
 for x in r.LESSONS:
     lesson(x)
 reference()

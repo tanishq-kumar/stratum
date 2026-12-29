@@ -14,6 +14,38 @@ const ready = stratum.initStratum({ variant: "fast" }).then(() => {
 const Program = (async () => {}).constructor;
 const FRAMES = 400;
 
+/** ELK JSON: boxes are placed inside their group, and lines inside the group that holds both ends. */
+function fromElk(graph) {
+  const nodes = [];
+  const lines = [...(graph.edges ?? [])];
+  const at = new Map([[graph.id, [0, 0]]]);
+  const walk = (parent, inside) => {
+    const [ox, oy] = at.get(parent.id);
+    for (const n of parent.children ?? []) {
+      at.set(n.id, [ox + n.x, oy + n.y]);
+      nodes.push({ id: n.id, x: ox + n.x, y: oy + n.y, width: n.width, height: n.height, parentId: inside, isGroup: Boolean(n.children?.length) });
+      lines.push(...(n.edges ?? []));
+      walk(n, n.id);
+    }
+  };
+  walk(graph);
+  const edges = lines.map((e) => {
+    const [ox, oy] = at.get(e.container) ?? [0, 0];
+    const [part] = e.sections;
+    const point = (p) => [p.x + ox, p.y + oy];
+    return { id: e.id, source: e.sources[0], target: e.targets[0], sourcePoint: point(part.startPoint), bends: (part.bendPoints ?? []).map(point), targetPoint: point(part.endPoint) };
+  });
+  return { nodes, edges };
+}
+
+/** A dagre graph: x and y are the center of a box, and the points of a line start and end at its boxes. */
+function fromDagre(g) {
+  return {
+    nodes: g.nodes().map((id) => { const n = g.node(id); return { id, x: n.x - n.width / 2, y: n.y - n.height / 2, width: n.width, height: n.height, parentId: g.parent(id), isGroup: g.children(id).length > 0 }; }),
+    edges: g.edges().map((e) => { const p = g.edge(e).points.map(({ x, y }) => [x, y]); return { id: `${e.v} to ${e.w}`, source: e.v, target: e.w, sourcePoint: p[0], bends: p.slice(1, -1), targetPoint: p.at(-1) }; }),
+  };
+}
+
 /** Any result as { nodes, edges } in absolute coordinates, with text ids. */
 const shape = {
   layout: (r, [nodes, edges]) => ({ nodes: r.nodes.map((n, i) => ({ ...n, parentId: nodes[i].parentId })), edges: r.edges.map((e, i) => ({ ...e, label: edges[i].label })) }),
@@ -48,6 +80,11 @@ onmessage = async ({ data: { job, code } }) => {
   const frames = [];
   const said = [];
   const lib = { ...stratum, initStratum: () => ready };
+  const keep = (picture) => {
+    picture.edges.forEach((e, i) => { e.id = String(e.id ?? i); });
+    if (frames.length === FRAMES) frames.pop();
+    frames.push(picture);
+  };
   for (const [name, plain] of Object.entries(shape)) {
     lib[name] = (...args) => {
       const start = performance.now();
@@ -55,10 +92,7 @@ onmessage = async ({ data: { job, code } }) => {
       const ms = performance.now() - start;
       const options = args.at(-1) ?? {};
       const flow = String(options.direction ?? "RIGHT");
-      const picture = { ...plain(r, args), ms, down: flow === "DOWN" || flow === "UP", style: String(options.edgeRouting ?? "ORTHOGONAL").toUpperCase() };
-      picture.edges.forEach((e, i) => { e.id = String(e.id ?? i); });
-      if (frames.length === FRAMES) frames.pop();
-      frames.push(picture);
+      keep({ ...plain(r, args), ms, down: flow === "DOWN" || flow === "UP", style: String(options.edgeRouting ?? "ORTHOGONAL").toUpperCase() });
       return r;
     };
   }
@@ -68,8 +102,36 @@ onmessage = async ({ data: { job, code } }) => {
     postMessage({ job, started: true });
     // The import line is for your own project. Here the library is already loaded.
     const body = code.replace(/^[ \t]*import\s*\{([^}]*)\}\s*from\s*["']stratum-layout["'];?/gm, (_, names) => `const {${names.replace(/\bas\b/g, ":")}} = $lib;`);
-    if (/^[ \t]*import\b/m.test(body)) throw new Error('only "stratum-layout" can be imported here');
-    await new Program("$lib", "console", `"use strict";\n${body}`)(lib, { ...console, log: tell, info: tell, warn: tell, error: tell });
+    // The APIs of elkjs and dagre have their own files, which only their pages need.
+    const other = {};
+    if (/"stratum-layout\/elk"/.test(code)) {
+      const { ELK } = await import("./packages/js/src/elk.mjs");
+      other.elk = class extends ELK {
+        constructor(options) { super({ ...options, variant: "fast" }); }
+        async layout(graph, options) {
+          const start = performance.now();
+          const r = await super.layout(graph, options);
+          const ms = performance.now() - start;
+          const flow = String((options?.layoutOptions ?? graph.layoutOptions)?.["elk.direction"]);
+          keep({ ...fromElk(r), ms, down: flow === "DOWN" || flow === "UP" });
+          return r;
+        }
+      };
+    }
+    if (/"stratum-layout\/dagre"/.test(code)) {
+      const { default: dagre } = await import("./packages/js/src/dagre.mjs");
+      const layout = (g) => {
+        const start = performance.now();
+        const r = dagre.layout(g);
+        const ms = performance.now() - start;
+        keep({ ...fromDagre(g), ms, down: !/^(LR|RL)$/i.test(g.graph().rankdir ?? "TB") });
+        return r;
+      };
+      other.dagre = { ...dagre, layout, initStratum: () => ready };
+    }
+    const program = body.replace(/^[ \t]*import\s+(\w+)\s+from\s*["']stratum-layout\/(elk|dagre)["'];?/gm, "const $1 = $$other.$2;");
+    if (/^[ \t]*import\b/m.test(program)) throw new Error('only "stratum-layout" can be imported here');
+    await new Program("$lib", "$other", "console", `"use strict";\n${program}`)(lib, other, { ...console, log: tell, info: tell, warn: tell, error: tell });
     postMessage({ job, frames, said });
   } catch (e) {
     postMessage({ job, frames, said, error: String(e?.message ?? e) });

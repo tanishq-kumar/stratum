@@ -1290,6 +1290,116 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
 }''',
 ),
 dict(
+    id="elkjs",
+    group="switching over",
+    name="from elkjs",
+    title="Coming from elkjs",
+    lead="change one import, and keep the graph you already build. it covers common layered graphs, not all of ELK.",
+    scene=("a photo on its way into an app.", "this is elkjs code, with one line changed."),
+    points=[
+        ("one line changes", "<code>stratum-layout/elk</code> takes the same JSON, and gives it back with <code>x</code>, <code>y</code> and <code>sections</code>. the first <code>layout()</code> loads the engine by itself."),
+        ("a new graph comes back", "elkjs writes into the graph you hand in. Stratum leaves it alone, so read the result, not the input."),
+        ("not the same drawing", "it is another engine. boxes and lines can end up in other places than before, so look at your own graphs before you ship it."),
+    ],
+    works=[
+        "boxes, edges, ports and edge labels, also with <code>children</code> inside <code>children</code>",
+        "direction, padding, and the space between boxes and layers",
+        "the three edge routings: orthogonal, polyline and splines",
+        "network simplex and longest path layers, Brandes-K\u00f6pf and simple placement, thoroughness",
+        "option names with <code>elk.</code> or <code>org.eclipse.elk.</code>, and <code>defaultLayoutOptions</code>",
+    ],
+    differs=[
+        "only the layered algorithm. force, stress, radial and mrtree are missing",
+        "<code>cytoscape-elk</code> does not work with it, because it reads the graph it handed in",
+        "only the first label of an edge is placed",
+        "fixed port positions are ignored, and <code>elk.padding</code> uses its largest side for all four",
+        "with groups, polylines and splines can cross other boxes",
+        "a box without a size is 100 by 40. in elkjs it is 0 by 0",
+    ],
+    js=r'''// before: import ELK from "elkjs/lib/elk.bundled.js";
+import ELK from "stratum-layout/elk";
+
+const elk = new ELK();
+
+const box = (id) => ({ id, width: 100, height: 36 });
+const line = (a, b) => ({ id: `${a} to ${b}`, sources: [a], targets: [b] });
+
+const graph = await elk.layout({
+  id: "root",
+  layoutOptions: {
+    "elk.algorithm": "layered",
+    "elk.hierarchyHandling": "INCLUDE_CHILDREN",
+    "elk.direction": "«dir:RIGHT|DOWN»",
+    "elk.spacing.nodeNode": "24",
+    "elk.layered.spacing.nodeNodeBetweenLayers": "«gap:40|80»",
+  },
+  children: [
+    box("upload"),
+    { id: "checks", children: [box("virus scan"), box("file type")] },
+    box("resize"),
+    box("save"),
+  ],
+  edges: [
+    line("upload", "virus scan"), line("upload", "file type"),
+    line("virus scan", "resize"), line("file type", "resize"),
+    line("resize", "save"),
+  ],
+});
+
+graph.children[0].x; // the top left corner, as before''',
+    phone={"dir": 1},
+),
+dict(
+    id="dagre",
+    group="switching over",
+    name="from dagre",
+    title="Coming from dagre",
+    lead="change the import and load the engine once. your graph code stays as it is.",
+    scene=("a question on its way to an answer.", "this is dagre code, with two lines changed."),
+    points=[
+        ("two lines change", "<code>stratum-layout/dagre</code> has the same <code>Graph</code> and <code>layout()</code>. the engine is WebAssembly, so call <code>initStratum()</code> once, before the first layout."),
+        ("x and y are the center", "as in dagre. code that does <code>x - width / 2</code> keeps working."),
+        ("set the ranker", "dagre uses <code>network-simplex</code> by itself. Stratum uses the faster longest path unless you ask for it."),
+        ("with React Flow", "if dagre only sits in a helper for React Flow, you do not need it. <a href='react-flow.html'>reactFlow()</a> takes your nodes and edges directly, also with groups."),
+    ],
+    works=[
+        "nodes, edges, groups with <code>setParent()</code>, and more than one edge between two nodes",
+        "<code>rankdir</code>, <code>nodesep</code>, <code>ranksep</code>, <code>marginx</code>, <code>marginy</code> and <code>ranker</code>",
+        "edge labels with a <code>width</code> and <code>height</code> get their own room",
+        "edge <code>points</code>, from border to border",
+    ],
+    differs=[
+        "<code>minlen</code>, <code>weight</code>, <code>labelpos</code>, <code>edgesep</code>, <code>align</code> and <code>acyclicer</code> are ignored",
+        "some <code>Graph</code> methods are missing, such as <code>removeEdge</code>, <code>hasEdge</code>, <code>successors</code>, <code>predecessors</code> and <code>setPath</code>",
+        "<code>graphlib.alg</code> is missing",
+        "edges have mostly right angles. dagre gives points for a curve",
+    ],
+    js=r'''// before: import dagre from "@dagrejs/dagre";
+import dagre from "stratum-layout/dagre";
+
+await dagre.initStratum(); // new: once, before the first layout
+
+const g = new dagre.graphlib.Graph();
+g.setGraph({ rankdir: "«dir:LR|TB»", nodesep: 24, ranksep: «gap:44|80», ranker: "network-simplex" });
+g.setDefaultEdgeLabel(() => ({}));
+
+for (const id of ["question", "search", "memory", "model", "check", "answer"]) {
+  g.setNode(id, { width: 92, height: 36 });
+}
+g.setEdge("question", "search");
+g.setEdge("question", "memory");
+g.setEdge("search", "model");
+g.setEdge("memory", "model");
+g.setEdge("model", "check");
+g.setEdge("check", "search"); // not sure yet, so look again
+g.setEdge("check", "answer");
+
+dagre.layout(g);
+
+g.node("answer").x; // the center of the box, as before''',
+    phone={"dir": 1},
+),
+dict(
     id="networkx",
     group="from other tools",
     name="networkx",
@@ -1622,3 +1732,84 @@ MISTAKES = [
     ("boxes still move a little with previous", "it keeps their order, not their exact place. they shift to make room."),
     ("my graph has no direction", "Stratum only does layers for now. for friends of friends, use another library."),
 ]
+
+# What works where. True, False, or a word.
+WHERE = (
+    ("JavaScript", "Python", "Blood", "C", "terminal"),
+    [
+        ("boxes, lines and self-loops", True, True, True, True, True),
+        ("corners, straight lines and curves", True, True, True, True, True),
+        ("first and last layer", True, True, True, True, True),
+        ("groups", True, True, True, True, False),
+        ("ports", True, True, True, True, False),
+        ("room for edge labels", True, True, True, True, False),
+        ("places edge labels for you", True, True, False, False, False),
+        ("previous", True, True, True, True, False),
+        ("saves an SVG", False, True, False, False, True),
+    ],
+)
+
+LIMITS = [
+    ("What it does not do", [
+        ("layered is the only layout", "it is made for graphs with a direction. for networks like friends of friends, or for radial and circular pictures, use another library."),
+        ("it does not draw", "you get positions, line routes and label places. only Python and the terminal can save an SVG."),
+    ]),
+    ("With groups", [
+        ("first and last layer, and previous", "they are ignored in graphs with groups. they only work without groups for now."),
+        ("straight lines and curves", "they can cross other boxes. corners go around every box."),
+    ]),
+    ("After an edit", [
+        ("previous keeps the order, not the place", "boxes that share a layer do not swap. they can still move a little to make room."),
+    ]),
+    ("Very big graphs", [
+        ("long lines over 2,048 boxes", "the engine then stops saving room for every long line. those lines still go around the boxes, but some take a detour past the outside."),
+    ]),
+    ("Next to elkjs and dagre", [
+        ("common graphs work, not everything", "each page has the full list: <a href='elkjs.html'>from elkjs</a> and <a href='dagre.html'>from dagre</a>."),
+        ("the picture will be different", "it is another engine. the same graph gets other positions."),
+    ]),
+    ("Where it runs", [
+        ("JavaScript", "everywhere with WebAssembly: browsers, Node, Bun and Deno. Vite 8 works as it is. Vite 5 to 7 need one line in their config."),
+        ("Python", "3.11 or newer."),
+        ("Python, C and terminal", "Linux with glibc 2.28 or newer and Windows, on x86-64 and arm64. macOS 15 or newer on Apple silicon. not Alpine Linux or Intel Macs."),
+    ]),
+]
+
+# The example on the main page.
+HOME = {
+    "js": '''import { initStratum, layout } from "stratum-layout";
+
+await initStratum();
+
+const { nodes, edges } = layout(
+  [
+    { id: "build", width: 120, height: 40 },
+    { id: "test", width: 120, height: 40 },
+  ],
+  [{ source: "build", target: "test" }],
+  { direction: "RIGHT" },
+);
+nodes[1].x; // nodes have x and y, edges have bends''',
+    "py": '''import stratum
+
+result = stratum.layout(
+    [
+        {"id": "build", "width": 120, "height": 40},
+        {"id": "test", "width": 120, "height": 40},
+    ],
+    [{"source": "build", "target": "test"}],
+    direction="RIGHT",
+)
+result["nodes"][1]["x"]  # nodes have x and y, edges have bends''',
+    "blood": '''namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
+    let widths = [120.0f64, 120.0]
+    let heights = [40.0f64, 40.0]
+    let from = [0u32]
+    let to = [1u32]
+
+    let result = stratum_core.layout(widths, heights, from, to, stratum_core.default_options())?
+    std.sys.Stdio.write_out("${result.x[1]}\\n")? // x and y of each box, bends of each line
+}''',
+}

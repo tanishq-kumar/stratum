@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limits and compatibility - Stratum guide</title>
+<meta name="description" content="What Stratum cannot do yet, which features work in JavaScript, Python, Blood, C and the terminal, and how it compares to elkjs and dagre.">
+<meta name="author" content="Tanishq Kumar">
+<link rel="author" href="https://tanishq.life/">
+<link rel="me" href="https://tanishq.life/">
+<link rel="me" href="https://github.com/tanishq-kumar">
+<link rel="me" href="https://x.com/tanishqlife">
+<link rel="me" href="https://in.linkedin.com/in/-tanishqkumar">
+<link rel="me" href="https://bsky.app/profile/tanishq.life">
+<link rel="canonical" href="https://tanishq-kumar.github.io/stratum/guide/limits.html">
+<link rel="sitemap" type="application/xml" href="https://tanishq-kumar.github.io/stratum/sitemap.xml">
+<link rel="alternate" type="text/plain" href="https://tanishq-kumar.github.io/stratum/llms.txt" title="Stratum for AI assistants">
+<link rel="alternate" type="text/markdown" href="https://tanishq-kumar.github.io/stratum/guide.md" title="This guide as plain text">
+<link rel="icon" href="../icon.png" type="image/png">
+<link rel="apple-touch-icon" href="../icon-large.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Stratum">
+<meta property="og:title" content="Limits and compatibility - Stratum guide">
+<meta property="og:description" content="What Stratum cannot do yet, which features work in JavaScript, Python, Blood, C and the terminal, and how it compares to elkjs and dagre.">
+<meta property="og:url" content="https://tanishq-kumar.github.io/stratum/guide/limits.html">
+<meta property="og:image" content="https://tanishq-kumar.github.io/stratum/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Stratum logo over a small graph, drawn as glossy red liquid: embed, query, key, value, attend, add, mlp and logits.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@tanishqlife">
+<meta name="theme-color" content="#0a0a0a">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script type="module" src="../theme.js"></script>
+<script type="module">import { drip } from "../logo.js"; import { fold } from "../install.js"; fold(); drip();</script>
+<link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "@id": "https://tanishq-kumar.github.io/stratum/guide/limits.html#page", "url": "https://tanishq-kumar.github.io/stratum/guide/limits.html", "headline": "Limits and compatibility", "name": "Limits and compatibility - Stratum guide", "description": "What Stratum cannot do yet, which features work in JavaScript, Python, Blood, C and the terminal, and how it compares to elkjs and dagre.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#software"}, "image": "https://tanishq-kumar.github.io/stratum/card.png", "encoding": {"@type": "MediaObject", "contentUrl": "https://tanishq-kumar.github.io/stratum/guide.md", "encodingFormat": "text/markdown"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum", "item": "https://tanishq-kumar.github.io/stratum/"}, {"@type": "ListItem", "position": 2, "name": "Guide", "item": "https://tanishq-kumar.github.io/stratum/guide/"}, {"@type": "ListItem", "position": 3, "name": "Limits and compatibility", "item": "https://tanishq-kumar.github.io/stratum/guide/limits.html"}]}]}</script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" aria-hidden="true"><filter id="ink" x="-12%" y="-25%" width="124%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.06 0.09" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<header>
+  <a class="brand" href="../index.html"><img class="drip" src="../logo.png" width="800" height="200" alt="Stratum"><img class="still" src="../logo-light.png" width="800" height="200" alt="Stratum"></a>
+  <nav aria-label="Pages"><a href="../index.html#playground">playground</a><a href="../models.html">model graphs</a><a href="../changelog.html">changelog</a><button id="theme" type="button"><i class="icon"></i></button></nav>
+</header>
+<div class="book">
+  <details class="chapters" open><summary>guide: limits and compatibility</summary><nav aria-label="Guide"><ul><li><span>start</span><ul><li><a href="index.html">start here</a></li><li><a href="how.html">how it thinks</a></li></ul></li><li><span>shapes</span><ul><li><a href="space.html">direction and space</a></li><li><a href="tree.html">tree</a></li><li><a href="labels.html">labels and loops</a></li><li><a href="groups.html">groups</a></li><li><a href="ports.html">ports</a></li><li><a href="pins.html">first and last</a></li><li><a href="lines.html">line styles</a></li></ul></li><li><span>real time</span><ul><li><a href="agent.html">an AI agent at work</a></li><li><a href="crawler.html">a site being crawled</a></li></ul></li><li><span>your app</span><ul><li><a href="react-flow.html">react flow</a></li><li><a href="svg.html">draw an svg</a></li><li><a href="canvas.html">obsidian canvas</a></li><li><a href="big.html">thousands of boxes</a></li></ul></li><li><span>switching over</span><ul><li><a href="elkjs.html">from elkjs</a></li><li><a href="dagre.html">from dagre</a></li></ul></li><li><span>from other tools</span><ul><li><a href="networkx.html">networkx</a></li><li><a href="dot.html">graphviz</a></li><li><a href="pytorch.html">pytorch</a></li><li><a href="onnx.html">onnx</a></li><li><a href="mermaid.html">to mermaid</a></li></ul></li><li><span>other languages</span><ul><li><a href="terminal.html">terminal</a></li><li><a href="c.html">c</a></li><li><a href="blood.html">blood</a></li></ul></li><li><span>look it up</span><ul><li><a href="options.html">every option</a></li><li><a href="limits.html" aria-current=page>limits and compatibility</a></li><li><a href="problems.html">when it goes wrong</a></li></ul></li></ul></nav></details>
+  <main id="lesson">
+    <p class="where">look it up</p>
+    <h1>Limits and compatibility</h1>
+    <p class="lead">what works where, and what does not work yet. better to know it now than after a week.</p>
+    <h2>What works where</h2>
+    <div class="wide" role="region" aria-label="What works where" tabindex="0"><table><thead><tr><td></td><th scope=col>JavaScript</th><th scope=col>Python</th><th scope=col>Blood</th><th scope=col>C</th><th scope=col>terminal</th></tr></thead><tbody><tr><th scope=row>boxes, lines and self-loops</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td></tr><tr><th scope=row>corners, straight lines and curves</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td></tr><tr><th scope=row>first and last layer</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td></tr><tr><th scope=row>groups</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><span>no</span></td></tr><tr><th scope=row>ports</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><span>no</span></td></tr><tr><th scope=row>room for edge labels</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><span>no</span></td></tr><tr><th scope=row>places edge labels for you</th><td><b>yes</b></td><td><b>yes</b></td><td><span>no</span></td><td><span>no</span></td><td><span>no</span></td></tr><tr><th scope=row>previous</th><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><b>yes</b></td><td><span>no</span></td></tr><tr><th scope=row>saves an SVG</th><td><span>no</span></td><td><b>yes</b></td><td><span>no</span></td><td><span>no</span></td><td><b>yes</b></td></tr></tbody></table></div>
+    <p class="note">Blood and C give you the gap that a label goes into. JavaScript and Python also place the text.</p>
+    <h2>What it does not do</h2><dl><dt>layered is the only layout</dt><dd>it is made for graphs with a direction. for networks like friends of friends, or for radial and circular pictures, use another library.</dd><dt>it does not draw</dt><dd>you get positions, line routes and label places. only Python and the terminal can save an SVG.</dd></dl><h2>With groups</h2><dl><dt>first and last layer, and previous</dt><dd>they are ignored in graphs with groups. they only work without groups for now.</dd><dt>straight lines and curves</dt><dd>they can cross other boxes. corners go around every box.</dd></dl><h2>After an edit</h2><dl><dt>previous keeps the order, not the place</dt><dd>boxes that share a layer do not swap. they can still move a little to make room.</dd></dl><h2>Very big graphs</h2><dl><dt>long lines over 2,048 boxes</dt><dd>the engine then stops saving room for every long line. those lines still go around the boxes, but some take a detour past the outside.</dd></dl><h2>Next to elkjs and dagre</h2><dl><dt>common graphs work, not everything</dt><dd>each page has the full list: <a href='elkjs.html'>from elkjs</a> and <a href='dagre.html'>from dagre</a>.</dd><dt>the picture will be different</dt><dd>it is another engine. the same graph gets other positions.</dd></dl><h2>Where it runs</h2><dl><dt>JavaScript</dt><dd>everywhere with WebAssembly: browsers, Node, Bun and Deno. Vite 8 works as it is. Vite 5 to 7 need one line in their config.</dd><dt>Python</dt><dd>3.11 or newer.</dd><dt>Python, C and terminal</dt><dd>Linux with glibc 2.28 or newer and Windows, on x86-64 and arm64. macOS 15 or newer on Apple silicon. not Alpine Linux or Intel Macs.</dd></dl>
+    <nav class="turn" aria-label="Next and previous page"><a class="back" href="options.html"><small>before</small>every option</a><a class="on" href="problems.html"><small>next</small>when it goes wrong</a></nav>
+  </main>
+</div>
+<footer>
+  <a class="mark" href="#top" aria-label="Back to top"><img src="../drop.png" width="36" height="52" alt=""></a>
+  <p>written in <a class="blood" href="https://blood-lang.org/">Blood</a></p>
+  <ul><li>©2026 <a href="https://github.com/tanishq-kumar">tanishq kumar</a></li><li><a href="https://github.com/tanishq-kumar/stratum/blob/main/LICENSE">MIT</a></li><li><a href="../guide/index.html">guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum">github</a></li><li><a href="https://www.npmjs.com/package/stratum-layout">npm</a></li><li><a href="https://pypi.org/project/strtm/">pypi</a></li><li><a href="../changelog.html">changelog</a></li><li><a href="../llms.txt">llms.txt</a></li></ul>
+</footer>
+</body>
+</html>

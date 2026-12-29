@@ -4,6 +4,10 @@ export function fold() {
   const set = () => { document.querySelector(".chapters").open = !narrow.matches; };
   set();
   narrow.addEventListener("change", set);
+  // The menu can be longer than the window. Show the page you are on.
+  const menu = document.querySelector(".chapters");
+  const here = menu.querySelector("[aria-current]");
+  if (here && !narrow.matches) menu.scrollTop = here.offsetTop - menu.clientHeight / 2;
 }
 
 /** The install line: tabs pick the command, and a click copies it. */
