@@ -1,6 +1,7 @@
 import { initStratum, layout, layoutCompound } from "./packages/js/src/index.mjs";
 import { cutEdges, swapped } from "./geometry.js";
 import { playground } from "./playground.js";
+import { bleed } from "./github.js";
 import { drip } from "./logo.js";
 import { Stage } from "./stage.js";
 
@@ -215,6 +216,7 @@ function install() {
 }
 
 install();
+bleed($(".bleeds")).catch(console.error); // without it, the link stays text
 try {
   await initStratum({ variant: "fast" });
   memory();

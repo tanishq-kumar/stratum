@@ -194,7 +194,11 @@ textarea {
   &::-moz-range-track { background: none; }
   &:disabled { cursor: default; &::-webkit-slider-thumb { opacity: 0; } &::-moz-range-thumb { opacity: 0; } }
 }
-.links { display: flex; flex-wrap: wrap; gap: 4px 3ch; }
+/* The link to GitHub is text until its liquid is drawn. */
+.bleeds {
+  display: block; margin: -6px 0 -14px -9px; & canvas { display: none; width: 236px; height: 72px; image-rendering: pixelated; } & span { margin-left: 9px; }
+  &.wet { & canvas { display: block; } & span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+}
 .uses { display: grid; gap: 1.2em; align-content: start; & h3 { font: inherit; color: var(--ink); } & > p { max-width: 68ch; color: var(--dim); } & .note { margin-top: 0; } & ul { padding: 0; list-style: none; color: var(--dim); } & li { padding-left: 2ch; text-indent: -2ch; &::before { content: "- "; color: var(--faint); } } }
 .sample { margin: 0; padding: 16px 22px; background: var(--panel); & i { font-style: normal; color: var(--hot); } & b { font-weight: inherit; color: var(--str); } & s { text-decoration: none; color: var(--faint); } }
 .fit { display: grid; grid-template-columns: 1fr 1fr; gap: 24px clamp(28px, 4vw, 56px); margin-top: 1em; & h3 { margin-bottom: 0.4em; } }
