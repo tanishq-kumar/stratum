@@ -46,3 +46,16 @@ test "cli: edges that skip many layers keep all their bends" {
         e = e + 1u64
     }
 }
+
+test "cli: edges end on the borders of their nodes, and splines are curves" {
+    let raw = r#"{"nodes":[{"id":"a","width":96,"height":40},{"id":"b","width":96,"height":40},{"id":"c","width":96,"height":40}],"edges":[{"source":"a","target":"b"},{"source":"a","target":"c"},{"source":"c","target":"c"}]}"#
+    let opts = stratum_core.default_options()
+    let orthogonal = render_svg_blood(layout_json_graph(raw, opts)?)?
+    assert orthogonal.contains("d=\"M 108.0,62.0 L 114.0,62.0 L 114.0,32.0 L 128.0,32.0\"")
+    assert !orthogonal.contains(" C ")
+
+    opts.edge_routing = 2
+    let res = layout_json_graph(raw, opts)?
+    let curves = render_svg_blood(res, opts.edge_routing)?
+    assert curves.split(" C ").len() == 3
+}

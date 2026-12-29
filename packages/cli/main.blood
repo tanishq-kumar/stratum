@@ -173,7 +173,7 @@ priv fn find_node_index(nodes: [InputNode], id: str) -> Option<u32> {
     .None
 }
 
-pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> OutputGraph fails { std.json.Bad } {
+pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> OutputGraph fails { std.json.Bad, stratum_core.LayoutError } {
     let inp = std.json.decode<InputGraph>(raw_json)?
     let n = inp.nodes.len()
     let m = inp.edges.len()
@@ -181,7 +181,6 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     let widths = Vec.with_capacity<f64>(n)
     let heights = Vec.with_capacity<f64>(n)
     let constraints = Vec.with_capacity<u8>(n)
-    let has_constraints = false
 
     let i: u64 = 0u64
     while i < n {
@@ -193,13 +192,9 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
             .Some(v) => v,
             .None => 40.0,
         }
-        let lc = parse_constraint(inp.nodes[i].layer_constraint)
-        if lc != 0u8 {
-            has_constraints = true
-        }
         widths.push(nw)
         heights.push(nh)
-        constraints.push(lc)
+        constraints.push(parse_constraint(inp.nodes[i].layer_constraint))
         i = i + 1u64
     }
 
@@ -226,33 +221,15 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
         e = e + 1u64
     }
 
-    let ox = Vec.filled<f64>(n, 0.0)
-    let oy = Vec.filled<f64>(n, 0.0)
-    let bs = Vec.filled<u32>(m, 0u32)
-    let bl = Vec.filled<u32>(m, 0u32)
-    let bend_cap = stratum_core.max_bend_count(n, edge_src, edge_tgt)
-    let bx = Vec.filled<f64>(bend_cap, 0.0)
-    let by = Vec.filled<f64>(bend_cap, 0.0)
-
-    let bounds = if has_constraints {
-        stratum_core.layout_flat_constrained(
-            widths, heights, edge_src, edge_tgt, constraints, opts,
-            mut ox, mut oy, mut bs, mut bl, mut bx, mut by,
-        )
-    } else {
-        stratum_core.layout_flat(
-            widths, heights, edge_src, edge_tgt, opts,
-            mut ox, mut oy, mut bs, mut bl, mut bx, mut by,
-        )
-    }
+    let placed = stratum_core.layout(widths, heights, edge_src, edge_tgt, opts, constraints: constraints)?
 
     let out_nodes = Vec.with_capacity<OutputNode>(n)
     i = 0u64
     while i < n {
         out_nodes.push(OutputNode {
             id: inp.nodes[i].id.clone(),
-            x: ox[i],
-            y: oy[i],
+            x: placed.x[i],
+            y: placed.y[i],
             width: widths[i],
             height: heights[i],
         })
@@ -262,19 +239,11 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     let out_edges = Vec.with_capacity<OutputEdge>(m)
     e = 0u64
     while e < m {
-        let start = bs[e].to_u64()
-        let cnt = bl[e].to_u64()
-        let bends = Vec.with_capacity<BendPoint>(cnt)
-        let k: u64 = 0u64
-        while k < cnt {
-            bends.push(BendPoint { x: bx[start + k], y: by[start + k] })
-            k = k + 1u64
-        }
         out_edges.push(OutputEdge {
             id: edge_ids[e].clone(),
             source: inp.edges[e].source.clone(),
             target: inp.edges[e].target.clone(),
-            bends: bends,
+            bends: [BendPoint { x: p.x, y: p.y } for p in placed.bends[e]],
         })
         e = e + 1u64
     }
@@ -282,12 +251,12 @@ pub fn layout_json_graph(raw_json: str, opts: stratum_core.StratumOptions) -> Ou
     OutputGraph {
         nodes: out_nodes,
         edges: out_edges,
-        width: bounds.width,
-        height: bounds.height,
+        width: placed.width,
+        height: placed.height,
     }
 }
 
-pub fn render_svg_blood(out: OutputGraph) -> str fails { std.Malformed } {
+pub fn render_svg_blood(out: OutputGraph, edge_routing: u32 = 0) -> str fails { std.Malformed } {
     let pad = 16.0
     let w = if out.width + pad * 2.0 > 64.0 { out.width + pad * 2.0 } else { 64.0 }
     let h = if out.height + pad * 2.0 > 64.0 { out.height + pad * 2.0 } else { 64.0 }
@@ -307,29 +276,14 @@ pub fn render_svg_blood(out: OutputGraph) -> str fails { std.Malformed } {
     let e: u64 = 0u64
     while e < out.edges.len() {
         let edge = out.edges[e]
-        let sx = 0.0
-        let sy = 0.0
-        let tx = 0.0
-        let ty = 0.0
-        let ni: u64 = 0u64
-        while ni < out.nodes.len() {
-            if out.nodes[ni].id == edge.source {
-                sx = out.nodes[ni].x + out.nodes[ni].width * 0.5
-                sy = out.nodes[ni].y + out.nodes[ni].height * 0.5
-            }
-            if out.nodes[ni].id == edge.target {
-                tx = out.nodes[ni].x + out.nodes[ni].width * 0.5
-                ty = out.nodes[ni].y + out.nodes[ni].height * 0.5
-            }
-            ni = ni + 1u64
+        let source = Box { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+        let target = source
+        for node in out.nodes {
+            if node.id == edge.source { source = box_of(node) }
+            if node.id == edge.target { target = box_of(node) }
         }
-        buf.push_str("  <path d=\"M ${fmt1(sx)},${fmt1(sy)}")
-        let bi: u64 = 0u64
-        while bi < edge.bends.len() {
-            buf.push_str(" L ${fmt1(edge.bends[bi].x)},${fmt1(edge.bends[bi].y)}")
-            bi = bi + 1u64
-        }
-        buf.push_str(" L ${fmt1(tx)},${fmt1(ty)}\" fill=\"none\" stroke=\"#dc1f3a\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>\n")
+        let d = edge_path(source, target, edge.bends, edge.source == edge.target, edge_routing)
+        buf.push_str("  <path d=\"$d\" fill=\"none\" stroke=\"#dc1f3a\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>\n")
         e = e + 1u64
     }
 
@@ -418,7 +372,7 @@ priv fn print_usage() needs { std.sys.Stdio } fails { std.sys.IoError } {
     )?
 }
 
-pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, stratum_core.LayoutError } {
     provide { std.sys.Host } {
         let args = std.os.args()
         if args.len() == 0u64 {
@@ -512,7 +466,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
 
             match svg_path {
                 .Some(sp) => {
-                    let svg_str = render_svg_blood(positioned)?
+                    let svg_str = render_svg_blood(positioned, opts.edge_routing)?
                     let sb = std.bytes.Bytes.new()
                     sb.push_str(svg_str)
                     std.sys.Fs.write(sp, sb.view_of().to_vec())?

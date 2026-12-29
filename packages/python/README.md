@@ -80,7 +80,17 @@ result = stratum.layout_buffers(
 | ONNX | `from_onnx(model_or_path)` |
 | PyTorch FX | `from_pytorch_fx(graph_module)` |
 | Mermaid | `to_mermaid(nodes, edges)` |
-| SVG | `to_svg(out, theme="blood")`, or `"dark"` and `"light"` |
+| SVG | `to_svg(out, theme="blood")`, or `"dark"` and `"light"`, or [your own colors](#your-own-colors-in-an-svg) |
+
+### Your own colors in an SVG
+
+`base` is the theme to start from, and every other key replaces one color:
+
+```python
+stratum.to_svg(out, theme={"base": "light", "node_stroke": "#7c3aed", "edge": "#7c3aed"})
+```
+
+The colors are `bg`, `node_fill`, `node_stroke`, `node_text`, `group_fill`, `group_stroke`, `edge`, `port`, `label_bg` and `label_text`.
 
 `layout_compound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 

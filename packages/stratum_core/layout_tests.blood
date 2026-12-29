@@ -1,0 +1,111 @@
+namespace stratum_core
+
+// `layout` against the functions with a workspace that it calls.
+
+test "layout: the same positions and bends as layout_flat" {
+    let widths = [80.0f64, 60.0, 90.0, 70.0]
+    let heights = [40.0f64, 50.0, 30.0, 40.0]
+    let from = [0u32, 0, 1, 2, 3, 0]
+    let to = [1u32, 2, 3, 3, 3, 3]
+    for direction in 0..4 {
+        for routing in 0..3 {
+            let options = default_options()
+            options.direction = direction.to_u32()
+            options.edge_routing = routing.to_u32()
+            let cap = max_bend_count(4, from, to)
+            let x = Vec.filled(4, 0.0f64)
+            let y = Vec.filled(4, 0.0f64)
+            let start = Vec.filled(6, 0u32)
+            let len = Vec.filled(6, 0u32)
+            let bx = Vec.filled(cap, 0.0f64)
+            let by = Vec.filled(cap, 0.0f64)
+            let size = layout_flat(widths, heights, from, to, options, mut x, mut y, mut start, mut len, mut bx, mut by)
+
+            let got = layout(widths, heights, from, to, options)?
+            assert got.width == size.width && got.height == size.height
+            assert got.x == x && got.y == y
+            assert got.w == [80.0f64, 60.0, 90.0, 70.0]
+            assert got.label_rooms.is_empty()
+            for e in 0..6 {
+                assert got.bends[e].len() == len[e].to_u64()
+                for i in 0..got.bends[e].len() {
+                    let at = start[e].to_u64() + i
+                    assert got.bends[e][i] == Point { x: bx[at], y: by[at] }
+                }
+            }
+        }
+    }
+}
+
+test "layout: labels, ports, constraints and the order of the layout before" {
+    let widths = [80.0f64, 80.0, 80.0]
+    let heights = [40.0f64, 40.0, 40.0]
+    let from = [0u32, 0]
+    let to = [1u32, 2]
+    let options = default_options()
+
+    let labels = layout(widths, heights, from, to, options, label_widths: [90.0f64, 0.0], label_heights: [20.0f64, 0.0])?
+    assert labels.label_rooms.len() == 2
+    assert labels.label_rooms[0].to - labels.label_rooms[0].from >= 90.0
+    assert labels.x[1] >= labels.label_rooms[0].to
+
+    // Out of the bottom of the first node: the route starts below it.
+    let ports = layout(widths, heights, from, to, options, port_sides: [2u8, 4, 3, 4], port_offsets: [40.0f64, 20.0, 20.0, 20.0])?
+    assert ports.bends[0][0].y > ports.y[0] + 40.0
+
+    let last = layout(widths, heights, [0u32], [1u32], options, constraints: [0u8, 0, 2])?
+    assert last.x[2] == last.x[1]
+
+    let before = layout(widths, heights, from, to, options, previous: [20.0f64, 100.0, 20.0])?
+    assert before.y[1] > before.y[2]
+}
+
+test "layout: groups grow around their nodes" {
+    let widths = [80.0f64, 0.0, 80.0]
+    let heights = [40.0f64, 0.0, 40.0]
+    let parents = [-1i32, -1, 1]
+    let from = [0u32]
+    let to = [2u32]
+    let options = default_options()
+    let got = layout(widths, heights, from, to, options, parents: parents, group_padding: 30.0)?
+    assert got.w[1] == 140.0
+    assert got.x[2] == got.x[1] + 30.0
+    // The whole route, from border to border.
+    assert got.bends[0][0].x == got.x[0] + 80.0
+    assert got.bends[0][got.bends[0].len() - 1].x == got.x[2]
+
+    let labels = layout(widths, heights, from, to, options, parents: parents, label_widths: [50.0f64], label_heights: [20.0f64])?
+    assert labels.label_rooms[0].to - labels.label_rooms[0].from >= 50.0
+
+    let ports = layout(widths, heights, from, to, options, parents: parents, port_sides: [1u8, 1], port_offsets: [40.0f64, 40.0])?
+    assert ports.bends[0][0] == Point { x: ports.x[0] + 40.0, y: ports.y[0] }
+}
+
+test "layout: an empty graph" {
+    let got = layout([], [], [], [], default_options())?
+    assert got.width == 0.0 && got.x.is_empty() && got.bends.is_empty()
+}
+
+priv fn error_of(heights: [f64], to: [u32], extras: Extras) -> Option<LayoutError> {
+    try {
+        let _ = layout([10.0f64, 10.0], heights, [0u32], to, default_options(), extras)?
+        .None
+    } catch { e => .Some(e) }
+}
+
+test "layout: names the input that does not fit" {
+    let two = [10.0f64, 10.0]
+    let one = [1u32]
+    assert error_of(two, one, .{}) == .None
+    assert error_of([10.0f64], one, .{}) == .Some(.Sizes)
+    assert error_of(two, [], .{}) == .Some(.Edges)
+    assert error_of(two, [2u32], .{}) == .Some(.Edges)
+    assert error_of(two, one, .{ parents: [-1i32] }) == .Some(.Parents)
+    assert error_of(two, one, .{ label_widths: two, label_heights: two }) == .Some(.Labels)
+    assert error_of(two, one, .{ label_widths: [5.0f64] }) == .Some(.Labels)
+    assert error_of(two, one, .{ port_sides: [3u8], port_offsets: [1.0f64] }) == .Some(.Ports)
+    assert error_of(two, one, .{ constraints: [1u8] }) == .Some(.Constraints)
+    assert error_of(two, one, .{ parents: [-1i32, -1], constraints: [1u8, 0] }) == .Some(.Constraints)
+    assert error_of(two, one, .{ previous: [1.0f64] }) == .Some(.Previous)
+    assert error_of(two, one, .{ parents: [-1i32, -1], previous: two }) == .Some(.Previous)
+}
