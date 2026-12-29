@@ -176,6 +176,8 @@ export function playground(narrow, OPTIONS, onchange) {
   const free = $("#free"); // on: boxes stay where they are put
   const tidy = $("#tidy");
   const wireMenu = $("#wire-menu");
+  const zoneMenu = $("#zone-menu");
+  const pen = $("#draw"); // on: the next drag draws a group
   const knobs = document.querySelectorAll("[data-knob]"); // only on the page of the playground
   const knob = { direction: null, wires: "ORTHOGONAL", space: "normal", ends: "shared" };
   const down = () => (knob.direction ? knob.direction === "DOWN" : narrow.matches);
@@ -183,6 +185,9 @@ export function playground(narrow, OPTIONS, onchange) {
   let shown = null;
   let picked = null;
   let wire = null; // the selected wire
+  let zone = null; // the selected group
+  let drawing = false;
+  let after = null; // what to do when the graph stands still
   let many = null; // the 10,000 nodes
   let asked = null; // what the layout was called with
   let over = null;
@@ -245,6 +250,7 @@ export function playground(narrow, OPTIONS, onchange) {
     many = null;
     picked = next.nodes.includes(picked) ? picked : null;
     wire = next.edges.some((e) => id(e) === wire) ? wire : null;
+    zone = next.groups.has(zone) ? zone : null;
     over = linking = stage.hover = null;
     stage.down = down();
     if (previous && !relayout) {
@@ -270,7 +276,8 @@ export function playground(narrow, OPTIONS, onchange) {
     if (!again) {
       remember();
       many = tenThousand(1 + Math.floor(Math.random() * 1e9));
-      graph = shown = picked = wire = over = linking = stage.hover = null;
+      graph = shown = picked = wire = zone = over = linking = stage.hover = after = null;
+      drawing = false;
       text.value = "";
       text.removeAttribute("aria-invalid");
     }
@@ -285,6 +292,8 @@ export function playground(narrow, OPTIONS, onchange) {
     tidy.disabled = !shown?.byHand;
     $("#own-hint").textContent = !graph ? "drag to move, zoom in to read the numbers."
       : linking ? `click a smoking box to connect ${linking}.`
+      : drawing ? "draw around the boxes that belong together."
+      : zone ? `drag boxes into ${zone}, or out of it.`
       : wire ? `${wire.replace(">", " leads to ")}.`
       : picked ? `drag the dot on ${picked} to connect it.` : free.checked ? "boxes stay where you put them." : "drag a box in, or drop it on a wire.";
     $(".tray").classList.toggle("off", !graph);
@@ -292,6 +301,9 @@ export function playground(narrow, OPTIONS, onchange) {
     text.placeholder = graph ? "build -> test" : "type to start your own:\nbuild -> test";
     for (const [k, v] of [["role", "listbox"], ["aria-label", "Boxes"]]) if (graph) stage.labels.setAttribute(k, v); else stage.labels.removeAttribute(k);
     root.classList.toggle("editing", !!graph);
+    root.classList.toggle("drawing", drawing);
+    pen.setAttribute("aria-pressed", String(drawing));
+    if (picked) $("#group").textContent = of(picked) ? "take out" : "group";
     paint();
     ports();
     onchange?.();
@@ -311,7 +323,7 @@ export function playground(narrow, OPTIONS, onchange) {
   /** Stamps the selected box and lights its wires. */
   function mark(target = null) {
     if (!graph) return;
-    stage.point({ node: picked, target, edges: wire ? [wire] : graph.edges.filter((e) => e.includes(picked)).map(id) });
+    stage.point({ node: picked ?? zone, target, edges: wire ? [wire] : graph.edges.filter((e) => e.includes(picked)).map(id) });
     active = picked ?? (graph.nodes.includes(active) ? active : graph.nodes[0]);
     for (const [name, el] of stage.tags) {
       if (graph.groups.has(name)) { for (const a of ["role", "tabindex", "aria-selected", "aria-label"]) el.removeAttribute(a); el.setAttribute("aria-hidden", "true"); continue; }
@@ -361,7 +373,7 @@ export function playground(narrow, OPTIONS, onchange) {
     const home = group ?? (after ? of(after) : ends && of(ends[0]) === of(ends[1]) ? of(ends[0]) : undefined);
     const groups = moveTo(graph.groups, name, home);
     picked = name;
-    wire = null;
+    wire = zone = null;
     if (edge) {
       const [a, b] = ends;
       const labels = new Map([...graph.labels].map(([k, v]) => [k === edge ? id([a, name]) : k, v]));
@@ -391,6 +403,14 @@ export function playground(narrow, OPTIONS, onchange) {
       edit({ ...graph, edges: graph.edges.filter((e) => id(e) !== wire) }, { say: `${a} no longer leads to ${b}.` });
       return;
     }
+    if (zone) {
+      // What was in the group goes to the group around it.
+      const [name, up] = [zone, of(zone)];
+      const inside = graph.groups.get(name);
+      const groups = new Map([...graph.groups].filter(([g]) => g !== name).map(([g, members]) => [g, g === up ? members.flatMap((m) => (m === name ? inside : [m])) : members]));
+      edit({ ...graph, groups }, { say: `${name} is no longer a group.` });
+      return;
+    }
     if (!picked) return;
     if (graph.nodes.length === 1) { message.textContent = "keep at least one box."; return; }
     const name = picked;
@@ -405,17 +425,20 @@ export function playground(narrow, OPTIONS, onchange) {
     const input = document.createElement("input");
     const box = picked;
     input.className = "rename";
+    root.classList.add("typing");
     input.value = value;
     input.placeholder = label;
     input.setAttribute("aria-label", label);
     const w = Math.max(width * stage.s + 12, 150);
     Object.assign(input.style, { left: `${Math.min(Math.max(x * stage.s + stage.ox - 6, 4), stage.w - w - 4)}px`, top: `${y * stage.s + stage.oy}px`, width: `${w}px`, height: `${Math.max(height * stage.s, 28)}px` });
+    if (!width) input.style.textAlign = "left"; // a title starts at the left
     let open = true;
     const close = (keep, back) => {
       if (!open) return;
       open = false;
       const to = input.value.replaceAll("->", " ").replace(/\s+/g, " ").trim();
       input.remove();
+      root.classList.remove("typing");
       if (back) if (box) focus(box); else root.focus({ preventScroll: true });
       if (keep && to !== value) done(to);
     };
@@ -444,17 +467,68 @@ export function playground(narrow, OPTIONS, onchange) {
       edit({ nodes: graph.nodes.map(swap), edges, labels, groups }, { was, previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id) })), edges: shown.edges.map((o) => ({ ...o, id: id([swap(o.source), swap(o.target)]), source: swap(o.source), target: swap(o.target) })) }, say: `${from} is now ${to}.` });
     });
   }
-  function regroup() {
-    const name = picked;
-    const now = of(name) ?? "";
-    field(now, now ? "Empty takes it out" : "Name of the group", around(node(name)), (group) => {
-      const to = plain(group);
-      if (graph.nodes.includes(to)) { message.textContent = `${to} is a box, so a group can not have that name.`; return; }
-      if (name.includes(",")) { message.textContent = "a box in a group can not have a comma in its name."; return; }
-      picked = name;
-      edit({ ...graph, groups: moveTo(graph.groups, name, to) }, { say: to ? `${name} is in ${to}.` : `${name} is out of ${now}.` });
+  /** Puts a new group around boxes and groups, and asks for its name. */
+  function enclose(items) {
+    if (items.some((m) => m.includes(","))) { message.textContent = "a box in a group can not have a comma in its name."; return; }
+    // It goes in the smallest group that holds all of them.
+    const above = (m) => { const out = []; for (let g = of(m); g; g = of(g)) out.push(g); return out; };
+    const [first, ...rest] = items.map(above);
+    const home = first.find((g) => rest.every((list) => list.includes(g)));
+    const name = fresh("group");
+    let groups = graph.groups;
+    for (const m of items) groups = moveTo(groups, m);
+    groups = new Map([...groups, [name, items]]);
+    picked = wire = null;
+    zone = name;
+    edit({ ...graph, groups: home ? moveTo(groups, name, home) : groups }, { say: `${plural(items.length, "box", "boxes")} in a group.` });
+    after = retitle;
+  }
+  function retitle() {
+    const from = zone;
+    const n = node(from);
+    field(from, "Name of the group", [n.x + 14 / stage.s, n.y + 3, 0, 24], (name) => {
+      const to = plain(name);
+      if (!to || to === from) return;
+      if (graph.nodes.includes(to) || graph.groups.has(to)) { message.textContent = `there is already a ${graph.groups.has(to) ? "group" : "box"} called ${to}.`; return; }
+      const swap = (s) => (s === from ? to : s);
+      zone = to;
+      edit({ ...graph, groups: new Map([...graph.groups].map(([g, members]) => [swap(g), members.map(swap)])) }, {
+        previous: { ...shown, nodes: shown.nodes.map((o) => ({ ...o, id: swap(o.id), parentId: swap(o.parentId) })) },
+        was: text.value.split("\n").map((line) => (line.includes("->") ? line : line.split(/(:(?=\s|$)|,)/).map((n) => (n.trim() === from ? n.replace(from, () => to) : n)).join(""))).join("\n"),
+        say: `the group is now ${to}.`,
+      });
     });
   }
+  /** Follows a rectangle around boxes. Groups that fit in it go in as a whole. */
+  function lasso(e) {
+    const a = place(e);
+    const el = Object.assign(document.createElement("div"), { className: "lasso" });
+    let items = [];
+    follow(e, {
+      move(ev) {
+        const b = place(ev);
+        if (!el.isConnected && Math.hypot(b[0] - a[0], b[1] - a[1]) < 5) return;
+        root.append(el);
+        const [l, t, right, bottom] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+        Object.assign(el.style, { left: `${l}px`, top: `${t}px`, width: `${right - l}px`, height: `${bottom - t}px` });
+        const [[x0, y0], [x1, y1]] = [stage.spot(l, t), stage.spot(right, bottom)];
+        const whole = [...graph.groups.keys()].filter((g) => { const n = node(g); return n.x >= x0 && n.y >= y0 && n.x + n.width <= x1 && n.y + n.height <= y1; });
+        const middles = graph.nodes.filter((m) => { const n = node(m); const [x, y] = [n.x + n.width / 2, n.y + n.height / 2]; return x >= x0 && y >= y0 && x <= x1 && y <= y1; });
+        const held = (m) => { for (let g = of(m); g; g = of(g)) if (whole.includes(g)) return true; return false; };
+        items = [...whole, ...middles].filter((m) => !held(m));
+        stage.drag({}, new Map(middles.map((m) => [m, 1])));
+        $("#own-hint").textContent = items.length ? `let go to group ${middles.length === 1 ? middles[0] : `${middles.length} boxes`}.` : "draw around the boxes that belong together.";
+      },
+      drop(ev) {
+        // A click takes the one box under it.
+        if (!el.isConnected) items = [stage.at(...place(ev))?.id].filter(Boolean);
+        if (items.length) enclose(items);
+        else message.textContent = "there was no box in there.";
+      },
+      end() { el.remove(); drawing = false; stage.drag(); mark(); controls(); },
+    });
+  }
+  function pencil(on) { pick(null); drawing = on; controls(); }
   function relabel() {
     const key = wire;
     const [cx, cy] = middle(key);
@@ -473,6 +547,12 @@ export function playground(narrow, OPTIONS, onchange) {
     wire = id([b, a]);
     edit({ ...graph, edges, labels }, { say: `now ${b} leads to ${a}.` });
   }
+  /** The group whose title is at a place of the stage. */
+  const titleAt = (p) => {
+    const y = stage.spot(...p)[1];
+    const name = room(p);
+    return name && y < node(name).y + 28 ? name : null;
+  };
   /** The wire of the word at a place of the stage. */
   const wordAt = (px, py) => {
     const [x, y] = stage.spot(px, py);
@@ -480,7 +560,8 @@ export function playground(narrow, OPTIONS, onchange) {
   };
   /** The middle of a wire on the stage. */
   const middle = (key) => { const e = shown.edges.find((e) => e.id === key); return e.labelPosition ? [e.labelPosition.cx, e.labelPosition.cy] : half(stage.next.edges.get(key).path); };
-  function pick(name) { picked = name; wire = null; linking = null; stage.drag(); mark(); controls(); }
+  function pick(name) { picked = name; wire = zone = after = null; drawing = false; linking = null; stage.drag(); mark(); controls(); }
+  function pickZone(name) { pick(null); zone = name; mark(); controls(); }
   function pickWire(key) { pick(null); wire = key; mark(); controls(); }
   /** Ends the wire that was started, on a box. */
   function finish(to) {
@@ -532,7 +613,11 @@ export function playground(narrow, OPTIONS, onchange) {
       const close = self && ends ? nearby(p) : null;
       if (close && close !== self && ends.includes(close)) return { p, node: close, edge: null };
       const goal = { p, node: to === self ? null : to, edge: ends?.includes(self) ? null : edge };
-      if (!goal.node && !goal.edge) goal.group = room(p);
+      if (goal.node) return goal;
+      // In a group, only its own wires come before the group.
+      const group = room(p);
+      if (goal.edge && group && group !== (self && of(self)) && !ends.every((n) => of(n) === group)) goal.edge = null;
+      if (!goal.edge) goal.group = group;
       return goal;
     };
     follow(e, {
@@ -541,7 +626,7 @@ export function playground(narrow, OPTIONS, onchange) {
           if (Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 5) return;
           moving = true;
           root.classList.add("carrying");
-          if (self) { picked = self; wire = null; paint(); }
+          if (self) { picked = self; wire = zone = null; paint(); }
           else {
             ghost = Object.assign(document.createElement("div"), { className: "ghost", textContent: name });
             document.body.append(ghost);
@@ -569,7 +654,7 @@ export function playground(narrow, OPTIONS, onchange) {
           smoke.set(goal.node, 2);
           live.links = self ? [[out, stage.ends(node(goal.node)).to]] : [[stage.ends(node(goal.node)).from, into]];
         }
-        stage.point({ node: self, target: goal?.node });
+        stage.point({ node: self, target: goal?.node ?? (goal?.group && goal.group !== (self && of(self)) ? goal.group : null) });
         stage.drag(live, smoke);
         const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? (has([self, goal.node]) ? `${self} already leads to ${goal.node}.` : `let go to connect ${self} to ${goal.node}.`) : `let go to add it after ${goal.node}.`) : self ? (free.checked ? "let go to leave it here." : goal && goal.group !== of(self) ? (goal.group ? `let go to put it in ${goal.group}.` : `let go to take it out of ${of(self)}.`) : graph.groups.size ? "with groups, the layout picks the place. free move turns that off." : "let go to move it here.") : goal ? (goal.group ? `let go to add it to ${goal.group}.` : "let go to add it on its own.") : "drag it over the graph.";
         $("#own-hint").textContent = hint;
@@ -605,6 +690,7 @@ export function playground(narrow, OPTIONS, onchange) {
   const grab = (e, x, y) => {
     if (e.target === port || e.target.closest(".menu, .rename, .tools")) return true;
     if (!graph || e.button) return false;
+    if (drawing || (e.shiftKey && !linking)) { lasso(e); return true; }
     const n = stage.at(x, y);
     if (!n) return false;
     if (linking && linking !== n.id) { finish(n.id); return true; }
@@ -638,7 +724,7 @@ export function playground(narrow, OPTIONS, onchange) {
   /** Puts the dot and the menu on the selected box. The dot also shows on the box under the mouse. */
   function ports() {
     const busy = stage.moving || root.classList.contains("carrying");
-    const n = graph && !busy && stage.next?.nodes.get(linking ?? over ?? picked);
+    const n = graph && !busy && !drawing && stage.next?.nodes.get(linking ?? over ?? picked);
     port.hidden = !n;
     if (n) {
       const [x, y] = stage.ends(n).from;
@@ -654,6 +740,13 @@ export function playground(narrow, OPTIONS, onchange) {
       const y = at[1] * stage.s + stage.oy;
       wireMenu.style.transform = `translate(${Math.min(Math.max(at[0] * stage.s + stage.ox - w / 2, 6), stage.w - w - 6)}px, ${y - h - 16 < 6 ? y + 16 : y - h - 16}px)`;
     }
+    const z = graph && !busy && zone && stage.next?.nodes.get(zone);
+    zoneMenu.hidden = !z;
+    if (z) {
+      const y = z.y * stage.s + stage.oy;
+      zoneMenu.style.transform = `translate(${Math.min(Math.max(z.x * stage.s + stage.ox, 6), stage.w - zoneMenu.offsetWidth - 6)}px, ${Math.max(y - zoneMenu.offsetHeight - 8, 6)}px)`;
+    }
+    if (after && !busy) { const f = after; after = null; f(); }
     const m = graph && !busy && !linking && picked && stage.next?.nodes.get(picked);
     menu.hidden = !m;
     if (!m) return;
@@ -721,10 +814,12 @@ export function playground(narrow, OPTIONS, onchange) {
     });
   });
 
-  explore(stage, { grab, ontap: (x, y) => { if (!graph) return; const key = linking ? null : wordAt(x, y) ?? stage.wireAt(x, y, narrow.matches ? 14 : 9); if (key && key !== wire) pickWire(key); else pick(null); } });
+  explore(stage, { grab, still: (x, y) => graph && titleAt([x, y]), ontap: (x, y) => { if (!graph) return; const key = linking ? null : wordAt(x, y) ?? stage.wireAt(x, y, narrow.matches ? 14 : 9); const title = key || linking ? null : titleAt([x, y]); if (key && key !== wire) pickWire(key); else if (title && title !== zone) pickZone(title); else pick(null); } });
   root.addEventListener("dblclick", (e) => {
     const n = graph && stage.at(...place(e));
-    if (n) { pick(n.id); rename(); }
+    if (n) { pick(n.id); rename(); return; }
+    const title = graph && titleAt(place(e));
+    if (title) { pickZone(title); retitle(); }
   });
   // The keyboard: arrows go from box to box, Enter selects, and Enter again renames.
   stage.labels.addEventListener("focusin", (e) => {
@@ -775,7 +870,16 @@ export function playground(narrow, OPTIONS, onchange) {
   $("#rename").addEventListener("click", rename);
   $("#after").addEventListener("click", () => { add("step", { after: picked }); focus(); });
   text.addEventListener("scroll", () => ink.scrollTo(text.scrollLeft, text.scrollTop));
-  $("#group").addEventListener("click", regroup);
+  $("#group").addEventListener("click", () => {
+    const [name, from] = [picked, of(picked)];
+    if (!from) { enclose([name]); return; }
+    edit({ ...graph, groups: moveTo(graph.groups, name, of(from)) }, { say: `${name} is out of ${from}.` });
+    focus();
+  });
+  $("#zone-name").addEventListener("click", retitle);
+  $("#ungroup").addEventListener("click", () => { remove(); root.focus({ preventScroll: true }); });
+  pen.addEventListener("click", () => pencil(!drawing));
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && drawing) pencil(false); });
   $("#say").addEventListener("click", relabel);
   $("#turn").addEventListener("click", () => { turn(); root.focus({ preventScroll: true }); });
   $("#cut-wire").addEventListener("click", () => { remove(); root.focus({ preventScroll: true }); });
@@ -783,7 +887,7 @@ export function playground(narrow, OPTIONS, onchange) {
     const empty = !graph; // the 10,000 nodes were on show, and undo already has what was before
     const none = { labels: new Map(), groups: new Map() };
     graph ??= { nodes: [], edges: [], ...none };
-    picked = wire = null;
+    picked = wire = zone = null;
     edit({ nodes: ["start"], edges: [], ...none }, { previous: undefined, was: "" });
     if (empty) past.pop();
     controls();
@@ -849,7 +953,7 @@ export function playground(narrow, OPTIONS, onchange) {
       for (const k of knobs) if (k.value === got[k.dataset.knob]) { k.checked = true; knob[k.dataset.knob] = k.value; }
       text.value = got.text;
       for (const s of samples) s.checked = false;
-      picked = wire = null;
+      picked = wire = zone = null;
       show(next);
       return true;
     } catch { message.textContent = "this link has no graph that can be read."; return false; }

@@ -141,6 +141,7 @@
           <button class="key" type="button" data-chip="store">store</button>
           <button class="key" type="button" data-chip="output">output</button>
         </div>
+        <button class="key pen" id="draw" type="button" aria-pressed="false">draw a group</button>
       </div>
       <div class="text">
         <label for="graph">text</label>
@@ -154,6 +155,10 @@
           <button id="group" type="button">group</button>
           <button id="rename" type="button">rename</button>
           <button id="remove" type="button">remove</button>
+        </div>
+        <div class="menu" id="zone-menu" role="group" aria-label="Selected group" hidden>
+          <button id="zone-name" type="button">rename</button>
+          <button id="ungroup" type="button">ungroup</button>
         </div>
         <div class="menu" id="wire-menu" role="group" aria-label="Selected wire" hidden>
           <button id="say" type="button">word</button>

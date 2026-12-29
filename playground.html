@@ -82,6 +82,7 @@
           <button class="key" type="button" data-chip="store">store</button>
           <button class="key" type="button" data-chip="output">output</button>
         </div>
+        <button class="key pen" id="draw" type="button" aria-pressed="false">draw a group</button>
         <div class="knobs">
           <div><span id="k-direction">flow</span><span class="values" role="radiogroup" aria-labelledby="k-direction"><label><input type="radio" name="k-direction" data-knob="direction" value="RIGHT" checked><b>right</b></label><label><input type="radio" name="k-direction" data-knob="direction" value="DOWN"><b>down</b></label></span></div>
           <div><span id="k-wires">wires</span><span class="values" role="radiogroup" aria-labelledby="k-wires"><label><input type="radio" name="k-wires" data-knob="wires" value="ORTHOGONAL" checked><b>square</b></label><label><input type="radio" name="k-wires" data-knob="wires" value="SPLINES"><b>curved</b></label><label><input type="radio" name="k-wires" data-knob="wires" value="POLYLINE"><b>straight</b></label></span></div>
@@ -101,6 +102,10 @@
           <button id="group" type="button">group</button>
           <button id="rename" type="button">rename</button>
           <button id="remove" type="button">remove</button>
+        </div>
+        <div class="menu" id="zone-menu" role="group" aria-label="Selected group" hidden>
+          <button id="zone-name" type="button">rename</button>
+          <button id="ungroup" type="button">ungroup</button>
         </div>
         <div class="menu" id="wire-menu" role="group" aria-label="Selected wire" hidden>
           <button id="say" type="button">word</button>
