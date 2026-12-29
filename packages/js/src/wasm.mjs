@@ -647,3 +647,26 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
     for (const [ptr, bytes] of blocks) exports.blood_free(ptr, bytes);
   }
 }
+
+/**
+ * `stratum_place_labels` of the core, where the format of every input is described. `sizes` is the
+ * offset, the size of the canvas and the padding. Returns the places in `out`, and in `canvas` how far
+ * the drawing has to move and its new size.
+ */
+export function placeLabels(nodes, parents, lines, labels, points, vertical, sizes) {
+  const { exports } = getWasmRuntime();
+  const canvas = new Float64Array(4);
+  const out = new Float64Array(labels.length);
+  const inputs = [Float64Array.from(nodes), Int32Array.from(parents), Uint32Array.from(lines), Float64Array.from(labels), Float64Array.from(points)];
+  const all = [canvas, ...inputs, out];
+  const at = all.map((a) => checkedAlloc(exports, a.byteLength, 8));
+  // Allocating may grow WASM memory, so take the buffer only now, and again after the call.
+  const copy = (a, i) => new a.constructor(exports.memory.buffer, at[i], a.length);
+  inputs.forEach((a, i) => copy(a, i + 1).set(a));
+  const args = all.flatMap((a, i) => [at[i], a.length]);
+  exports.stratum_place_labels(at[0], ...args.slice(2, 12), vertical ? 1 : 0, ...sizes, ...args.slice(12));
+  canvas.set(copy(canvas, 0));
+  out.set(copy(out, 6));
+  all.forEach((a, i) => at[i] && exports.blood_free(at[i], a.byteLength));
+  return { out, canvas };
+}
