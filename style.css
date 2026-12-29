@@ -205,7 +205,10 @@ footer {
 }
 .mark { padding: 8px; & img { display: block; image-rendering: pixelated; transition: translate 0.2s; } &:hover img { translate: 0 4px; } [data-theme="light"] &:hover img { translate: none; } }
 
+/* Room for the longest hint, so the graph does not jump while something is dragged. */
+@media (max-width: 960px) { #playground .try { min-height: 2lh; } }
 @media (max-width: 700px) {
+  #playground .try { min-height: 3lh; }
   /* Logo first, the theme in the corner next to it, and the menu on its own row. */
   header { position: relative; flex-direction: column; flex-wrap: nowrap; padding: 24px 0 28px; }
   body > svg { position: absolute; }

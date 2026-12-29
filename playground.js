@@ -264,7 +264,13 @@ export function playground(narrow, OPTIONS) {
   }
   function connect(a, b) {
     if (a === b) return;
-    if (has([a, b])) { edit({ ...graph, edges: graph.edges.filter((e) => id(e) !== id([a, b])) }, { say: `${a} no longer leads to ${b}.` }); return; }
+    if (has([a, b])) { // nothing to add, so everything goes back to where it was
+      stage.show(shown, { box: shown.box });
+      mark();
+      controls();
+      message.textContent = `${a} already leads to ${b}.`;
+      return;
+    }
     edit({ ...graph, edges: link(graph.edges, [a, b]) }, { say: `${a} leads to ${b}.` });
   }
   function remove() {
@@ -364,7 +370,7 @@ export function playground(narrow, OPTIONS) {
         }
         stage.point({ node: self, target: goal?.node });
         stage.drag(live, smoke);
-        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? `let go to connect ${self} to ${goal.node}.` : `let go to add it after ${goal.node}.`) : self ? (free.checked ? "let go to leave it here." : "let go to move it here.") : goal ? "let go to add it on its own." : "drag it over the graph.";
+        const hint = goal?.edge ? "let go to put it on this wire." : goal?.node ? (self ? (has([self, goal.node]) ? `${self} already leads to ${goal.node}.` : `let go to connect ${self} to ${goal.node}.`) : `let go to add it after ${goal.node}.`) : self ? (free.checked ? "let go to leave it here." : "let go to move it here.") : goal ? "let go to add it on its own." : "drag it over the graph.";
         $("#own-hint").textContent = hint;
         ports();
       },
@@ -482,7 +488,7 @@ export function playground(narrow, OPTIONS) {
         root.classList.add("carrying");
         const to = goal(ev);
         loose(from, p, to);
-        $("#own-hint").textContent = !to ? "drop it on a box, or on empty space for a new step." : has([from, to]) ? `let go to cut the wire to ${to}.` : `let go to connect ${from} to ${to}.`;
+        $("#own-hint").textContent = !to ? "drop it on a box, or on empty space for a new step." : has([from, to]) ? `${from} already leads to ${to}.` : `let go to connect ${from} to ${to}.`;
         ports();
       },
       drop(ev) {
