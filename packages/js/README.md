@@ -88,6 +88,32 @@ const next = layout(editedNodes, editedEdges, { direction: "RIGHT", previous: fi
 
 Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
+## When someone moves a node
+
+`routeEdges()` finds new paths for the edges, and leaves every node where it is:
+
+```js
+let routed = routeEdges(nodes, edges, { direction: "RIGHT" });
+
+// Someone moved a node. Edges that still fit stay the same objects.
+routed = routeEdges(movedNodes, edges, { direction: "RIGHT", previous: routed });
+routed.edges[0]; // { id, source, target, sourcePoint, bends, targetPoint, labelPosition }
+```
+
+Nodes need `x`, `y`, `width` and `height`, and can have `ports` and a `parentId`. All positions are absolute, also in groups. `routeReactFlow()` does the same for the nodes and edges of React Flow: see the [React Flow guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md#new-paths-while-someone-drags-a-node).
+
+| Option | Default | |
+| --- | --- | --- |
+| `previous` | | the last result, or its edges |
+| `direction` | `"RIGHT"` | where most edges go |
+| `spacingEdgeNode` | `10` | the space around nodes, where there is room |
+| `flowOnly` | `false` | ends without a port only use the sides that fit `direction` |
+| `dragging` | `false` | for every step of a drag, so that each call takes about the same time |
+
+With `dragging`, a difficult edge may cross a node for a moment. The first call without it, when the drag ends, puts that right. `routeReactFlow()` sets it for you.
+
+Two edges can share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer.
+
 ## Common mistakes
 
 - **"Stratum WASM is not initialized"**: call `await initStratum()` once before the first layout. After that, layouts are synchronous.

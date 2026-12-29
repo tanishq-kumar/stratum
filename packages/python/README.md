@@ -53,6 +53,23 @@ second = stratum.layout(nodes, edges, direction="RIGHT", previous=first)
 
 Constraints and `previous` only work in flat graphs so far. With containers they are ignored.
 
+## When someone moves a node
+
+`route_edges()` finds new paths for the edges, and leaves every node where it is:
+
+```python
+nodes = second["nodes"]
+paths = stratum.route_edges(nodes, edges, previous=second)
+
+nodes[2]["y"] += 60  # someone moved a node
+paths = stratum.route_edges(nodes, edges, previous=paths)
+paths[0]["source_point"], paths[0]["bends"], paths[0]["target_point"]
+```
+
+Edges that still fit stay the same. All positions are absolute, also in groups (`parent_id`). `route_react_flow()` does the same for React Flow nodes and edges. With `dragging=True`, each call takes about the same time, but a difficult edge may cross a node until the first call without it.
+
+Two edges can share a part of a line. If nodes lie on top of each other, some edges have to cross a node.
+
 ## Large graphs
 
 `layout_buffers()` takes typed arrays and skips the dictionaries:
@@ -72,7 +89,7 @@ result = stratum.layout_buffers(
 
 | From | Use |
 |---|---|
-| React Flow | `react_flow(nodes, edges)` |
+| React Flow | `react_flow(nodes, edges)`, `route_react_flow(nodes, edges)` |
 | JSON Canvas (Obsidian) | `json_canvas(canvas)` |
 | ELK JSON | `elk_json(graph)` |
 | Graphviz DOT | `dot_layout(text)`, `to_dot(nodes, edges)` |

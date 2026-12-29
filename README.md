@@ -31,7 +31,7 @@ npm install stratum-layout
 ```
 
 ```ts
-import { initStratum, reactFlow, jsonCanvas, layoutBuffers } from "stratum-layout";
+import { initStratum, reactFlow, routeReactFlow, jsonCanvas, layoutBuffers } from "stratum-layout";
 
 await initStratum({ variant: "fast" }); // or default "size" (56.2 KiB gzipped)
 
@@ -44,6 +44,9 @@ const { nodes, edges } = reactFlow(rfNodes, rfEdges, {
 
 // After an edit, pass the last nodes so the others keep their order
 const next = reactFlow(editedNodes, editedEdges, { direction: "RIGHT", previous: nodes });
+
+// While someone moves nodes: new paths for the edges, and no node moves
+const routed = routeReactFlow(movedNodes, edges, { direction: "RIGHT", previous: edges });
 
 // High-throughput TypedArray path (10k nodes in ~5 ms in WASM)
 const res = layoutBuffers(widthsF64, heightsF64, srcU32, tgtU32);
@@ -120,6 +123,9 @@ out = stratum.layout(
 # After an edit, pass the last result so the other nodes keep their order
 out = stratum.layout(edited_nodes, edited_edges, previous=out)
 
+# New paths for the edges when someone moved a node. No other node moves
+paths = stratum.route_edges(moved_nodes, edges, previous=out)
+
 # Ecosystem adapters
 rf_nodes, rf_edges = stratum.react_flow(nodes, edges)         # React Flow / xyflow
 canvas = stratum.json_canvas(obsidian_canvas_dict)            # JSON Canvas 1.0
@@ -172,6 +178,15 @@ Name what else your graph needs, such as `parents: parents` for groups, `label_w
 ```blood
 // After the options: the same groups, labels and ports as for `layout`, and the text of each label.
 let svg = stratum_core.to_svg(result, ["a", "b", "c"], from, to, options, .{}, [], theme: .Light, edge: "#7c3aed")
+```
+
+When someone moves a node, `route_paths` finds new paths for the edges and leaves the nodes where they are. A router remembers the last paths, so those that still fit stay the same:
+
+```blood
+let router = stratum_core.router_new()
+let paths = stratum_core.route_paths(mut router, x, y, w, h, from, to)?
+x[2] = x[2] + 25.0
+let next = stratum_core.route_paths(mut router, x, y, w, h, from, to)?
 ```
 
 To lay out graphs many times per second, reuse a workspace and your own memory:
@@ -289,6 +304,7 @@ For very large graphs, `layoutBuffers()` in JavaScript and `layout_buffers()` in
 - **Edge Labels**: layer gaps and containers grow to fit labels, and Blood, Python and JS/WASM place them at the same positions.
 - **Ports**: edges start and end right at their ports, and nodes are ordered by the ports they use, so fewer edges cross (Blood core, Python, and JS/WASM, also in graphs with containers).
 - **Small Edits**: pass the last layout as `previous`, and nodes that share a layer keep their order (flat graphs in Python and JS/WASM).
+- **New Paths While Nodes Move**: `routeEdges()` and `routeReactFlow()`, `route_edges()` and `route_react_flow()` in Python, and `route_paths()` in Blood find new paths around nodes, groups and ports, and move no node. Edges that still fit stay as they are.
 - **Structured Concurrency**: flat Union-Find connected components + `std.tasks.par_map`.
 - **Proven Correctness**: `@budget(max_heap_allocs: 0)` zero-alloc proofs on warmed workspaces, `std.Tape` property-based tests, a 48-combination matrix audit, and native `x86_64` vs `wasm32` bit-for-bit parity tests.
 
@@ -303,6 +319,7 @@ Stratum is built for speed, determinism, and low memory on layered graphs. Areas
 - **`elkjs` and `dagre` compatible APIs**: they cover common graphs, not everything. Some options and `Graph` methods are missing: see the [migration guide](docs/drop-in-migration.md#does-it-fit-your-app).
 - **Very long edges on graphs over `2,048` nodes**: they go around the nodes in between, but the layout does not always make room for them, so some take a detour past the outside of the layers.
 - **Small edits**: with `previous`, nodes that share a layer keep their order after an edit, but their positions can still shift to make room.
+- **New paths while nodes move**: two edges can share a part of a line, because each edge finds its path on its own. If nodes lie on top of each other, some edges have to cross a node, and in graphs with very many such nodes an edge may do so although there is a way. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer.
 - **CLI**: takes flat graphs with sizes and `FIRST` / `LAST` constraints, but no containers, ports, labels or `previous` yet.
 
 ---

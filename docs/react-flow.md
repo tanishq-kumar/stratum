@@ -150,6 +150,40 @@ With the dev server of Vite 5, 6 or 7, also add this to `vite.config.js`, so tha
 export default defineConfig({ optimizeDeps: { exclude: ["stratum-layout"] } });
 ```
 
+## New paths while someone drags a node
+
+`routeReactFlow()` finds new paths for the edges, and moves no node. Call it whenever nodes change:
+
+```jsx
+import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
+import { routeReactFlow } from "stratum-layout";
+
+const [flow, setFlow] = useState(first); // { nodes, edges } from reactFlow()
+
+const onNodesChange = useCallback((changes) => setFlow(({ nodes, edges }) => {
+  const moved = applyNodeChanges(changes, nodes);
+  return { nodes: moved, edges: routeReactFlow(moved, edges, { direction: "RIGHT", previous: edges }).edges };
+}), []);
+const onEdgesChange = useCallback((changes) => setFlow(({ nodes, edges }) => ({
+  nodes, edges: applyEdgeChanges(changes, edges),
+})), []);
+```
+
+The edges have the same fields as after `reactFlow()`, so `drawEdge` from the example works for them too. An edge without a change stays the same object. If you keep what you draw for it, React skips it:
+
+```js
+const drawings = new WeakMap();
+function drawOnce(edge) {
+  if (!drawings.has(edge)) drawings.set(edge, drawEdge(edge));
+  return drawings.get(edge);
+}
+```
+
+- **When a drag ends**: there is nothing to do. During a drag every call has a time limit, so a difficult edge may cross a node for a moment. React Flow sends one more change when the drag ends, and that call finishes all edges. If your nodes do not have React Flow's `dragging` field, set the option `dragging` yourself during a drag.
+- **Groups**: edges go around groups, and into them only for their own nodes. Give groups a size with `style`, or let React Flow measure them.
+- **Ports** need `side` and `offset`, as `reactFlow()` returns them. Without ports, an edge starts and ends at the side that fits best. With `flowOnly: true` it only uses the sides that fit `direction`.
+- **What it does not do**: two edges can share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer, so there it can be better to call it only when the drag ends.
+
 ## Laying out again
 
 You can pass the returned nodes and edges to `reactFlow()` again, after an edit or with another direction:
