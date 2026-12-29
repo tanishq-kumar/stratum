@@ -80,6 +80,8 @@ test "fixed routes: bad input gives a status" {
     let zero = 0.0
     let endless: Vec<f64> = [zero / zero, 0.0, 100.0, 40.0]
     assert route_all(mut ws, endless, missing, 0i32, mut lens, mut out) == -3i32
+    let negative: Vec<f64> = [0.0, 0.0, -100.0, 40.0]
+    assert route_all(mut ws, negative, missing, 0i32, mut lens, mut out) == -3i32
 }
 
 test "property: fixed routes are right-angled, cross no node, and stay when nothing moves" (seed: u64, mut random: std.Tape) {
@@ -168,4 +170,44 @@ test "property: fixed routes among piled-up nodes settle, and then stay" (seed: 
     assert route_all(mut ws, nodes, edges, used, mut lens, mut out) == used
     assert lens == lens_before
     assert out == out_before
+}
+
+test "fixed routes: parallel edges lie side by side, whichever way they go" {
+    let ws = fixed_scratch_new()
+    let nodes: Vec<f64> = [0.0, 0.0, 100.0, 60.0, 300.0, 100.0, 100.0, 60.0]
+    let edges: Vec<u32> = [0u32, 1u32, 0u32, 1u32, 0u32, 1u32]
+    let lens = Vec.filled<u32>(3u64, 0u32)
+    let out = Vec.filled<f64>(100u64, 0.0)
+    assert route_all(mut ws, nodes, edges, 0i32, mut lens, mut out) == 32i32
+    // Each has two bends, and the lines are 8 pixels apart. The first one starts at the top and turns last.
+    assert lens == [4u32, 4u32, 4u32]
+    let e: u64 = 0u64
+    while e < 3u64 {
+        let at = 8u64 + 8u64 * e
+        let shift = 8.0 * e.to_f64() - 8.0
+        assert out[at + 1u64] == 30.0 + shift && out[at + 2u64] == 200.0 - shift && out[at + 5u64] == 130.0 + shift
+        e = e + 1u64
+    }
+}
+
+test "fixed routes: loops go around their node, one inside the other" {
+    let ws = fixed_scratch_new()
+    let nodes: Vec<f64> = [0.0, 0.0, 100.0, 60.0]
+    let edges: Vec<u32> = [0u32, 0u32, 0u32, 0u32]
+    let lens = Vec.filled<u32>(2u64, 0u32)
+    let out = Vec.filled<f64>(60u64, 0.0)
+    assert route_all(mut ws, nodes, edges, 0i32, mut lens, mut out) == 20i32
+    let first: Vec<f64> = [70.0, 0.0, 70.0, -10.0, 30.0, -10.0, 30.0, 0.0]
+    let second: Vec<f64> = [60.0, 0.0, 60.0, -5.0, 40.0, -5.0, 40.0, 0.0]
+    assert out[4..12] == first
+    assert out[12..20] == second
+
+    // From a port back to the same port, around the whole node.
+    let sides: Vec<u8> = [PORT_EAST, PORT_EAST]
+    let offsets: Vec<f64> = [30.0, 30.0]
+    let loop_edge: Vec<u32> = [0u32, 0u32]
+    let len: Vec<u32> = [0u32]
+    assert route_fixed(mut ws, nodes, loop_edge, sides, offsets, 0u32, false, 10.0, 0u64, mut len, mut out) > 0i32
+    assert len[0u64] == 8u32
+    assert out[4u64] == 100.0 && out[5u64] == 30.0 && out[18u64] == 100.0 && out[19u64] == 30.0
 }
