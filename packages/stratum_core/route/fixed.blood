@@ -20,6 +20,8 @@ const FIXED_LINES: u64 = 200
 const FIXED_STEP: u64 = 4
 // Searches for one edge, if the path is free by then.
 const FIXED_ROUNDS: u64 = 2
+// For an edge that has to cross a node anyway, so that it goes around the others. Not during a drag.
+const FIXED_LOW_ROUNDS: u64 = 4
 // Work is counted in search steps, not in time, so that results never depend on the machine. An edge may
 // cross nodes after its part of the work, and all edges after the work for the whole call. During a drag a
 // call does much less, and leaves the rest to the next ones. The first call after it finishes them.
@@ -46,7 +48,7 @@ const FIXED_KEEP: f64 = 60.0
 const FIXED_APART: f64 = 8.0
 const FIXED_LOOP: f64 = 20.0
 // For an edge that has to cross a node anyway.
-const FIXED_LOW_WALL: f64 = 300.0
+const FIXED_LOW_WALL: f64 = 3000.0
 // Too large for the number of a node.
 const FIXED_NO_STEP: u64 = 4294967296
 const FIXED_NEVER: f64 = 1e300
@@ -732,13 +734,15 @@ priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u3
     while true {
         start_edge(mut ws, s, t)
         let round: u64 = 0u64
+        let rounds = FIXED_ROUNDS
         while true {
             let known = ws.near_count
             ws.hurry = 1.2 + 0.3 * round.to_f64()
             let free = search_path(mut ws, gap)
             round = round + 1u64
+            if ws.hurry == 3.0 && !ws.dragging { rounds = FIXED_LOW_ROUNDS }
             // Along the borders an empty path means that there is no free one.
-            if free && ws.path.len() == 0u64 || ws.path.len() > 0u64 && (ws.near_count == known || (free && round >= FIXED_ROUNDS)) { break }
+            if free && ws.path.len() == 0u64 || ws.path.len() > 0u64 && (ws.near_count == known || (free && round >= rounds)) { break }
         }
         let blocked = path_meets(ws, true, 0.0)
         // The path along the borders only counts if it is free.

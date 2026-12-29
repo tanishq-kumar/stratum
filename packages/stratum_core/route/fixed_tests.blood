@@ -362,6 +362,18 @@ test "fixed routes: a path keeps its turns until another one is clearly shorter"
     assert lens[0u64] & ROUTE_POINTS == 6u32 && out[17u64] == 220.0
 }
 
+test "fixed routes: an edge that has to cross one node goes around the others" {
+    // The source lies on a large node, and another one is on the straight way to the target.
+    let nodes: Vec<f64> = [370.0, 10.0, 130.0, 46.0, 1080.0, 104.0, 130.0, 46.0, 200.0, 0.0, 380.0, 125.0, 640.0, 24.0, 380.0, 125.0]
+    let edges: Vec<u32> = [0u32, 1u32]
+    let ws = fixed_scratch_new()
+    let lens: Vec<u32> = [0u32]
+    let out = Vec.filled<f64>(100u64, 0.0)
+    route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    assert lens[0u64] >= ROUTE_CROSSES
+    for i in 9u64..8u64 + (lens[0u64] & ROUTE_POINTS).to_u64() { assert nodes_on_line(nodes[12..16], out, i) == 0u64 }
+}
+
 test "fixed routes: ends without a port can be kept to the direction of the flow" {
     let ws = fixed_scratch_new()
     // The target is above the source.
