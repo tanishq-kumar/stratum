@@ -40,6 +40,7 @@
 <link rel="modulepreload" href="./packages/js/src/index.mjs">
 <link rel="modulepreload" href="./packages/js/src/wasm.mjs">
 <link rel="modulepreload" href="./packages/js/src/labels.mjs">
+<link rel="modulepreload" href="./packages/js/src/borders.mjs">
 <link rel="preload" href="./packages/js/wasm/stratum.fast.wasm" as="fetch" crossorigin>
 <script type="module" src="demo.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://tanishq-kumar.github.io/stratum/#page", "url": "https://tanishq-kumar.github.io/stratum/", "name": "Stratum: layered graph layout in Blood", "description": "The home page of Stratum, with live demos that run in the browser: stable edits (boxes keep their order when a step is added), wire routing around boxes and groups, and a playground to build a graph by hand or as text and lay out 10,000 nodes. Also has install commands for JavaScript, Python and Blood, and JavaScript code examples.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "primaryImageOfPage": {"@type": "ImageObject", "url": "https://tanishq-kumar.github.io/stratum/card.png"}, "mainEntity": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}}, {"@type": "WebSite", "@id": "https://tanishq-kumar.github.io/stratum/#site", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "inLanguage": "en", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}}, {"@type": "SoftwareSourceCode", "@id": "https://tanishq-kumar.github.io/stratum/#stratum", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "description": "A layered (Sugiyama) graph layout engine written in Blood. It takes nodes with sizes and edges, and returns node positions, edge routes and label places. It does not draw anything. Good for workflow and node editors, React Flow auto layout, pipelines, data flows and dependency graphs. Layered is its only layout algorithm today, so it has no force, radial or circular layouts yet.", "image": "https://tanishq-kumar.github.io/stratum/card.png", "codeRepository": "https://github.com/tanishq-kumar/stratum", "programmingLanguage": ["Blood", "JavaScript", "Python"], "runtimePlatform": ["Browsers", "Node.js", "Bun", "Deno", "Python"], "keywords": ["graph layout", "layered layout", "Sugiyama", "React Flow auto layout", "elkjs alternative", "dagre alternative", "WebAssembly", "Blood"], "license": "https://github.com/tanishq-kumar/stratum/blob/main/LICENSE", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "sameAs": ["https://www.npmjs.com/package/stratum-layout", "https://pypi.org/project/strtm/"], "subjectOf": [{"@type": "TechArticle", "name": "Stratum for AI assistants", "url": "https://tanishq-kumar.github.io/stratum/llms.txt"}, {"@type": "TechArticle", "name": "React Flow guide", "url": "https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md"}]}, {"@type": "Person", "@id": "https://tanishq-kumar.github.io/stratum/#author", "name": "Tanishq Kumar", "url": "https://tanishq.life/", "sameAs": ["https://github.com/tanishq-kumar", "https://x.com/tanishqlife", "https://in.linkedin.com/in/-tanishqkumar", "https://bsky.app/profile/tanishq.life"]}]}</script>
@@ -59,7 +60,7 @@
     <fieldset class="tabs"><legend class="unseen">Install with</legend>
       <label><input type="radio" name="install" value="npm install stratum-layout" checked>js</label>
       <label><input type="radio" name="install" value="pip install strtm">python</label>
-      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.0 --path packages/stratum_core --caps Scheduler">blood</label>
+      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.2 --path packages/stratum_core --caps Scheduler">blood</label>
     </fieldset>
     <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
     <p class="links"><a href="models.html">see the graphs of GPT-2, Llama 3 and more</a></p>
@@ -95,19 +96,19 @@
   <section class="band" id="routing" aria-labelledby="h-wires">
     <div class="rail">
       <h2 id="h-wires">Wire routing</h2>
-      <p>v0.2.0 takes wires around boxes and groups they do not belong to.</p>
+      <p>since v0.2.0, wires go around boxes and groups they do not belong to.</p>
     </div>
     <div class="body">
       <div class="head">
         <fieldset class="tabs"><legend class="unseen">Version</legend>
           <label><input type="radio" name="version" id="v-old" checked>v0.1.2</label>
-          <label><input type="radio" name="version" id="v-new">v0.2.0</label>
+          <label><input type="radio" name="version" id="v-new">v0.2.2</label>
         </fieldset>
       </div>
       <p class="try">a web shop, with groups inside groups. <span>compare the two versions.</span></p>
       <div class="stage" id="wires"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Web shop"></div></div>
       <p class="result" role="status"><strong id="cut">0</strong> <span>wires cut through a box.</span></p>
-      <p class="note">v0.1.2 is a saved layout. v0.2.0 runs in your browser.</p>
+      <p class="note">v0.1.2 is a saved layout. v0.2.2 runs in your browser.</p>
     </div>
   </section>
 
