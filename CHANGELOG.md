@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Two edges can still share a part of a line. The C library has `stratum_route_fixed`. This adds 6.3 KiB to `stratum.wasm`, which is now 62.5 KiB gzipped, and 7.8 KiB to `stratum.fast.wasm`, now 82.6 KiB.
+
 ### Changed
 
-- The label of an edge into or out of a group stays on its line where it can: outside the group if it fits there, or else inside, below the title. Before, it could end up away from its line. Only labels of such edges move. `stratum.wasm` is now 56.2 KiB gzipped, and `stratum.fast.wasm` 74.8 KiB.
+- The label of an edge into or out of a group stays on its line where it can: outside the group if it fits there, or else inside, below the title. Before, it could end up away from its line. Only labels of such edges move. This adds 1.4 KiB to `stratum.wasm` and 1.7 KiB to `stratum.fast.wasm`.
 
 ## [0.2.4] - 2026-12-30
 
@@ -19,8 +23,6 @@ Blood places edge labels and draws SVGs itself, and Python and JS use the same c
 
 - Edge labels get their place in Blood too: `stratum_core.layout()` returns them in `labels`. The C library has `stratum_place_labels` for this.
 - SVG export in Blood: `stratum_core.to_svg()` draws the result of `layout()`, with groups, ports, labels, themes and your own colors. The C library has `stratum_to_svg`. It is not in the WASM files.
-
-- New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Two edges can still share a part of a line. The C library has `stratum_route_fixed`. This adds 6.4 KiB to `stratum.wasm`, which is now 60.9 KiB gzipped, and 7.7 KiB to `stratum.fast.wasm`, now 81.0 KiB.
 
 ### Changed
 

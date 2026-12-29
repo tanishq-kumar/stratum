@@ -1,6 +1,6 @@
 # Migration Guide (`elkjs`, `dagre`, React Flow)
 
-`stratum-layout` ships two optional, zero-dependency compatibility entrypoints (`stratum-layout/elk` and `stratum-layout/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `56.2 KiB` gzipped Blood WebAssembly core.
+`stratum-layout` ships two optional, zero-dependency compatibility entrypoints (`stratum-layout/elk` and `stratum-layout/dagre`) plus a first-class React Flow adapter (`reactFlow`), all powered by the same `62.5 KiB` gzipped Blood WebAssembly core.
 
 ```bash
 npm install stratum-layout
