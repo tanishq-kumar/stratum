@@ -13,15 +13,15 @@ namespace stratum_core
 // Paths may cross a node at a very high cost, so there always is one.
 
 // Nodes that can add grid lines for one edge.
-const FIXED_NEAR: u64 = 64
+const FIXED_NEAR: u64 = 96
 // Grid lines on each axis: two per node, the middle of both ends, and one between the two nodes.
-const FIXED_LINES: u64 = 136
+const FIXED_LINES: u64 = 200
 // After this many new nodes the next search starts, because their borders matter more than the rest.
 const FIXED_STEP: u64 = 4
 // Searches for one edge, if the path is free by then.
 const FIXED_ROUNDS: u64 = 2
 // Search steps for one edge. After that it may cross nodes.
-const FIXED_WORK: u64 = 16000
+const FIXED_WORK: u64 = 64000
 // In pixels of extra length.
 const FIXED_BEND: f64 = 50.0
 const FIXED_SIDE: f64 = 60.0
@@ -188,9 +188,9 @@ priv fn add_line(mut ws: FixedScratch, axis: u64, value: f64) {
 @overflow(wrap)
 priv fn add_walls(mut ws: FixedScratch, u: u64, gap: f64) {
     let cols = ws.line_count[0u64].to_u64()
-    // Nothing to do for a node to the left or right of the grid.
+    // Nothing to do for most nodes outside of the grid.
     let at = 8u64 * u
-    if ws.boxes[at] + gap <= ws.lines[0u64] || ws.boxes[at + 2u64] + gap + ws.lines[cols - 1u64] <= 0.0 { return }
+    if ws.boxes[at] + gap <= ws.lines[0u64] || ws.boxes[at + 2u64] + gap + ws.lines[cols - 1u64] <= 0.0 || ws.boxes[at + 1u64] + gap <= ws.lines[FIXED_LINES] { return }
     find_room(mut ws, u, gap)
     let col0 = find_line(ws, 0u64, border_at(ws, u, 6u64), true)
     let row0 = find_line(ws, 1u64, border_at(ws, u, 7u64), true)
@@ -486,7 +486,7 @@ priv fn path_blocked(ws: FixedScratch) -> bool {
 // Writes a path of right-angled lines for each edge, from the border of its source to the border of its
 // target, and returns the number of points of all paths. If they do not fit `out`, the rest is left out.
 // Negative results: -1 for slices of the wrong length, -2 for an edge to a missing node, -3 for a node
-// without a real position or size.
+// without a real position or size. A node with a negative size is in nobody's way.
 //
 // `nodes` holds x, y, width and height of each node, and `edges` the source and target of each edge.
 // `port_side` and `port_offset` are as for `layout_flat_ex_with_workspace`, or empty. `out_len` receives
@@ -517,9 +517,9 @@ pub fn route_fixed(
     reset_fill_f64(mut ws.lines, 2u64 * FIXED_LINES, 0.0)
     let i: u64 = 0u64
     while i < 4u64 * n {
-        // Left and top, or width and height. NaN fails the check, and so does infinity minus itself.
+        // NaN fails the check, and so does infinity minus itself.
         let value = nodes[i]
-        if value - value != 0.0 || (i % 4u64 >= 2u64 && value < 0.0) { return -3i32 }
+        if value - value != 0.0 { return -3i32 }
         if i % 4u64 < 2u64 {
             let at = i / 4u64 * 8u64 + i % 4u64
             ws.boxes[at] = value + nodes[i + 2u64]
@@ -556,7 +556,7 @@ pub fn route_fixed(
                 ws.work = 0u64
                 while true {
                     let known = ws.near_count
-                    ws.hurry = 1.2 + 0.2 * round.to_f64()
+                    ws.hurry = 1.2 + 0.3 * round.to_f64()
                     let free = search_path(mut ws, gap)
                     round = round + 1u64
                     if ws.path.len() > 0u64 && (ws.near_count == known || (free && round >= FIXED_ROUNDS)) { break }
