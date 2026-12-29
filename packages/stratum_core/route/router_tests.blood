@@ -1,0 +1,77 @@
+namespace stratum_core
+
+test "router: the example, with a node that moves" {
+    let x = [0.0f64, 300.0, 300.0]
+    let y = [0.0f64, 0.0, 200.0]
+    let w = [80.0f64, 80.0, 80.0]
+    let h = [40.0f64, 40.0, 40.0]
+    let from = [0u32, 0]
+    let to = [1u32, 2]
+    let router = router_new()
+    let first = route_paths(mut router, x, y, w, h, from, to)?
+    assert first[0] == [Point { x: 80.0, y: 20.0 }, Point { x: 300.0, y: 20.0 }]
+
+    // The third node moves. The edge between the other two stays as it was.
+    x[2] = x[2] + 25.0
+    let next = route_paths(mut router, x, y, w, h, from, to)?
+    assert next[0] == first[0]
+    assert next[1] != first[1]
+    assert next[1][next[1].len() - 1].x >= 325.0
+
+    // Another edge list starts again.
+    let more = route_paths(mut router, x, y, w, h, [2u32], [0u32], direction: 1)?
+    assert more.len() == 1
+}
+
+test "property: paths of a router go from border to border while nodes move" (seed: u64, mut random: std.Tape) {
+    let n: u64 = 20
+    let nodes = scattered_nodes(n, mut random)
+    let ends = random_edges(n, 30, mut random)
+    let x = [nodes[4 * i] for i in 0..n]
+    let y = [nodes[4 * i + 1] for i in 0..n]
+    let w = [nodes[4 * i + 2] for i in 0..n]
+    let h = [nodes[4 * i + 3] for i in 0..n]
+    let from = [ends[2 * e] for e in 0..30u64]
+    let to = [ends[2 * e + 1] for e in 0..30u64]
+    let router = router_new()
+    for step in 0..6u64 {
+        let k = random.pick(n)
+        x[k] = x[k] + random.pick(90).to_f64()
+        let paths = route_paths(mut router, x, y, w, h, from, to, dragging: step % 3 != 2)?
+        // Every path starts and ends on the borders of its nodes, and has only right angles.
+        for e in 0..30u64 {
+            let path = paths[e].view_of()
+            let last = path.len() - 1
+            assert on_node_border(path[0], x, y, w, h, from[e].to_u64())
+            assert on_node_border(path[last], x, y, w, h, to[e].to_u64())
+            for i in 0..last { assert path[i].x == path[i + 1].x || path[i].y == path[i + 1].y }
+        }
+    }
+}
+
+priv fn on_node_border(p: Point, x: [f64], y: [f64], w: [f64], h: [f64], i: u64) -> bool {
+    let inside = p.x >= x[i] && p.x <= x[i] + w[i] && p.y >= y[i] && p.y <= y[i] + h[i]
+    inside && (p.x == x[i] || p.x == x[i] + w[i] || p.y == y[i] || p.y == y[i] + h[i])
+}
+
+priv fn route_error(h: [f64], from: [u32], to: [u32], extras: RouteExtras) -> Option<RouteError> {
+    let two = [10.0f64, 90.0]
+    let router = router_new()
+    try {
+        let _ = route_paths(mut router, two, two, two, h, from, to, extras)?
+        .None
+    } catch { e => .Some(e) }
+}
+
+test "router: names the input that does not fit" {
+    let h = [10.0f64, 10.0]
+    let a = [0u32]
+    let b = [1u32]
+    assert route_error(h, a, b, .{}) == .None
+    assert route_error([], a, b, .{}) == .Some(.Nodes)
+    assert route_error([10.0f64, -1.0], a, b, .{}) == .Some(.Nodes)
+    assert route_error(h, a, [], .{}) == .Some(.Edges)
+    assert route_error(h, a, [2u32], .{}) == .Some(.Edges)
+    assert route_error(h, a, b, .{ parents: [-1i32] }) == .Some(.Parents)
+    assert route_error(h, a, b, .{ port_sides: [3u8] }) == .Some(.Ports)
+}
