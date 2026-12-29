@@ -6,6 +6,7 @@ packages/video/
 benchmarks/media/
 
 # Build outputs
+.blood/
 build/
 dist/
 *.egg-info/
