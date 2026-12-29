@@ -362,7 +362,7 @@ priv fn box_meets(ws: FixedScratch, at: u64, margin: f64, ax: f64, ay: f64, bx: 
 priv fn covered(ws: FixedScratch, x: f64, y: f64) -> bool {
     let u: u64 = 0u64
     while 8u64 * u < ws.box_end {
-        if !no_wall(ws, u) && x < border_at(ws, u, 4u64) && x > border_at(ws, u, 6u64) && y < border_at(ws, u, 5u64) && y > border_at(ws, u, 7u64) { return true }
+        if x < border_at(ws, u, 4u64) && x > border_at(ws, u, 6u64) && y < border_at(ws, u, 5u64) && y > border_at(ws, u, 7u64) && !no_wall(ws, u) { return true }
         u = u + 1u64
     }
     false
@@ -533,7 +533,8 @@ priv fn search_path(mut ws: FixedScratch, gap: f64) -> bool {
         if ws.ends[at + 2u64] < FIXED_NEVER {
             let col = find_line(ws, 0u64, ws.ends[at + 3u64], false)
             let row = find_line(ws, 1u64, ws.ends[at + 4u64], false)
-            if !covered(ws, ws.ends[at + 3u64], ws.ends[at + 4u64]) { open = open | (4u64 - i / 4u64 * 3u64) }
+            let bit = 4u64 - i / 4u64 * 3u64
+            if open & bit == 0u64 && !covered(ws, ws.ends[at + 3u64], ws.ends[at + 4u64]) { open = open | bit }
             if i >= 4u64 { reach_state(mut ws, col, row, i - 4u64, ws.ends[at + 2u64], 4u64) }
         }
         i = i + 1u64
@@ -632,7 +633,7 @@ priv fn path_meets(ws: FixedScratch, all: bool, margin: f64) -> bool {
         let k: u64 = 0u64
         while k < count {
             let at = if all { 8u64 * k } else { ws.moved[k].to_u64() }
-            if !no_wall(ws, at % ws.box_end / 8u64) && box_meets(ws, at, margin, ws.path[i - 3u64], ws.path[i - 2u64], ws.path[i - 1u64], ws.path[i]) { return true }
+            if box_meets(ws, at, margin, ws.path[i - 3u64], ws.path[i - 2u64], ws.path[i - 1u64], ws.path[i]) && !no_wall(ws, at % ws.box_end / 8u64) { return true }
             k = k + 1u64
         }
         i = i + 2u64
