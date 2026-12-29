@@ -163,6 +163,7 @@ pub fn stratum_place_labels(
 pub fn stratum_route_fixed(
     nodes: [f64],
     edges: [u32],
+    parent: [i32],
     port_side: [u8],
     port_offset: [f64],
     direction: u32,
@@ -174,6 +175,6 @@ pub fn stratum_route_fixed(
 ) -> i32 {
     let ws = stratum_core.fixed_scratch_new()
     stratum_core.route_fixed(
-        mut ws, nodes, edges, port_side, port_offset, direction, flow_only != 0u32, gap, used.to_u64(), mut lens, mut out,
+        mut ws, nodes, edges, parent, port_side, port_offset, direction, flow_only != 0u32, gap, used.to_u64(), mut lens, mut out,
     )
 }
