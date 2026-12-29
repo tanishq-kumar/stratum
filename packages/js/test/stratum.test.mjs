@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it, before } from "node:test";
 import { readFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
+import { gzipSync } from "node:zlib";
 
 import {
   initStratum,
@@ -244,6 +245,15 @@ describe("stratum-layout (Blood WASM)", () => {
     const code = await readFile(new URL("../src/wasm.mjs", import.meta.url), "utf8");
     for (const name of ["stratum.wasm", "stratum.fast.wasm"]) {
       assert.ok(code.includes(`new URL("../wasm/${name}", import.meta.url)`), name);
+    }
+  });
+
+  // If a file has to grow for a good reason, raise its limit and update the sizes in the READMEs.
+  it("keeps its WASM files small", async () => {
+    for (const [name, limit] of [["stratum.wasm", 58], ["stratum.fast.wasm", 71]]) {
+      const wasm = await readFile(new URL(`../wasm/${name}`, import.meta.url));
+      const size = gzipSync(wasm, { level: 9 }).length / 1024;
+      assert.ok(size <= limit, `${name} is ${size.toFixed(1)} KiB gzipped, over the limit of ${limit} KiB`);
     }
   });
 
