@@ -24,11 +24,11 @@ const FIXED_ROUNDS: u64 = 2
 // cross nodes after its part of the work, and all edges after the work for the whole call. During a drag a
 // call does much less, and leaves the rest to the next ones. The first call after it finishes them.
 const FIXED_EDGE_WORK: u64 = 64000
-// For each edge.
+// For each edge, plus FIXED_EDGE_WORK.
 const FIXED_WORK: u64 = 8000
 const FIXED_DRAG_EDGE_WORK: u64 = 10000
 const FIXED_DRAG_WORK: u64 = 20000
-// Edges that cross a node, but could stay as they are, are only searched again up to this much work.
+// Edges that cross a node, but could stay as they are, are only searched again if this much work is left.
 const FIXED_SPARE_WORK: u64 = 10000
 // Flags in the length of a route: it crosses a node, it waits for a search in the next call, and it has to
 // be searched again after the drag.
@@ -87,18 +87,18 @@ pub struct FixedScratch {
     path: Vec<f64>
     // How much the rest of a path counts. Above 1 it takes far fewer steps, for paths that can cost more.
     hurry: f64
-    // Work so far, and where it is too much for this edge.
+    // Work so far, and where it is too much for this edge, and for the call.
     work: u64
     work_end: u64
+    work_most: u64
     dragging: bool
     // Part of the clearance that this edge keeps, or 0 to go right along the borders. Parallel edges and
     // loops of a node keep different parts.
     share: f64
     // How far the ends of this edge are from the middle of a side, for parallel edges.
     shift: f64
-    // For each node the first edge that has it as the lower end, and for each edge the next one, plus one.
-    first: Vec<u32>
-    next: Vec<u32>
+    // For each node the first edge that has it as the lower end, then for each edge the next one, plus one.
+    chain: Vec<u32>
     // Where the boxes of nodes that moved start, the new and the old one in turn.
     moved: Vec<u32>
     moved_count: u64
@@ -127,11 +127,11 @@ pub fn fixed_scratch_new() -> FixedScratch {
         hurry: 1.0,
         work: 0u64,
         work_end: 0u64,
+        work_most: 0u64,
         dragging: false,
         share: 1.0,
         shift: 0.0,
-        first: Vec.new<u32>(),
-        next: Vec.new<u32>(),
+        chain: Vec.new<u32>(),
         moved: Vec.new<u32>(),
         moved_count: 0u64,
         found: Vec.new<f64>(),
@@ -325,8 +325,9 @@ priv fn add_line(mut ws: FixedScratch, axis: u64, value: f64) {
 priv fn add_walls(mut ws: FixedScratch, u: u64, gap: f64) {
     let cols = ws.line_count[0u64].to_u64()
     // Nothing to do for most nodes outside of the grid.
-    let at = 8u64 * u
-    if ws.boxes[at] + gap <= ws.lines[0u64] || ws.boxes[at + 2u64] + gap + ws.lines[cols - 1u64] <= 0.0 || ws.boxes[at + 1u64] + gap <= ws.lines[FIXED_LINES] || ws.boxes[at + 3u64] + gap + ws.lines[FIXED_LINES - 1u64 + ws.line_count[1u64].to_u64()] <= 0.0 || no_wall(ws, u) { return }
+    let right = ws.lines[cols - 1u64]
+    let bottom = ws.lines[FIXED_LINES - 1u64 + ws.line_count[1u64].to_u64()]
+    if !box_meets(ws, 8u64 * u, gap, ws.lines[0u64], ws.lines[FIXED_LINES], right, bottom) || no_wall(ws, u) { return }
     find_room(mut ws, u, gap)
     let col0 = find_line(ws, 0u64, border_at(ws, u, 6u64), true)
     let row0 = find_line(ws, 1u64, border_at(ws, u, 7u64), true)
@@ -378,7 +379,8 @@ priv fn covered(ws: FixedScratch, x: f64, y: f64) -> bool {
 priv fn least_cost(ws: FixedScratch, x: f64, y: f64, way: u64) -> f64 {
     let best = FIXED_NEVER
     let side: u64 = 0u64
-    while side < 4u64 {
+    // The first half of the ends. With a fixed number the compiler would write out all rounds, which is larger.
+    while 10u64 * side < ws.ends.len() {
         let at = 5u64 * side
         let dx = ws.ends[at + 3u64] - x
         let dy = ws.ends[at + 4u64] - y
@@ -655,13 +657,13 @@ priv fn place_parallel(mut ws: FixedScratch, edges: [u32], e: u64) {
     let low = if a < b { a } else { b }
     let count: f64 = 0.0
     let before: f64 = 0.0
-    let f = ws.first[low.to_u64()].to_u64()
+    let f = ws.chain[low.to_u64()].to_u64()
     while f > 0u64 {
         if edges[2u64 * f - 2u64] + edges[2u64 * f - 1u64] == a + b {
             count = count + 1.0
             if f <= e { before = before + 1.0 }
         }
-        f = ws.next[f - 1u64].to_u64()
+        f = ws.chain[ws.box_end / 8u64 + f - 1u64].to_u64()
     }
     ws.share = (count - before) / count
     ws.shift = (before - (count - 1.0) * 0.5) * FIXED_APART
@@ -723,9 +725,8 @@ priv fn save_path(mut ws: FixedScratch, e: u64) {
 @inline(never)
 @overflow(wrap)
 priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u32 {
-    let most = if ws.dragging { FIXED_DRAG_WORK } else { FIXED_WORK * ws.place.len() }
-    let end = ws.work + (if ws.dragging { FIXED_DRAG_EDGE_WORK } else { FIXED_EDGE_WORK })
-    ws.work_end = if end < most { end } else { most }
+    ws.work_end = ws.work + (if ws.dragging { FIXED_DRAG_EDGE_WORK } else { FIXED_EDGE_WORK })
+    if ws.work_end > ws.work_most { ws.work_end = ws.work_most }
     let start = ws.found.len()
     ws.place[e] = start.to_u32()
     while true {
@@ -750,7 +751,7 @@ priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u3
     }
     // It waits for the next call if this one has no time left, and for the end of the drag if it needs more
     // time than one step has.
-    ((ws.found.len() - start) / 2u64).to_u32() | (if ws.work >= most { ROUTE_CROSSES | ROUTE_WAITS } else if ws.dragging && ws.work >= end { ROUTE_CROSSES | ROUTE_LATER } else { ROUTE_CROSSES })
+    ((ws.found.len() - start) / 2u64).to_u32() | (if ws.work >= ws.work_most { ROUTE_CROSSES | ROUTE_WAITS } else if ws.dragging && ws.work >= ws.work_end { ROUTE_CROSSES | ROUTE_LATER } else { ROUTE_CROSSES })
 }
 
 // Writes a path of right-angled lines for each edge, from the border of its source to the border of its
@@ -802,6 +803,7 @@ pub fn route_fixed(
     ws.work = 0u64
     let again = used > 0u64
     ws.dragging = again && dragging
+    ws.work_most = if ws.dragging { FIXED_DRAG_WORK } else { FIXED_WORK * m + FIXED_EDGE_WORK }
     ws.box_end = 8u64 * n
     fill_all(mut ws.boxes, 2u64 * ws.box_end, 0.0 - FIXED_NEVER)
     fill_zero(mut ws.moved, 2u64 * n)
@@ -821,16 +823,15 @@ pub fn route_fixed(
         }
         i = i + 1u64
     }
-    fill_zero(mut ws.first, n)
-    fill_zero(mut ws.next, m)
+    fill_zero(mut ws.chain, n + m)
     i = m
     while i > 0u64 {
         let a = edges[2u64 * i - 2u64].to_u64()
         let b = edges[2u64 * i - 1u64].to_u64()
         if a >= n || b >= n { return -2i32 }
         let low = if a < b { a } else { b }
-        ws.next[i - 1u64] = ws.first[low]
-        ws.first[low] = i.to_u32()
+        ws.chain[n + i - 1u64] = ws.chain[low]
+        ws.chain[low] = i.to_u32()
         i = i - 1u64
     }
     fill_zero(mut ws.group, n)
@@ -848,13 +849,12 @@ pub fn route_fixed(
     // First the paths that cannot stay. Then, if there is time, those that cross a node and may not have to:
     // something around them changed since the last search.
     let redo = if ws.dragging { ROUTE_WAITS } else { ROUTE_WAITS | ROUTE_LATER }
-    let spare = if ws.dragging { FIXED_SPARE_WORK } else { FIXED_WORK * m }
     let pass: u32 = 0u32
     let start = 4u64 * n
     while pass < 2u32 {
         let e: u64 = 0u64
         while e < m {
-            if pass == 0u32 || lens[e] & redo != 0u32 && ws.work < spare {
+            if pass == 0u32 || lens[e] & redo != 0u32 && ws.work + FIXED_SPARE_WORK < ws.work_most {
                 let s = edges[2u64 * e].to_u64()
                 let t = edges[2u64 * e + 1u64].to_u64()
                 let flags: u32 = 0u32
