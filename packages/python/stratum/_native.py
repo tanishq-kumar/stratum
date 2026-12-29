@@ -253,6 +253,28 @@ def _load_lib() -> ctypes.CDLL:
     lib.stratum_layout_compound_ex.restype = _StratumBoundsC
     lib.stratum_max_bends_compound.argtypes = compound_argtypes[4:10]
     lib.stratum_max_bends_compound.restype = ctypes.c_uint64
+    lib.stratum_route_fixed.argtypes = [
+        c_dbl_p,
+        ctypes.c_size_t,  # nodes
+        c_u32_p,
+        ctypes.c_size_t,  # edges
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_size_t,  # parent
+        c_u8_p,
+        ctypes.c_size_t,  # port_side
+        c_dbl_p,
+        ctypes.c_size_t,  # port_offset
+        ctypes.c_uint32,  # direction
+        ctypes.c_uint32,  # flow_only
+        ctypes.c_double,  # gap
+        ctypes.c_uint32,  # used
+        ctypes.c_uint32,  # dragging
+        c_u32_p,
+        ctypes.c_size_t,  # lens
+        c_dbl_p,
+        ctypes.c_size_t,  # out
+    ]
+    lib.stratum_route_fixed.restype = ctypes.c_int32
 
     lib.stratum_place_labels.argtypes = [
         c_dbl_p,
@@ -755,6 +777,58 @@ def run_to_svg(
         if needed <= room:
             return bytes(memoryview(out)[:needed]).decode("utf-8")
         room = needed
+
+
+def run_routes(
+    nodes: Sequence[float],
+    edges: Sequence[int],
+    parents: Sequence[int],
+    ports: tuple[list[int], list[float]] | None,
+    *,
+    direction: int,
+    flow_only: bool,
+    gap: float,
+    dragging: bool,
+    before: tuple[Sequence[int], Sequence[float]] | None,
+) -> tuple[list[int], list[float]]:
+    """Find paths for edges between nodes that keep their places.
+
+    ``nodes`` holds x, y, width and height of each node, and ``edges`` the source and target of each
+    edge. ``before`` is an earlier outcome for the same edges. Returns the number of points of each
+    edge with the flags of the core, and a copy of ``nodes`` followed by x and y of all points.
+    """
+    lib = _load_lib()
+    m = len(edges) // 2
+    port_side, port_offset = ports or ([], [])
+    old_lens, old_out = before or ((), ())
+    cap = max(len(nodes) + 24 * m, len(old_out))
+    while True:
+        lens = (ctypes.c_uint32 * m)(*old_lens)
+        out = (ctypes.c_double * cap)(*old_out)
+        total = int(
+            lib.stratum_route_fixed(
+                *_slice("d", nodes),
+                *_slice("I", edges),
+                *_slice("i", parents),
+                *_slice("B", port_side),
+                *_slice("d", port_offset),
+                direction,
+                int(flow_only),
+                gap,
+                len(old_out),
+                int(dragging),
+                lens,
+                m,
+                out,
+                cap,
+            )
+        )
+        _check_trap(lib)
+        if total < 0:
+            raise StratumNativeError(f"stratum_route_fixed failed with status {total}")
+        if total <= cap:
+            return list(lens), out[:total]
+        cap = total
 
 
 def run_layout_buffers(

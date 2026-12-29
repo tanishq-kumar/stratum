@@ -8,7 +8,7 @@ from stratum.adapters.json_canvas import json_canvas
 from stratum.adapters.mermaid import to_mermaid
 from stratum.adapters.ml import from_onnx, from_pytorch_fx
 from stratum.adapters.networkx import from_networkx
-from stratum.adapters.react_flow import from_xyflow, react_flow
+from stratum.adapters.react_flow import from_xyflow, react_flow, route_react_flow
 
 __all__ = [
     "dot_layout",
@@ -20,6 +20,7 @@ __all__ = [
     "from_xyflow",
     "json_canvas",
     "react_flow",
+    "route_react_flow",
     "to_dot",
     "to_mermaid",
 ]

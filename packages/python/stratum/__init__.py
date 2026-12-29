@@ -13,6 +13,7 @@ from stratum.adapters import (
     from_xyflow,
     json_canvas,
     react_flow,
+    route_react_flow,
     to_dot,
     to_mermaid,
 )
@@ -28,6 +29,7 @@ from stratum.options import (
     NodePlacement,
 )
 from stratum.ports import PortSide, PortSpec, PositionedPort
+from stratum.routes import route_edges
 from stratum.svg import to_svg
 
 layout_buffers = run_layout_buffers
@@ -57,6 +59,8 @@ __all__ = [
     "layout_compound",
     "native_version",
     "react_flow",
+    "route_edges",
+    "route_react_flow",
     "to_dot",
     "to_mermaid",
     "to_svg",
