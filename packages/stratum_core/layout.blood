@@ -1,0 +1,163 @@
+namespace stratum_core
+
+// The simple way to use this package: `layout` returns the whole result and prepares its own memory.
+//
+//     let result = stratum_core.layout(widths, heights, from, to, stratum_core.default_options())?
+//     let nested = stratum_core.layout(widths, heights, from, to, options, parents: parents)?
+//
+// The functions with a workspace and `mut out_...` slices give the same positions. They reuse memory, so
+// they are the better choice if you lay out graphs many times per second.
+
+@derive(Copy, Eq, Show)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+// The room for the label of an edge: `from` and `to` along the flow, between two layers. In a group, the
+// label also stays between `side_from` and `side_to`, across the flow. Both are 0 if it can go anywhere.
+@derive(Copy, Eq, Show)
+pub struct LabelRoom {
+    pub from: f64
+    pub to: f64
+    pub side_from: f64
+    pub side_to: f64
+}
+
+// What only some graphs need. Name it in the call, and leave out the rest.
+pub struct Extras {
+    // The group of each node as its place in the list, or -1. Groups grow to fit what is in them.
+    pub parents: [i32] = []
+    pub group_padding: f64 = 24.0
+    pub group_header_height: f64 = 28.0
+    // One size per edge. 0 is for an edge without a label.
+    pub label_widths: [f64] = []
+    pub label_heights: [f64] = []
+    // Two ports per edge, the source first. Sides: 0 none, 1 north, 2 south, 3 east, 4 west.
+    // Offsets are in pixels from the top or left corner of the node.
+    pub port_sides: [u8] = []
+    pub port_offsets: [f64] = []
+    // One per node: 0 anywhere, 1 in the first layer, 2 in the last one. Not with `parents`.
+    pub constraints: [u8] = []
+    // The middle of each node across the flow in the layout before, or NaN for a new node: nodes in one
+    // layer then keep their order. Not with `parents`.
+    pub previous: [f64] = []
+}
+
+pub struct Layout {
+    pub width: f64
+    pub height: f64
+    // The top left corner and the size of each node. Only groups change their size.
+    pub x: Vec<f64>
+    pub y: Vec<f64>
+    pub w: Vec<f64>
+    pub h: Vec<f64>
+    // The points between the two ends of each edge. With splines, two points are the control points of a curve.
+    pub bends: Vec<Vec<Point>>
+    // One per edge if there are labels, or empty.
+    pub label_rooms: Vec<LabelRoom>
+}
+
+// Names the input that does not fit the others.
+@derive(Copy, Eq, Show)
+pub enum LayoutError {
+    // `heights` needs one entry per node.
+    Sizes
+    // `from` and `to` need one entry per edge, each the place of a node in the list.
+    Edges
+    // `parents` needs one entry per node.
+    Parents
+    // `label_widths` and `label_heights` need one entry per edge.
+    Labels
+    // `port_sides` and `port_offsets` need two entries per edge.
+    Ports
+    // `constraints` needs one entry per node, and no `parents`.
+    Constraints
+    // `previous` needs one entry per node, and no `parents`.
+    Previous
+}
+
+pub fn layout(
+    widths: [f64],
+    heights: [f64],
+    from: [u32],
+    to: [u32],
+    options: StratumOptions,
+    extras: Extras = .{},
+) -> Layout fails { LayoutError } {
+    let n = widths.len()
+    let m = from.len()
+    let nested = extras.parents.len() > 0
+    let has_labels = extras.label_widths.len() > 0 || extras.label_heights.len() > 0
+    let has_ports = extras.port_sides.len() > 0 || extras.port_offsets.len() > 0
+    if heights.len() != n { fail .Sizes }
+    if to.len() != m { fail .Edges }
+    for e in 0..m {
+        if from[e].to_u64() >= n || to[e].to_u64() >= n { fail .Edges }
+    }
+    if nested && extras.parents.len() != n { fail .Parents }
+    if has_labels && (extras.label_widths.len() != m || extras.label_heights.len() != m) { fail .Labels }
+    if has_ports && (extras.port_sides.len() != 2 * m || extras.port_offsets.len() != 2 * m) { fail .Ports }
+    if extras.constraints.len() > 0 && (nested || extras.constraints.len() != n) { fail .Constraints }
+    if extras.previous.len() > 0 && (nested || extras.previous.len() != n) { fail .Previous }
+
+    let x = Vec.filled(n, 0.0f64)
+    let y = Vec.filled(n, 0.0f64)
+    let bend_start = Vec.filled(m, 0u32)
+    let bend_len = Vec.filled(m, 0u32)
+    let labels = if has_labels { m } else { 0 }
+    let ws = workspace_new()
+
+    if nested {
+        let cap = max_bend_count_compound(extras.parents, from, to) + if has_ports { 6 * m } else { 0 }
+        let bend_x = Vec.filled(cap, 0.0f64)
+        let bend_y = Vec.filled(cap, 0.0f64)
+        let w = Vec.filled(n, 0.0f64)
+        let h = Vec.filled(n, 0.0f64)
+        let room = Vec.filled(4 * labels, 0.0f64)
+        let size = layout_compound_ex_with_workspace(
+            mut ws, widths, heights, extras.parents, from, to, options, extras.group_padding, extras.group_header_height,
+            extras.label_widths, extras.label_heights, extras.port_sides, extras.port_offsets,
+            mut x, mut y, mut w, mut h, mut bend_start, mut bend_len, mut bend_x, mut bend_y, mut room,
+        )
+        Layout {
+            width: size.width,
+            height: size.height,
+            x, y, w, h,
+            bends: collect_bends(bend_start, bend_len, bend_x, bend_y),
+            label_rooms: [
+                LabelRoom { from: room[4 * e], to: room[4 * e + 1], side_from: room[4 * e + 2], side_to: room[4 * e + 3] }
+                for e in 0..labels
+            ],
+        }
+    } else {
+        let cap = max_bend_count(n, from, to) + if has_ports { 4 * m } else { 0 }
+        let bend_x = Vec.filled(cap, 0.0f64)
+        let bend_y = Vec.filled(cap, 0.0f64)
+        let lo = Vec.filled(labels, 0.0f64)
+        let hi = Vec.filled(labels, 0.0f64)
+        let size = layout_flat_ex_with_workspace(
+            mut ws, widths, heights, from, to, extras.constraints,
+            extras.label_widths, extras.label_heights, extras.port_sides, extras.port_offsets, extras.previous, options,
+            mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y, mut lo, mut hi,
+        )
+        Layout {
+            width: size.width,
+            height: size.height,
+            x, y,
+            w: [v for v in widths],
+            h: [v for v in heights],
+            bends: collect_bends(bend_start, bend_len, bend_x, bend_y),
+            label_rooms: [LabelRoom { from: lo[e], to: hi[e], side_from: 0.0, side_to: 0.0 } for e in 0..labels],
+        }
+    }
+}
+
+priv fn collect_bends(start: [u32], len: [u32], x: [f64], y: [f64]) -> Vec<Vec<Point>> {
+    let all = Vec.with_capacity<Vec<Point>>(start.len())
+    for e in 0..start.len() {
+        let first = start[e].to_u64()
+        all.push([Point { x: x[i], y: y[i] } for i in first..first + len[e].to_u64()])
+    }
+    all
+}

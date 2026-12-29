@@ -130,7 +130,7 @@ nx_pos = stratum.from_networkx(G, return_positions_only=True) # Duck-typed Netwo
 onnx_out = stratum.from_onnx(model_or_path)                   # ONNX compute graph
 fx_out = stratum.from_pytorch_fx(graph_module)                # PyTorch FX GraphModule
 mmd = stratum.to_mermaid(out["nodes"], out["edges"])          # Mermaid flowchart
-svg = stratum.to_svg(out, theme="blood")                      # Standalone SVG ("blood"|"dark"|"light")
+svg = stratum.to_svg(out, theme="blood")                      # Standalone SVG ("blood"|"dark"|"light", or your own colors)
 ```
 
 ### 3. Native Blood CLI
@@ -153,6 +153,18 @@ blood pkg add github:tanishq-kumar/stratum@v0.2.2 --path packages/stratum_core -
 ```
 
 `Scheduler` is for running separate parts of a graph in parallel.
+
+```blood
+let widths = [80.0f64, 80.0, 80.0]
+let heights = [40.0f64, 40.0, 40.0]
+let from = [0u32, 0]
+let to = [1u32, 2]
+
+let result = stratum_core.layout(widths, heights, from, to, stratum_core.default_options())?
+// result.x[i], result.y[i], result.bends[e]
+```
+
+Name what else your graph needs, such as `parents: parents` for groups, `label_widths:` and `label_heights:`, or `previous:`. To lay out graphs many times per second, reuse a workspace and your own memory:
 
 ```blood
 let ws = stratum_core.workspace_new()

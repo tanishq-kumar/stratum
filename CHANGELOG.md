@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `to_svg()` takes your own colors in Python: `theme={"base": "light", "edge": "#7c3aed"}`. Colors you leave out come from `base`.
+- `stratum_core.layout()` for Blood returns the whole result and prepares its own memory. Groups, labels, ports, constraints and the previous layout are optional arguments, and an input that does not fit fails with a `LayoutError`.
+- Results of `layout()` and `layout_compound()` in Python have `edge_routing`, so `to_svg()` knows how to draw the edges.
+
+### Fixed
+
+- `to_svg()` and `stratum layout --svg` draw edges to the borders of their nodes. Arrowheads were hidden behind nodes for edges without ports.
+- `to_svg()` and `stratum layout --svg` draw `SPLINES` as curves. They were straight pieces between the control points.
+
 ### Changed
 
 - Built with Blood 0.0.26. `stratum.wasm` shrinks from 54.2 to 51.2 KiB gzipped, and `stratum.fast.wasm` grows from 67.4 to 69.5 KiB.
