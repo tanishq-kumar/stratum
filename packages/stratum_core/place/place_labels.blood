@@ -7,9 +7,16 @@ namespace stratum_core
 // their lines, so that the labels of two edges side by side do not change sides. Labels without such a room
 // come last. They go to the middle of their line and move along either axis, whichever is shorter. A line
 // that ends where it starts is a self-loop: its label moves across the flow only, away from the node.
+//
+// The line of an edge into or out of a group can have its middle at the border of the group, where a label
+// cannot be. Such a label takes the free place on its line that is closest to the middle, outside the group if
+// there is one, or else inside. Only if there is none, it goes beside its line.
 
 // Blocked places that overlap by less than this only touch: it is a rounding error.
 const LABEL_TOUCH: f64 = 1e-9
+
+// How often a label on a slanted line may move on, before it counts as having no place there.
+const LABEL_TRIES: u64 = 8
 
 // How far a drawing has to move to hold all labels, and its size then.
 @repr(C)
@@ -32,6 +39,11 @@ pub struct LabelScratch {
     pub middle: Vec<f64>
     // 3 for the groups around a whole edge: its label can cover them.
     pub around: Vec<u8>
+    // Groups whose border and title are in the way, but not their inside: x, y, width, height, and where the
+    // title ends. The title is above all nodes of the group.
+    pub frames: Vec<f64>
+    // False if their inside is in the way too.
+    pub inside: bool
 }
 
 pub fn label_scratch_new() -> LabelScratch {
@@ -42,6 +54,8 @@ pub fn label_scratch_new() -> LabelScratch {
         ids: Vec.new<u32>(),
         middle: Vec.new<f64>(),
         around: Vec.new<u8>(),
+        frames: Vec.new<f64>(),
+        inside: true,
     }
 }
 
@@ -102,13 +116,40 @@ priv fn block_ranges(mut ls: LabelScratch, boxes: [f64], stride: u64, skip: bool
     }
 }
 
-// The free place along `axis` that is closest to `at`.
-priv fn nearest_free(mut ls: LabelScratch, nodes: [f64], placed: [f64], axis: u64, at: [f64; 2], size: [f64; 2]) -> f64 {
+// Adds the ranges along `axis` where a label would cover the border or the title of a group in `ls.frames`.
+priv fn block_frames(mut ls: LabelScratch, axis: u64, at: [f64; 2], size: [f64; 2]) {
+    let other = 1 - axis
+    for k in 0..ls.frames.len() / 5 {
+        let f = 5 * k
+        let from = [ls.frames[f] + LABEL_MARGIN, ls.frames[f + 4] + LABEL_MARGIN]
+        let to = [ls.frames[f] + ls.frames[f + 2] - LABEL_MARGIN, ls.frames[f + 1] + ls.frames[f + 3] - LABEL_MARGIN]
+        let begin = ls.frames[f + other]
+        if !(at[other] < begin + ls.frames[f + other + 2] + LABEL_MARGIN && at[other] + size[other] + LABEL_MARGIN > begin) { continue }
+        let start = ls.frames[f + axis] - size[axis] - LABEL_MARGIN
+        let end = ls.frames[f + axis] + ls.frames[f + axis + 2] + LABEL_MARGIN
+        // The label fits inside, but not over the two borders.
+        if ls.inside && at[other] >= from[other] && at[other] + size[other] <= to[other] && to[axis] - size[axis] > from[axis] {
+            ls.lo.push(start)
+            ls.hi.push(from[axis])
+            start = to[axis] - size[axis]
+        }
+        ls.lo.push(start)
+        ls.hi.push(end)
+    }
+}
+
+// The free place along `axis` that is closest to `at`, from `least` to `most`. Infinite if there is none.
+priv fn nearest_free(mut ls: LabelScratch, nodes: [f64], placed: [f64], axis: u64, at: [f64; 2], size: [f64; 2], least: f64, most: f64) -> f64 {
     let start = at[axis]
     ls.lo.clear()
     ls.hi.clear()
     block_ranges(mut ls, nodes, 4, ls.around.len() > 0, axis, at, size)
     block_ranges(mut ls, placed, 6, false, axis, at, size)
+    block_frames(mut ls, axis, at, size)
+    ls.lo.push(-std.f64.INFINITY)
+    ls.hi.push(least)
+    ls.lo.push(most)
+    ls.hi.push(std.f64.INFINITY)
     let blocked = false
     ls.ids.clear()
     for i in 0..ls.lo.len() {
@@ -182,9 +223,9 @@ priv fn put_label(mut ls: LabelScratch, nodes: [f64], labels: [f64], i: u64, flo
     let size = [labels[6 * i], labels[6 * i + 1]]
     let at = [center[0] - size[0] * 0.5, center[1] - size[1] * 0.5]
     let axis = 1 - flow
-    let free = nearest_free(mut ls, nodes, out, axis, at, size)
+    let free = nearest_free(mut ls, nodes, out, axis, at, size, -std.f64.INFINITY, std.f64.INFINITY)
     if both {
-        let along = nearest_free(mut ls, nodes, out, flow, at, size)
+        let along = nearest_free(mut ls, nodes, out, flow, at, size, -std.f64.INFINITY, std.f64.INFINITY)
         if (along - at[flow]).abs() < (free - at[axis]).abs() {
             axis = flow
             free = along
@@ -201,6 +242,45 @@ priv fn put_label(mut ls: LabelScratch, nodes: [f64], labels: [f64], i: u64, flo
     }
 }
 
+// Puts the middle of label `i` in `out` at the free place on its line that is closest to `middle`.
+// Returns false if there is none.
+priv fn find_on_line(mut ls: LabelScratch, nodes: [f64], labels: [f64], i: u64, points: [f64], first: u64, last: u64, middle: [f64; 2], mut out: [f64]) -> bool {
+    let half = [labels[6 * i] * 0.5, labels[6 * i + 1] * 0.5]
+    let size = [labels[6 * i], labels[6 * i + 1]]
+    let best = std.f64.INFINITY
+    for k in first..last {
+        // The label moves along the longer side of this part, and the other side follows.
+        let p = [points[2 * k], points[2 * k + 1]]
+        let d = [points[2 * k + 2] - p[0], points[2 * k + 3] - p[1]]
+        let axis = if d[0].abs() >= d[1].abs() { 0u64 } else { 1 }
+        let other = 1 - axis
+        if d[axis] == 0.0 { continue }
+        let slope = d[other] / d[axis]
+        let least = low(p[axis], p[axis] + d[axis])
+        let most = high(p[axis], p[axis] + d[axis])
+        let c = high(low(middle[axis], most), least)
+        for _ in 0..LABEL_TRIES {
+            let at = [0.0f64, 0.0]
+            at[axis] = c - half[axis]
+            at[other] = p[other] + (c - p[axis]) * slope - half[other]
+            let free = nearest_free(mut ls, nodes, out, axis, at, size, least - half[axis], most - half[axis])
+            if free.abs() == std.f64.INFINITY { break }
+            let moved = (free - at[axis]).abs()
+            c = free + half[axis]
+            // On a slanted part, the place has to be free after the other side followed too.
+            if slope != 0.0 && moved > LABEL_TOUCH { continue }
+            let away = (c - middle[axis]).abs() + (at[other] + half[other] - middle[other]).abs()
+            if away < best {
+                best = away
+                out[6 * i + 4 + axis] = c
+                out[6 * i + 4 + other] = at[other] + half[other]
+            }
+            break
+        }
+    }
+    best < std.f64.INFINITY
+}
+
 // Adds `bit` to the marks of node `x` and of the groups around it.
 priv fn mark_around(mut around: Vec<u8>, parents: [i32], x: u32, bit: u8) {
     let p = x.to_i32()
@@ -208,6 +288,65 @@ priv fn mark_around(mut around: Vec<u8>, parents: [i32], x: u32, bit: u8) {
     while p >= 0 && around[p.to_u64()] & bit == 0 {
         around[p.to_u64()] = around[p.to_u64()] | bit
         p = parents[p.to_u64()]
+    }
+}
+
+// Marks the groups around the ends `a` and `b` of an edge.
+priv fn mark_groups(mut around: Vec<u8>, parents: [i32], a: u32, b: u32) {
+    reset_fill_u8(mut around, parents.len(), 0)
+    mark_around(mut around, parents, a, 1)
+    mark_around(mut around, parents, b, 2)
+    if a == b { around[a.to_u64()] = 0 }
+}
+
+// Moves label `i` of an edge into or out of a group onto its line, or at least closer to it. All other labels
+// have their place. The edge goes from node `a` to node `b`.
+priv fn put_on_line(mut ls: LabelScratch, nodes: [f64], parents: [i32], labels: [f64], i: u64, a: u64, b: u64, points: [f64], first: u64, last: u64, flow: u64, mut out: [f64]) {
+    let middle = line_middle(points, first, last, -std.f64.INFINITY, std.f64.INFINITY, flow) ?? return
+    if out[6 * i + 4] == middle[0] && out[6 * i + 5] == middle[1] { return }
+    ls.frames.clear()
+    for g in 0..parents.len() {
+        if ls.around[g] == 0 || ls.around[g] == 3 || g == a || g == b { continue }
+        ls.around[g] = 3
+        let top = std.f64.INFINITY
+        for j in 0..parents.len() {
+            if parents[j] == g.to_i32() { top = low(top, nodes[4 * j + 1]) }
+        }
+        for v in 0..4 { ls.frames.push(nodes[4 * g + v]) }
+        ls.frames.push(top)
+    }
+    if ls.frames.len() == 0 { return }
+
+    let old = [0.0f64; 6]
+    for v in 0..6 { old[v] = out[6 * i + v] }
+    // Without a place, it is not in its own way.
+    out[6 * i] = std.f64.NAN
+    out[6 * i + 1] = std.f64.NAN
+    out[6 * i + 4] = middle[0]
+    out[6 * i + 5] = middle[1]
+    // First only outside the groups.
+    ls.inside = false
+    let found = false
+    for _ in 0..2 {
+        found = found || find_on_line(mut ls, nodes, labels, i, points, first, last, middle, mut out)
+        ls.inside = true
+    }
+    put_label(mut ls, nodes, labels, i, flow, true, mut out)
+    ls.frames.clear()
+    if found { return }
+
+    // Beside the line, unless the old place still touches it.
+    for k in first..last {
+        let touches = true
+        for v in 0..2 {
+            let p = points[2 * k + v]
+            let q = points[2 * k + 2 + v]
+            touches = touches && low(p, q) <= old[v] + old[v + 2] && high(p, q) >= old[v]
+        }
+        if touches {
+            for v in 0..6 { out[6 * i + v] = old[v] }
+            return
+        }
     }
 }
 
@@ -291,20 +430,25 @@ pub fn place_labels(
         }
     }
 
-    first = 0
-    for i in 0..count {
-        let last = lines[3 * i + 2].to_u64() - 1
-        if out[6 * i] != out[6 * i] {
-            if nested {
-                reset_fill_u8(mut ls.around, parents.len(), 0)
-                mark_around(mut ls.around, parents, lines[3 * i], 1)
-                mark_around(mut ls.around, parents, lines[3 * i + 1], 2)
-                if lines[3 * i] == lines[3 * i + 1] { ls.around[lines[3 * i].to_u64()] = 0 }
+    // First all labels without a room, then again those that are not in the middle of their line and whose edge
+    // goes into or out of a group. So all other labels stay where they are.
+    for again in 0..if nested { 2u64 } else { 1 } {
+        first = 0
+        for i in 0..count {
+            let last = lines[3 * i + 2].to_u64() - 1
+            let a = lines[3 * i]
+            let b = lines[3 * i + 1]
+            if !(labels[6 * i + 3] > labels[6 * i + 2]) {
+                if nested { mark_groups(mut ls.around, parents, a, b) }
+                if again == 0 {
+                    let both = points[2 * first] != points[2 * last] || points[2 * first + 1] != points[2 * last + 1]
+                    put_label(mut ls, nodes, labels, i, flow, both, mut out)
+                } else {
+                    put_on_line(mut ls, nodes, parents, labels, i, a.to_u64(), b.to_u64(), points, first, last, flow, mut out)
+                }
             }
-            let both = points[2 * first] != points[2 * last] || points[2 * first + 1] != points[2 * last + 1]
-            put_label(mut ls, nodes, labels, i, flow, both, mut out)
+            first = last + 1
         }
-        first = last + 1
     }
 
     let margin = sanitize_non_neg(padding, 12.0)

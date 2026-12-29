@@ -51,6 +51,7 @@ def _check(result: dict[str, Any], labeled: set[int]) -> None:
         box = edge["label_position"]
         source, target = edge["source"], edge["target"]
         shared = set(_around(source, parent_of)) & set(_around(target, parent_of))
+        one_end = set(_around(source, parent_of)) ^ set(_around(target, parent_of))
         in_gap = True
         if source == target:
             shared.discard(source)
@@ -61,7 +62,12 @@ def _check(result: dict[str, Any], labeled: set[int]) -> None:
                 shared.add(outer)
                 in_gap = False
         for node in result["nodes"]:
-            if node["id"] not in shared:
+            if node["id"] in one_end - {source, target} - shared and _overlap(box, node):
+                # On its line in a container around only one end, and below the title.
+                assert _inside(box, node), (edge, node)
+                members = [n["y"] for n in result["nodes"] if n["parent_id"] == node["id"]]
+                assert box["y"] >= min(members), (edge, node)
+            elif node["id"] not in shared:
                 assert not _overlap(box, node), (edge, node)
             elif in_gap:
                 assert _inside(box, node), (edge, node)
