@@ -113,16 +113,14 @@ result = stratum.layout(
 <pre class="sample" id="code-blood" role="region" aria-label="line styles: blood" tabindex="0" hidden><code><i>namespace</i> hello
 
 <i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
-    <i>let</i> names: Vec&lt;str&gt; = [
-        <b>"algebra"</b>, <b>"coding"</b>, <b>"calculus"</b>, <b>"statistics"</b>, <b>"databases"</b>, <b>"machine learning"</b>, <b>"final project"</b>,
+    <i>let</i> names = [
+        <b>"algebra"</b>, <b>"coding"</b>, <b>"calculus"</b>, <b>"statistics"</b>,
+        <b>"databases"</b>, <b>"machine learning"</b>, <b>"final project"</b>,
     ]
-    <i>let</i> widths = Vec.new&lt;f64&gt;()
-    <i>for</i> name <i>in</i> names {
-        widths.push(name.len().to_f64() * 9.0 + 24.0)
-    }
-    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 34.0)
-    <i>let</i> from: Vec&lt;u32&gt; = [0, 0, 1, 2, 3, 1, 5, 4]
-    <i>let</i> to: Vec&lt;u32&gt; = [2, 3, 4, 5, 5, 5, 6, 6]
+    <i>let</i> widths = [name.len().to_f64() * 9.0 + 24.0 <i>for</i> name <i>in</i> names]
+    <i>let</i> heights = Vec.filled(names.len(), 34.0f64)
+    <i>let</i> from = [0u32, 0, 1, 2, 3, 1, 5, 4]
+    <i>let</i> to = [2u32, 3, 4, 5, 5, 5, 6, 6]
 
     <i>let</i> options = stratum_core.default_options()
     options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button> <s>// 0 right, 2 down</s>
@@ -132,14 +130,14 @@ result = stratum.layout(
 
     <s>// you own the memory that the answer goes into</s>
     <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
-    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
-    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> x = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> y = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> bend_start = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_len = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_x = Vec.filled(bends, 0.0f64)
+    <i>let</i> bend_y = Vec.filled(bends, 0.0f64)
 
-    <i>let</i> _ = stratum_core.layout_flat(
+    stratum_core.layout_flat(
         widths, heights, from, to, options,
         <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
     )
@@ -147,12 +145,10 @@ result = stratum.layout(
     <i>for</i> i <i>in</i> 0..names.len() {
         std.sys.Stdio.write_out(<b>"${names[i]}: ${x[i]}, ${y[i]}\n"</b>)?
     }
-
     <s>// the bends of a line are next to each other in bend_x and bend_y</s>
     <i>for</i> e <i>in</i> 0..from.len() {
-        <i>for</i> k <i>in</i> 0..bend_len[e].to_u64() {
-            <i>let</i> at = bend_start[e].to_u64() + k
-            std.sys.Stdio.write_out(<b>"line $e bends at ${bend_x[at]}, ${bend_y[at]}\n"</b>)?
+        <i>for</i> at <i>in</i> bend_start[e]..bend_start[e] + bend_len[e] {
+            std.sys.Stdio.write_out(<b>"line $e bends at ${bend_x[at.to_u64()]}, ${bend_y[at.to_u64()]}\n"</b>)?
         }
     }
 }</code></pre><span class="copies"><button type="button" id="copy">copy</button><span class="tip" role="status"></span></span></div>
@@ -160,7 +156,7 @@ result = stratum.layout(
     <h2>What is going on</h2>
     <ol class="points"><li><h3>corners</h3><p><code>ORTHOGONAL</code> is the default. follow the <code>bends</code> one by one.</p></li><li><h3>straight</h3><p><code>POLYLINE</code> goes straight, and only bends around boxes that are in the way.</p></li><li><h3>curves</h3><p><code>SPLINES</code> gives two bends that pull the line into a curve, for the <code>C</code> command in SVG. a longer line has more bends: go through them.</p></li><li><h3>the ends</h3><p>without a <code>sourcePoint</code>, start in the middle of the box and draw the box on top.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst needs = {\n  algebra: [],\n  coding: [],\n  calculus: [\"algebra\"],\n  statistics: [\"algebra\"],\n  databases: [\"coding\"],\n  \"machine learning\": [\"calculus\", \"statistics\", \"coding\"],\n  \"final project\": [\"machine learning\", \"databases\"],\n};\n\nconst nodes = Object.keys(needs).map((id) => ({ id, width: id.length * 9 + 24, height: 34 }));\nconst edges = Object.entries(needs).flatMap(([course, before]) =>\n  before.map((id) => ({ source: id, target: course })),\n);\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  edgeRouting: \"\u00abstyle:SPLINES|ORTHOGONAL|POLYLINE\u00bb\",\n  spacingNodeNode: 26,\n  spacingBetweenLayers: 60,\n});","py":"import stratum\n\nneeds = {\n    \"algebra\": [],\n    \"coding\": [],\n    \"calculus\": [\"algebra\"],\n    \"statistics\": [\"algebra\"],\n    \"databases\": [\"coding\"],\n    \"machine learning\": [\"calculus\", \"statistics\", \"coding\"],\n    \"final project\": [\"machine learning\", \"databases\"],\n}\n\nnodes = [{\"id\": n, \"width\": len(n) * 9 + 24, \"height\": 34} for n in needs]\nedges = [{\"source\": b, \"target\": n} for n, before in needs.items() for b in before]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    edge_routing=\"\u00abstyle:SPLINES|ORTHOGONAL|POLYLINE\u00bb\",\n    spacing_node_node=26,\n    spacing_node_between_layers=60,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\n        \"algebra\", \"coding\", \"calculus\", \"statistics\", \"databases\", \"machine learning\", \"final project\",\n    ]\n    let widths = Vec.new<f64>()\n    for name in names {\n        widths.push(name.len().to_f64() * 9.0 + 24.0)\n    }\n    let heights = Vec.filled<f64>(names.len(), 34.0)\n    let from: Vec<u32> = [0, 0, 1, 2, 3, 1, 5, 4]\n    let to: Vec<u32> = [2, 3, 4, 5, 5, 5, 6, 6]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.edge_routing = \u00abstyle:2|0|1\u00bb // 0 corners, 1 straight, 2 curves\n    options.spacing_node_node = 26.0\n    options.spacing_between_layers = 60.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n\n    // the bends of a line are next to each other in bend_x and bend_y\n    for e in 0..from.len() {\n        for k in 0..bend_len[e].to_u64() {\n            let at = bend_start[e].to_u64() + k\n            std.sys.Stdio.write_out(\"line $e bends at ${bend_x[at]}, ${bend_y[at]}\\n\")?\n        }\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst needs = {\n  algebra: [],\n  coding: [],\n  calculus: [\"algebra\"],\n  statistics: [\"algebra\"],\n  databases: [\"coding\"],\n  \"machine learning\": [\"calculus\", \"statistics\", \"coding\"],\n  \"final project\": [\"machine learning\", \"databases\"],\n};\n\nconst nodes = Object.keys(needs).map((id) => ({ id, width: id.length * 9 + 24, height: 34 }));\nconst edges = Object.entries(needs).flatMap(([course, before]) =>\n  before.map((id) => ({ source: id, target: course })),\n);\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  edgeRouting: \"\u00abstyle:SPLINES|ORTHOGONAL|POLYLINE\u00bb\",\n  spacingNodeNode: 26,\n  spacingBetweenLayers: 60,\n});","py":"import stratum\n\nneeds = {\n    \"algebra\": [],\n    \"coding\": [],\n    \"calculus\": [\"algebra\"],\n    \"statistics\": [\"algebra\"],\n    \"databases\": [\"coding\"],\n    \"machine learning\": [\"calculus\", \"statistics\", \"coding\"],\n    \"final project\": [\"machine learning\", \"databases\"],\n}\n\nnodes = [{\"id\": n, \"width\": len(n) * 9 + 24, \"height\": 34} for n in needs]\nedges = [{\"source\": b, \"target\": n} for n, before in needs.items() for b in before]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    edge_routing=\"\u00abstyle:SPLINES|ORTHOGONAL|POLYLINE\u00bb\",\n    spacing_node_node=26,\n    spacing_node_between_layers=60,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names = [\n        \"algebra\", \"coding\", \"calculus\", \"statistics\",\n        \"databases\", \"machine learning\", \"final project\",\n    ]\n    let widths = [name.len().to_f64() * 9.0 + 24.0 for name in names]\n    let heights = Vec.filled(names.len(), 34.0f64)\n    let from = [0u32, 0, 1, 2, 3, 1, 5, 4]\n    let to = [2u32, 3, 4, 5, 5, 5, 6, 6]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.edge_routing = \u00abstyle:2|0|1\u00bb // 0 corners, 1 straight, 2 curves\n    options.spacing_node_node = 26.0\n    options.spacing_between_layers = 60.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled(names.len(), 0.0f64)\n    let y = Vec.filled(names.len(), 0.0f64)\n    let bend_start = Vec.filled(from.len(), 0u32)\n    let bend_len = Vec.filled(from.len(), 0u32)\n    let bend_x = Vec.filled(bends, 0.0f64)\n    let bend_y = Vec.filled(bends, 0.0f64)\n\n    stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n    // the bends of a line are next to each other in bend_x and bend_y\n    for e in 0..from.len() {\n        for at in bend_start[e]..bend_start[e] + bend_len[e] {\n            std.sys.Stdio.write_out(\"line $e bends at ${bend_x[at.to_u64()]}, ${bend_y[at.to_u64()]}\\n\")?\n        }\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="pins.html"><small>before</small>first and last</a><a class="on" href="agent.html"><small>next</small>an AI agent at work</a></nav>
   </main>
 </div>

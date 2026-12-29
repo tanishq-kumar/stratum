@@ -214,7 +214,7 @@ textarea {
 .intro { display: grid; gap: 0.6em; padding: 8px 0 clamp(40px, 5vw, 72px); & h1 { font: inherit; font-size: 1.5em; letter-spacing: 0.04em; text-transform: uppercase; } & p { color: var(--dim); max-width: 68ch; } }
 .log .rail h2 { text-transform: none; }
 .log .uses { & .stage, & .try, & .result { margin-block: 0; } & .head { margin: 0; } }
-.log .sample { padding-block: 14px; }
+.log .sample { padding-block: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .notes { position: absolute; inset: 0; pointer-events: none; & > * { position: absolute; left: 0; top: 0; transform: scale(0); } }
 .says { padding: 0 0.5ch; background: var(--ground); color: var(--dim); line-height: 1.4; white-space: nowrap; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
@@ -253,8 +253,26 @@ textarea {
 .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1.6em clamp(28px, 4vw, 48px); padding: 0; list-style: none; & h3 { font: inherit; color: var(--ink); } & p { margin-top: 0.2em; color: var(--dim); } & code { font: inherit; color: var(--text); overflow-wrap: anywhere; } }
 .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 8px; padding: 0; list-style: none; & .row { text-decoration: none; & small { flex: none; color: var(--hot); } } }
 .turn { justify-content: space-between; margin-top: 4em; padding-top: 1.4em; border-top: 1px solid var(--line); & a { display: grid; color: var(--text); &:hover { color: var(--hot); } } & small { color: var(--faint); font-size: 14px; } & .on { text-align: right; } }
-.wide { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--dim); & code { font: inherit; color: var(--text); } & th, & td { padding: 7px 18px 7px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; } & thead th { border: 0; color: var(--faint); } }
+/* What you jump or tab to must not end up behind the graph that stays in view. */
+html:has(#lab) { scroll-padding-top: 360px; }
+html:has(.desk) { scroll-padding-top: 420px; }
+/* Every option: the graph and its code stay in view above the values. */
+.desk { position: sticky; top: 0; z-index: 2; background: var(--ground); padding-bottom: 10px; border-bottom: 1px solid var(--line); & #lab { position: relative; height: 250px; margin-top: 0; } }
+.made { position: relative; & .sample { padding: 12px 180px 12px 18px; max-height: 128px; overflow-y: auto; font-size: 14px; white-space: pre-wrap; scrollbar-width: thin; scrollbar-color: var(--line) transparent; } & .actions { position: absolute; right: 14px; top: 6px; } & .actions button { background: var(--panel); } }
+.options {
+  padding: 0; list-style: none;
+  & li { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 4px 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+  & h3 { font: inherit; & code { font: inherit; color: var(--ink); overflow-wrap: anywhere; } } & p { grid-column: 2; color: var(--dim); } & .kind { color: var(--faint); }
+}
+.values {
+  display: flex; flex-wrap: wrap; gap: 6px 2ch;
+  & label { position: relative; cursor: pointer; } & input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  & b { position: relative; z-index: 0; display: block; padding: 0 0.6ch; font-weight: 400; color: var(--soft); border-bottom: 1px dashed var(--faint); } & label:hover b { color: var(--ink); }
+  & :checked + b { color: var(--ground); font-weight: 700; border-color: transparent; &::before { content: ""; position: absolute; z-index: -1; inset: 1px 0 0; border-radius: 2px; background: var(--red); filter: url(#ink); } }
+  & label:hover :checked + b { color: var(--ground); } & :focus-visible + b { outline: 1px solid var(--ink); outline-offset: 2px; }
+}
+.terms { gap: 0; margin-top: 0; & div:not([hidden]) { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 2px 24px; padding: 10px 0; border-top: 1px solid var(--line); } & code { font: inherit; overflow-wrap: anywhere; } & dd { margin: 0; } }
+
 dl { display: grid; gap: 0.3em; margin-top: 2em; & dt { color: var(--text); } & dd { margin: 0 0 1.2em; color: var(--dim); max-width: 76ch; } }
 
 footer {
@@ -282,8 +300,11 @@ footer {
   .chapters { position: static; max-height: none; margin-bottom: 32px; border: 1px solid var(--line); border-radius: 2px; & summary { display: block; padding: 10px 14px; cursor: pointer; &::before { content: "\25B8"; color: var(--red); margin-right: 1ch; } } &[open] summary::before { content: "\25BE"; } & nav { padding: 4px 14px 16px; } & a { padding-block: 5px; } }
   #lab { height: 340px; }
   .codes .sample { padding: 48px 14px 16px; }
-  /* Tables become lists: one block for each row. */
-  table, tbody, tr, th, td { display: block; } thead { display: none; } tr { padding: 8px 0; border-top: 1px solid var(--line); } tbody :is(th, td) { padding: 1px 0; border: 0; } td::before { content: attr(data-name) ": "; color: var(--faint); }
+  html:has(.desk) { scroll-padding-top: 360px; }
+  .desk #lab { height: 200px; }
+  .made { & .sample { padding: 8px 12px; max-height: 96px; } & .actions { position: static; } & .actions button { background: none; } }
+  .options li { grid-template-columns: minmax(0, 1fr); & p { grid-column: 1; } }
+  .terms div:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
   .stage#agent, #pipeline { height: 460px; } #pull { height: 380px; }
   .uses, .fit { grid-template-columns: minmax(0, 1fr); }
   .sample { padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }

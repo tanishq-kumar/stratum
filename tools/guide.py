@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 import lessons as r
+from changes import CHANGES
 from marks import MARK, expand
 
 ROOT = Path(__file__).parent.parent
@@ -64,7 +65,7 @@ def menu(here):
     return f'<ul>{"".join(out)}</ul>'
 
 
-def shell(ident, title, about, body, script=True):
+def shell(ident, title, about, body, script="guide.js"):
     """A page with the head, the menu and the footer of the changelog."""
     head, rest = (ROOT / "changelog.html").read_text().split("</head>")
     old_title, old_about = re.search(r"<title>(.*?)</title>", head)[1], re.search(r'name="description" content="(.*?)"', head)[1]
@@ -75,7 +76,7 @@ def shell(ident, title, about, body, script=True):
     if not script:
         head = re.sub(r'<link rel="modulepreload".*?>\n|<script type="module" src="changelog.js"></script>\n', "", head)
         head = head.replace('<script type="module" src="theme.js"></script>', '<script type="module" src="theme.js"></script>\n<script type="module">import { drip } from "../logo.js"; import { fold } from "../install.js"; fold(); drip();</script>')
-    head = head.replace("changelog.js", "guide.js")
+    head = head.replace("changelog.js", script or "")
     data = {"@context": "https://schema.org", "@graph": [
         {"@type": "TechArticle", "@id": f"{url}#page", "url": url, "headline": title, "name": full, "description": about, "inLanguage": "en", "isPartOf": {"@id": f"{SITE}#site"}, "author": {"@id": f"{SITE}#author"}, "about": {"@id": f"{SITE}#software"}, "image": f"{SITE}card.png", "encoding": {"@type": "MediaObject", "contentUrl": f"{SITE}guide.md", "encodingFormat": "text/markdown"}},
         {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": u} for i, (n, u) in enumerate((("Stratum", SITE), ("Guide", f"{SITE}guide/"), (title, url)))]},
@@ -99,6 +100,20 @@ def shell(ident, title, about, body, script=True):
 </div>
 {up(foot)}"""
     (ROOT / f"guide/{ident}.html").write_text(page)
+
+
+def changelog():
+    """Puts the code of each version into the changelog, one tab per language."""
+    page = ROOT / "changelog.html"
+    s = page.read_text()
+    for version, codes in CHANGES.items():
+        at = version.replace(".", "")
+        tabs = "".join(f'<label><input type="radio" name="lang-{at}" value="{k}"{" checked" if k == "js" else ""}>{LANGS[k]}</label>' for k in codes)
+        shown = "".join(f'<pre class="sample" data-lang="{k}" role="region" aria-label="{version}: {LANGS[k]}" tabindex="0"{" hidden" if k != "js" else ""}><code>{colour(c, k)}</code></pre>' for k, c in codes.items())
+        block = f'<!-- code {version} --><div class="head"><h3>{"what needs what" if version == "v0.1.0" else "the code"}</h3><fieldset class="tabs"><legend class="unseen">Language</legend>{tabs}</fieldset></div>\n      {shown}<!-- end -->'
+        s, n = re.subn(rf"<!-- code {re.escape(version)} -->.*?<!-- end -->", lambda _: block, s, flags=re.S)
+        assert n == 1, version
+    page.write_text(s)
 
 
 def lesson(x):
@@ -147,29 +162,55 @@ def lesson(x):
     shell(x["id"], x["title"], f'{x["lead"][0].upper()}{x["lead"][1:]}', body)
 
 
-def table(rows, head):
-    top = "".join(f'<th scope="col">{h}</th>' for h in head)
-    line = lambda row: "".join(f'<th scope="row"><code>{esc(c)}</code></th>' if i == 0 else f'<td data-name="{head[i]}">{"<code>" + esc(c) + "</code>" if head[i] == "python" else c}</td>' for i, c in enumerate(row))
-    return f'<div class="wide"><table><thead><tr>{top}</tr></thead><tbody>' + "\n".join(f"<tr>{line(x)}</tr>" for x in rows) + "</tbody></table></div>"
+TONGUES = ("js", "py", "blood")
+
+
+def spoken(names, tag="span"):
+    """One text per language. Only the picked language is shown."""
+    return "".join(f'<{tag} data-lang="{k}"{" hidden" if k != "js" else ""}>{esc(t) if t else "&#8212;"}</{tag}>' for k, t in zip(TONGUES, names))
+
+
+def option(o):
+    names = spoken((o["js"], o["py"], o["blood"]), "code")
+    if "values" in o:
+        pick = "".join(f'<label><input type="radio" name="{o["js"]}" value="{i}"{" checked" if not i else ""}><b>{spoken([t.strip(chr(34)) for t in v])}</b></label>' for i, v in enumerate(o["values"]))
+        pick = f'<span class="values" role="radiogroup" aria-label="{o["js"]}">{pick}</span>'
+    else:
+        pick = f'<span class="kind">{spoken((o["kind"], o.get("kind_py", o["kind"]), o.get("kind_blood", o["kind"]) if o["blood"] else ""))}</span>'
+    see = f' <a href="{o["see"]}.html">see it at work</a>' if "see" in o else ""
+    return f'<li id="{o["js"]}"{"" if o["blood"] else " data-in='js py'"}><h3>{names}</h3>{pick}<p>{esc(o["text"])}{see}</p></li>'
+
+
+def terms(items):
+    return '<dl class="terms">' + "".join(f'<div data-in="{" ".join(k for k, n in zip(TONGUES, names) if n)}"><dt>{spoken(names, "code")}</dt><dd>{esc(what)}</dd></div>' for names, what in items) + "</dl>"
 
 
 def reference():
-    three = ("javascript", "python", "what it is")
-    options = [(a, b, c, d, f'{e}. <a href="{f}.html">see it</a>') for a, b, c, d, e, f in r.OPTIONS]
-    shell("options", "Every option", "All options of Stratum in JavaScript and Python, what goes on a box and a line, and what comes back.", f"""    <p class="where">look it up</p>
+    groups = "".join(f'<h2>{g}</h2><ul class="options">{"".join(option(o) for o in items)}</ul>' for g, items in r.OPTIONS)
+    data = {"scene": r.SCENE, "options": [{k: o.get(k) for k in ("js", "py", "blood", "values", "groups")} for _, items in r.OPTIONS for o in items if "values" in o]}
+    tabs = "".join(f'<label><input type="radio" name="lang" value="{k}"{" checked" if k == "js" else ""}>{LANGS[k]}</label>' for k in TONGUES)
+    shell("options", "Every option", "All options of Stratum in JavaScript, Python and Blood. Click a value to see what it does, and copy the code.", f"""    <p class="where">look it up</p>
     <h1>Every option</h1>
-    <p class="lead">JavaScript and Python have the same options. only the spelling is different. <a href="#in-blood">Blood</a> uses numbers.</p>
-    <h2>Options</h2>
-    {table(options, ("javascript", "python", "values", "default", "what it does"))}
-    <h2 id="in-blood">Options in Blood</h2>
-    <p>start with <code>stratum_core.default_options()</code>, then change its fields.</p>
-    {table(r.IN_BLOOD, ("blood", "values", "default", "what it does"))}
-    <h2>On a box</h2>
-    {table(r.NODE, three)}
-    <h2>On a line</h2>
-    {table(r.EDGE, three)}
+    <p class="lead">you do not need any of them to start. each one is set to its first value.</p>
+    <fieldset class="tabs"><legend class="unseen">Language</legend>{tabs}</fieldset>
+    <p class="try">an order in a web shop. <span>click a value. the graph changes, and the code writes itself.</span></p>
+    <div class="panel">
+    <div class="desk"><div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph with the options you picked"></div><div class="notes" aria-hidden="true"></div></div>
+    <div class="made"><pre class="sample" id="made" tabindex="0" aria-label="The code for these options"><code>layout(nodes, edges);</code></pre><span class="actions"><button type="button" id="copy"><span role="status">copy</span></button><button type="button" id="reset" disabled><i class="icon back"></i>start over</button></span></div></div>
+    <div class="told"><p id="status" aria-live="polite"></p></div>
+    <p id="problem" hidden></p>
+    {groups}
+    </div>
+    <h2>Only in some functions</h2>
+    {terms(r.MORE)}
+    <h2>What you put on a box</h2>
+    {terms(r.NODE)}
+    <h2>What you put on a line</h2>
+    {terms(r.EDGE)}
     <h2>What you get back</h2>
-    {table(r.RESULT, three)}""", False)
+    {terms(r.RESULT)}
+    <noscript><style>.options [data-lang][hidden], .terms [data-lang][hidden] {{ display: block !important; }} .desk, #lab {{ display: none; }}</style></noscript>
+    <script type="application/json" id="data">{json.dumps(data, separators=(",", ":"))}</script>""", "options.js")
     wrong = "".join(f"<dt>{esc(a)}</dt><dd>{esc(b)}</dd>" for a, b in r.MISTAKES)
     shell("problems", "When it goes wrong", "Common problems with Stratum and how to fix them: overlapping boxes, ignored groups, a missing WASM file and more.", f"""    <p class="where">look it up</p>
     <h1>When it goes wrong</h1>
@@ -185,7 +226,13 @@ def text():
         codes = "\n\n".join(f"```{fence[k]}\n{expand(x[k])}\n```" for k in LANGS if k in x)
         points = "\n".join(f"- {a}: {plain(b)}" for a, b in x["points"])
         parts.append(f"### {x['title']}\n\nLive: {SITE}guide/{x['id']}.html\n\n{x['lead']}\n\n{points}\n\n{codes}")
-    three = ("JavaScript", "Python", "What it is")
+    four = ("JavaScript", "Python", "Blood", "What it is")
+    names_row = lambda items: [[*(n or "-" for n in names), what] for names, what in items]
+
+    def option_row(o):
+        values = ", ".join(v[0].strip(chr(34)) + (f" ({v[2].split()[0]})" if v[0].startswith(chr(34)) else "") for v in o["values"]) if "values" in o else o["kind"]
+        return [o["js"], o["py"], o["blood"] or "-", values if not (o.get("values") and o["values"][0][0][0] != chr(34)) else f'a number, {o["values"][0][0]}', o["text"].replace(" watch stock move.", "")]
+
     (ROOT / "guide.md").write_text(f"""# Stratum guide
 
 Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.2, MIT license.
@@ -218,23 +265,27 @@ Every example below was run with version 0.2.2. Where an example has more than o
 
 ## Options
 
-{rows([x[:5] for x in r.OPTIONS], ("JavaScript", "Python", "Values", "Default", "What it does"))}
+The first value is the default.
 
-In Blood, start with `stratum_core.default_options()` and change its fields:
+{rows([option_row(o) for _, items in r.OPTIONS for o in items], ("JavaScript", "Python", "Blood", "Values", "What it does"))}
 
-{rows(r.IN_BLOOD, ("Field", "Values", "Default", "What it does"))}
+In Blood, start with `stratum_core.default_options()`, change its fields, and use the numbers. `group_padding` and `group_header_height` are arguments of `layout_compound_routed()`, and `previous` one of `layout_flat_ex_with_workspace()`.
+
+Only in some functions:
+
+{rows(names_row(r.MORE), four)}
 
 On a box:
 
-{rows(r.NODE, three)}
+{rows(names_row(r.NODE), four)}
 
 On a line:
 
-{rows(r.EDGE, three)}
+{rows(names_row(r.EDGE), four)}
 
 What you get back:
 
-{rows(r.RESULT, three)}
+{rows(names_row(r.RESULT), four)}
 
 In Python, `react_flow()` and `json_canvas()` keep the field names of React Flow and JSON Canvas.
 
@@ -261,6 +312,7 @@ GROUPS["look it up"] = [("options", "every option", ""), ("problems", "when it g
 ORDER = [i for items in GROUPS.values() for i, _, _ in items]
 NAMES = {i: n for items in GROUPS.values() for i, n, _ in items}
 
+changelog()
 for x in r.LESSONS:
     lesson(x)
 reference()

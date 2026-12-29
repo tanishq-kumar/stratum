@@ -119,29 +119,29 @@ result = stratum.layout(
 <pre class="sample" id="code-blood" role="region" aria-label="first and last: blood" tabindex="0" hidden><code><i>namespace</i> hello
 
 <i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
-    <i>let</i> names: Vec&lt;str&gt; = [<b>"web logs"</b>, <b>"payments"</b>, <b>"clean"</b>, <b>"join"</b>, <b>"score"</b>, <b>"dashboard"</b>, <b>"alerts"</b>]
-    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 104.0)
-    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 34.0)
-    <i>let</i> from: Vec&lt;u32&gt; = [0, 2, 1, 3, 4, 2]
-    <i>let</i> to: Vec&lt;u32&gt; = [2, 3, 3, 4, 5, 6]
-    <i>let</i> ends: Vec&lt;u8&gt; = [1, <button type="button" class="flip" data-key="pay" data-n="2"><span>1</span><span hidden>0</span></button>, 0, 0, 0, 2, <button type="button" class="flip" data-key="alert" data-n="2"><span>2</span><span hidden>0</span></button>] <s>// 1 first, 2 last, 0 anywhere</s>
+    <i>let</i> names = [<b>"web logs"</b>, <b>"payments"</b>, <b>"clean"</b>, <b>"join"</b>, <b>"score"</b>, <b>"dashboard"</b>, <b>"alerts"</b>]
+    <i>let</i> widths = Vec.filled(names.len(), 104.0f64)
+    <i>let</i> heights = Vec.filled(names.len(), 34.0f64)
+    <i>let</i> from = [0u32, 2, 1, 3, 4, 2]
+    <i>let</i> to = [2u32, 3, 3, 4, 5, 6]
+    <i>let</i> ends = [1u8, <button type="button" class="flip" data-key="pay" data-n="2"><span>1</span><span hidden>0</span></button>, 0, 0, 0, 2, <button type="button" class="flip" data-key="alert" data-n="2"><span>2</span><span hidden>0</span></button>] <s>// 1 first, 2 last, 0 anywhere</s>
 
     <i>let</i> options = stratum_core.default_options()
-    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button>
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button> <s>// 0 right, 2 down</s>
     options.layering = 1 <s>// network simplex</s>
     options.spacing_node_node = 24.0
     options.spacing_between_layers = 36.0
 
     <s>// you own the memory that the answer goes into</s>
     <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
-    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
-    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> x = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> y = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> bend_start = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_len = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_x = Vec.filled(bends, 0.0f64)
+    <i>let</i> bend_y = Vec.filled(bends, 0.0f64)
 
-    <i>let</i> _ = stratum_core.layout_flat_constrained(
+    stratum_core.layout_flat_constrained(
         widths, heights, from, to, ends, options,
         <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
     )
@@ -154,7 +154,7 @@ result = stratum.layout(
     <h2>What is going on</h2>
     <ol class="points"><li><h3>first and last</h3><p><code>layerConstraint</code> puts a box in the first or the last layer.</p></li><li><h3>when you need it</h3><p>without it, a box goes right after what leads to it. here, alerts would sit in the middle.</p></li><li><h3>only without groups</h3><p>in graphs with groups it is ignored for now.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst ends = { \"web logs\": \"FIRST\", payments: \"\u00abpay:FIRST|NONE\u00bb\", dashboard: \"LAST\", alerts: \"\u00abalert:LAST|NONE\u00bb\" };\n\nconst names = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"];\nconst nodes = names.map((id) => ({\n  id, width: 104, height: 34, layerConstraint: ends[id] ?? \"NONE\",\n}));\nconst edges = [\n  [\"web logs\", \"clean\"],\n  [\"clean\", \"join\"],\n  [\"payments\", \"join\"],\n  [\"join\", \"score\"],\n  [\"score\", \"dashboard\"],\n  [\"clean\", \"alerts\"],\n].map(([source, target]) => ({ source, target }));\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  layering: \"network_simplex\",\n  spacingNodeNode: 24,\n  spacingBetweenLayers: 36,\n});","py":"import stratum\n\nends = {\"web logs\": \"FIRST\", \"payments\": \"\u00abpay:FIRST|NONE\u00bb\", \"dashboard\": \"LAST\", \"alerts\": \"\u00abalert:LAST|NONE\u00bb\"}\n\nnames = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"]\nnodes = [\n    {\"id\": n, \"width\": 104, \"height\": 34, \"layer_constraint\": ends.get(n, \"NONE\")}\n    for n in names\n]\nedges = [\n    {\"source\": a, \"target\": b}\n    for a, b in [\n        (\"web logs\", \"clean\"),\n        (\"clean\", \"join\"),\n        (\"payments\", \"join\"),\n        (\"join\", \"score\"),\n        (\"score\", \"dashboard\"),\n        (\"clean\", \"alerts\"),\n    ]\n]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    layering=\"network_simplex\",\n    spacing_node_node=24,\n    spacing_node_between_layers=36,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"]\n    let widths = Vec.filled<f64>(names.len(), 104.0)\n    let heights = Vec.filled<f64>(names.len(), 34.0)\n    let from: Vec<u32> = [0, 2, 1, 3, 4, 2]\n    let to: Vec<u32> = [2, 3, 3, 4, 5, 6]\n    let ends: Vec<u8> = [1, \u00abpay:1|0\u00bb, 0, 0, 0, 2, \u00abalert:2|0\u00bb] // 1 first, 2 last, 0 anywhere\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb\n    options.layering = 1 // network simplex\n    options.spacing_node_node = 24.0\n    options.spacing_between_layers = 36.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat_constrained(\n        widths, heights, from, to, ends, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst ends = { \"web logs\": \"FIRST\", payments: \"\u00abpay:FIRST|NONE\u00bb\", dashboard: \"LAST\", alerts: \"\u00abalert:LAST|NONE\u00bb\" };\n\nconst names = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"];\nconst nodes = names.map((id) => ({\n  id, width: 104, height: 34, layerConstraint: ends[id] ?? \"NONE\",\n}));\nconst edges = [\n  [\"web logs\", \"clean\"],\n  [\"clean\", \"join\"],\n  [\"payments\", \"join\"],\n  [\"join\", \"score\"],\n  [\"score\", \"dashboard\"],\n  [\"clean\", \"alerts\"],\n].map(([source, target]) => ({ source, target }));\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  layering: \"network_simplex\",\n  spacingNodeNode: 24,\n  spacingBetweenLayers: 36,\n});","py":"import stratum\n\nends = {\"web logs\": \"FIRST\", \"payments\": \"\u00abpay:FIRST|NONE\u00bb\", \"dashboard\": \"LAST\", \"alerts\": \"\u00abalert:LAST|NONE\u00bb\"}\n\nnames = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"]\nnodes = [\n    {\"id\": n, \"width\": 104, \"height\": 34, \"layer_constraint\": ends.get(n, \"NONE\")}\n    for n in names\n]\nedges = [\n    {\"source\": a, \"target\": b}\n    for a, b in [\n        (\"web logs\", \"clean\"),\n        (\"clean\", \"join\"),\n        (\"payments\", \"join\"),\n        (\"join\", \"score\"),\n        (\"score\", \"dashboard\"),\n        (\"clean\", \"alerts\"),\n    ]\n]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    layering=\"network_simplex\",\n    spacing_node_node=24,\n    spacing_node_between_layers=36,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names = [\"web logs\", \"payments\", \"clean\", \"join\", \"score\", \"dashboard\", \"alerts\"]\n    let widths = Vec.filled(names.len(), 104.0f64)\n    let heights = Vec.filled(names.len(), 34.0f64)\n    let from = [0u32, 2, 1, 3, 4, 2]\n    let to = [2u32, 3, 3, 4, 5, 6]\n    let ends = [1u8, \u00abpay:1|0\u00bb, 0, 0, 0, 2, \u00abalert:2|0\u00bb] // 1 first, 2 last, 0 anywhere\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.layering = 1 // network simplex\n    options.spacing_node_node = 24.0\n    options.spacing_between_layers = 36.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled(names.len(), 0.0f64)\n    let y = Vec.filled(names.len(), 0.0f64)\n    let bend_start = Vec.filled(from.len(), 0u32)\n    let bend_len = Vec.filled(from.len(), 0u32)\n    let bend_x = Vec.filled(bends, 0.0f64)\n    let bend_y = Vec.filled(bends, 0.0f64)\n\n    stratum_core.layout_flat_constrained(\n        widths, heights, from, to, ends, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="ports.html"><small>before</small>ports</a><a class="on" href="lines.html"><small>next</small>line styles</a></nav>
   </main>
 </div>

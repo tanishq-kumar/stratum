@@ -111,29 +111,31 @@ result = stratum.layout(
 <pre class="sample" id="code-blood" role="region" aria-label="tree: blood" tabindex="0" hidden><code><i>namespace</i> hello
 
 <i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
-    <i>let</i> names: Vec&lt;str&gt; = [<b>"ceo"</b>, <b>"product"</b>, <b>"tech"</b>, <b>"sales"</b>, <b>"design"</b>, <b>"research"</b>, <b>"web"</b>, <b>"data"</b>, <b>"infra"</b>, <b>"europe"</b>, <b>"asia"</b>]
-    <i>let</i> widths = Vec.filled&lt;f64&gt;(names.len(), 96.0)
-    <i>let</i> heights = Vec.filled&lt;f64&gt;(names.len(), 34.0)
-
-    <i>let</i> from: Vec&lt;u32&gt; = [0, 0, 0, 1, 1, 2, 2, 2, <span class="more" data-with="boss" hidden>2, </span>3, 3]
-    <i>let</i> to: Vec&lt;u32&gt; = [1, 2, 3, 4, 5, 6, 7, 8, <span class="more" data-with="boss" hidden>5, </span><button type="button" class="put" data-key="boss" data-n="2" aria-pressed="false">a second boss</button>9, 10]
+    <i>let</i> names = [
+        <b>"ceo"</b>, <b>"product"</b>, <b>"tech"</b>, <b>"sales"</b>, <b>"design"</b>, <b>"research"</b>,
+        <b>"web"</b>, <b>"data"</b>, <b>"infra"</b>, <b>"europe"</b>, <b>"asia"</b>,
+    ]
+    <i>let</i> widths = Vec.filled(names.len(), 96.0f64)
+    <i>let</i> heights = Vec.filled(names.len(), 34.0f64)
+    <i>let</i> from = [0u32, 0, 0, 1, 1, 2, 2, 2, <span class="more" data-with="boss" hidden>2, </span>3, 3]
+    <i>let</i> to = [1u32, 2, 3, 4, 5, 6, 7, 8, <span class="more" data-with="boss" hidden>5, </span><button type="button" class="put" data-key="boss" data-n="2" aria-pressed="false">a second boss</button>9, 10]
 
     <i>let</i> options = stratum_core.default_options()
-    options.direction = <button type="button" class="flip" data-key="dir" data-n="3"><span>2</span><span hidden>0</span><span hidden>3</span></button> <s>// 0 right, 1 left, 2 down, 3 up</s>
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="3"><span>2</span><span hidden>0</span><span hidden>3</span></button> <s>// 0 right, 2 down, 3 up</s>
     options.layering = <button type="button" class="flip" data-key="layers" data-n="2"><span>1</span><span hidden>0</span></button> <s>// network simplex: short lines</s>
     options.node_placement = <button type="button" class="flip" data-key="place" data-n="2"><span>1</span><span hidden>0</span></button> <s>// brandes koepf: straight lines</s>
     options.spacing_between_layers = 44.0
 
     <s>// you own the memory that the answer goes into</s>
     <i>let</i> bends = stratum_core.max_bend_count(names.len(), from, to)
-    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
-    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> x = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> y = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> bend_start = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_len = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_x = Vec.filled(bends, 0.0f64)
+    <i>let</i> bend_y = Vec.filled(bends, 0.0f64)
 
-    <i>let</i> _ = stratum_core.layout_flat(
+    stratum_core.layout_flat(
         widths, heights, from, to, options,
         <i>mut</i> x, <i>mut</i> y, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
     )
@@ -146,7 +148,7 @@ result = stratum.layout(
     <h2>What is going on</h2>
     <ol class="points"><li><h3>short lines</h3><p><code>network_simplex</code> puts boxes on the layers that keep lines short. it takes a little longer.</p></li><li><h3>straight lines</h3><p><code>brandes_koepf</code> puts a box in the middle of what is below it, so lines bend less.</p></li><li><h3>more than one parent</h3><p>this is not only for trees. if someone has two bosses, add the second line and it still works.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst reports = {\n  ceo: [\"product\", \"tech\", \"sales\"],\n  product: [\"design\", \"research\"],\n  tech: [\"web\", \"data\", \"infra\"\u00ab+boss:a second boss:, \"research\"\u00bb],\n  sales: [\"europe\", \"asia\"],\n};\n\nconst names = [...new Set(Object.entries(reports).flat(2))];\nconst nodes = names.map((id) => ({ id, width: 96, height: 34 }));\nconst edges = Object.entries(reports).flatMap(([boss, team]) =>\n  team.map((person) => ({ source: boss, target: person })),\n);\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:DOWN|RIGHT|UP\u00bb\",\n  layering: \"\u00ablayers:network_simplex|longest_path\u00bb\",\n  nodePlacement: \"\u00abplace:brandes_koepf|simple\u00bb\",\n  edgeRouting: \"ORTHOGONAL\",\n  spacingBetweenLayers: 44,\n});","py":"import stratum\n\nreports = {\n    \"ceo\": [\"product\", \"tech\", \"sales\"],\n    \"product\": [\"design\", \"research\"],\n    \"tech\": [\"web\", \"data\", \"infra\"\u00ab+boss:a second boss:, \"research\"\u00bb],\n    \"sales\": [\"europe\", \"asia\"],\n}\n\nnames = list(dict.fromkeys(n for boss, team in reports.items() for n in [boss, *team]))\nnodes = [{\"id\": n, \"width\": 96, \"height\": 34} for n in names]\nedges = [{\"source\": boss, \"target\": n} for boss, team in reports.items() for n in team]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:DOWN|RIGHT|UP\u00bb\",\n    layering=\"\u00ablayers:network_simplex|longest_path\u00bb\",\n    node_placement=\"\u00abplace:brandes_koepf|simple\u00bb\",\n    edge_routing=\"ORTHOGONAL\",\n    spacing_node_between_layers=44,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"ceo\", \"product\", \"tech\", \"sales\", \"design\", \"research\", \"web\", \"data\", \"infra\", \"europe\", \"asia\"]\n    let widths = Vec.filled<f64>(names.len(), 96.0)\n    let heights = Vec.filled<f64>(names.len(), 34.0)\n\n    let from: Vec<u32> = [0, 0, 0, 1, 1, 2, 2, 2, \u00ab&boss:2, \u00bb3, 3]\n    let to: Vec<u32> = [1, 2, 3, 4, 5, 6, 7, 8, \u00ab+boss:a second boss:5, \u00bb9, 10]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:2|0|3\u00bb // 0 right, 1 left, 2 down, 3 up\n    options.layering = \u00ablayers:1|0\u00bb // network simplex: short lines\n    options.node_placement = \u00abplace:1|0\u00bb // brandes koepf: straight lines\n    options.spacing_between_layers = 44.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layout } from \"stratum-layout\";\n\nawait initStratum();\n\nconst reports = {\n  ceo: [\"product\", \"tech\", \"sales\"],\n  product: [\"design\", \"research\"],\n  tech: [\"web\", \"data\", \"infra\"\u00ab+boss:a second boss:, \"research\"\u00bb],\n  sales: [\"europe\", \"asia\"],\n};\n\nconst names = [...new Set(Object.entries(reports).flat(2))];\nconst nodes = names.map((id) => ({ id, width: 96, height: 34 }));\nconst edges = Object.entries(reports).flatMap(([boss, team]) =>\n  team.map((person) => ({ source: boss, target: person })),\n);\n\nlayout(nodes, edges, {\n  direction: \"\u00abdir:DOWN|RIGHT|UP\u00bb\",\n  layering: \"\u00ablayers:network_simplex|longest_path\u00bb\",\n  nodePlacement: \"\u00abplace:brandes_koepf|simple\u00bb\",\n  edgeRouting: \"ORTHOGONAL\",\n  spacingBetweenLayers: 44,\n});","py":"import stratum\n\nreports = {\n    \"ceo\": [\"product\", \"tech\", \"sales\"],\n    \"product\": [\"design\", \"research\"],\n    \"tech\": [\"web\", \"data\", \"infra\"\u00ab+boss:a second boss:, \"research\"\u00bb],\n    \"sales\": [\"europe\", \"asia\"],\n}\n\nnames = list(dict.fromkeys(n for boss, team in reports.items() for n in [boss, *team]))\nnodes = [{\"id\": n, \"width\": 96, \"height\": 34} for n in names]\nedges = [{\"source\": boss, \"target\": n} for boss, team in reports.items() for n in team]\n\nresult = stratum.layout(\n    nodes,\n    edges,\n    direction=\"\u00abdir:DOWN|RIGHT|UP\u00bb\",\n    layering=\"\u00ablayers:network_simplex|longest_path\u00bb\",\n    node_placement=\"\u00abplace:brandes_koepf|simple\u00bb\",\n    edge_routing=\"ORTHOGONAL\",\n    spacing_node_between_layers=44,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names = [\n        \"ceo\", \"product\", \"tech\", \"sales\", \"design\", \"research\",\n        \"web\", \"data\", \"infra\", \"europe\", \"asia\",\n    ]\n    let widths = Vec.filled(names.len(), 96.0f64)\n    let heights = Vec.filled(names.len(), 34.0f64)\n    let from = [0u32, 0, 0, 1, 1, 2, 2, 2, \u00ab&boss:2, \u00bb3, 3]\n    let to = [1u32, 2, 3, 4, 5, 6, 7, 8, \u00ab+boss:a second boss:5, \u00bb9, 10]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:2|0|3\u00bb // 0 right, 2 down, 3 up\n    options.layering = \u00ablayers:1|0\u00bb // network simplex: short lines\n    options.node_placement = \u00abplace:1|0\u00bb // brandes koepf: straight lines\n    options.spacing_between_layers = 44.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count(names.len(), from, to)\n    let x = Vec.filled(names.len(), 0.0f64)\n    let y = Vec.filled(names.len(), 0.0f64)\n    let bend_start = Vec.filled(from.len(), 0u32)\n    let bend_len = Vec.filled(from.len(), 0u32)\n    let bend_x = Vec.filled(bends, 0.0f64)\n    let bend_y = Vec.filled(bends, 0.0f64)\n\n    stratum_core.layout_flat(\n        widths, heights, from, to, options,\n        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="space.html"><small>before</small>direction and space</a><a class="on" href="labels.html"><small>next</small>labels and loops</a></nav>
   </main>
 </div>

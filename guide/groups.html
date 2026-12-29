@@ -117,32 +117,32 @@ result = stratum.layout_compound(
 <pre class="sample" id="code-blood" role="region" aria-label="groups: blood" tabindex="0" hidden><code><i>namespace</i> hello
 
 <i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError } {
-    <i>let</i> names: Vec&lt;str&gt; = [<b>"browser"</b>, <b>"cloud"</b>, <b>"api"</b>, <b>"worker"</b>, <b>"data"</b>, <b>"postgres"</b>, <b>"redis"</b>]
-    <i>let</i> parents: Vec&lt;i32&gt; = [-1, -1, 1, 1, <button type="button" class="flip" data-key="nest" data-n="2"><span>-1</span><span hidden>1</span></button>, 4, 4] <s>// the number of its group, or -1</s>
-    <i>let</i> widths: Vec&lt;f64&gt; = [96.0, 0.0, 80.0, 80.0, 0.0, 96.0, 96.0]
-    <i>let</i> heights: Vec&lt;f64&gt; = [36.0, 0.0, 36.0, 36.0, 0.0, 36.0, 36.0]
-    <i>let</i> from: Vec&lt;u32&gt; = [0, 2, 2, 3]
-    <i>let</i> to: Vec&lt;u32&gt; = [2, 3, 6, 5]
+    <i>let</i> names = [<b>"browser"</b>, <b>"cloud"</b>, <b>"api"</b>, <b>"worker"</b>, <b>"data"</b>, <b>"postgres"</b>, <b>"redis"</b>]
+    <i>let</i> parents = [-1i32, -1, 1, 1, <button type="button" class="flip" data-key="nest" data-n="2"><span>-1</span><span hidden>1</span></button>, 4, 4] <s>// the number of its group, or -1</s>
+    <i>let</i> widths = [96.0f64, 0.0, 80.0, 80.0, 0.0, 96.0, 96.0]
+    <i>let</i> heights = [36.0f64, 0.0, 36.0, 36.0, 0.0, 36.0, 36.0]
+    <i>let</i> from = [0u32, 2, 2, 3]
+    <i>let</i> to = [2u32, 3, 6, 5]
 
     <i>let</i> options = stratum_core.default_options()
-    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button>
+    options.direction = <button type="button" class="flip" data-key="dir" data-n="2"><span>0</span><span hidden>2</span></button> <s>// 0 right, 2 down</s>
     options.spacing_between_layers = 36.0
 
+    <s>// you own the memory that the answer goes into</s>
     <i>let</i> bends = stratum_core.max_bend_count_compound(parents, from, to)
-    <i>let</i> x = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> y = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> w = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> h = Vec.filled&lt;f64&gt;(names.len(), 0.0)
-    <i>let</i> bend_start = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_len = Vec.filled&lt;u32&gt;(from.len(), 0)
-    <i>let</i> bend_x = Vec.filled&lt;f64&gt;(bends, 0.0)
-    <i>let</i> bend_y = Vec.filled&lt;f64&gt;(bends, 0.0)
+    <i>let</i> x = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> y = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> w = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> h = Vec.filled(names.len(), 0.0f64)
+    <i>let</i> bend_start = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_len = Vec.filled(from.len(), 0u32)
+    <i>let</i> bend_x = Vec.filled(bends, 0.0f64)
+    <i>let</i> bend_y = Vec.filled(bends, 0.0f64)
 
-    <i>let</i> _ = stratum_core.layout_compound_routed(
+    stratum_core.layout_compound_routed(
         widths, heights, parents, from, to, options,
         <button type="button" class="flip" data-key="pad" data-n="2"><span>20.0</span><span hidden>44.0</span></button>, 28.0, <s>// room inside a group, and for its name</s>
-        <i>mut</i> x, <i>mut</i> y, <i>mut</i> w, <i>mut</i> h,
-        <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
+        <i>mut</i> x, <i>mut</i> y, <i>mut</i> w, <i>mut</i> h, <i>mut</i> bend_start, <i>mut</i> bend_len, <i>mut</i> bend_x, <i>mut</i> bend_y,
     )
 
     <i>for</i> i <i>in</i> 0..names.len() {
@@ -153,7 +153,7 @@ result = stratum.layout_compound(
     <h2>What is going on</h2>
     <ol class="points"><li><h3>set a parent</h3><p><code>parentId</code> says which group a box is in. a group can be in a group too.</p></li><li><h3>leave out the size</h3><p>a group grows to fit what is in it. <code>groupPadding</code> is the space inside, and <code>groupHeaderHeight</code> is the room for its name.</p></li><li><h3>lines may cross borders</h3><p>connect any box to any other, also from one group into another.</p></li><li><h3>not with groups</h3><p><code>previous</code> and <code>layerConstraint</code> only work in graphs without groups for now.</p></li></ol>
     
-    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layoutCompound } from \"stratum-layout\";\n\nawait initStratum();\n\nconst nodes = [\n  { id: \"browser\", width: 96, height: 36 },\n  { id: \"cloud\" },\n  { id: \"api\", parentId: \"cloud\", width: 80, height: 36 },\n  { id: \"worker\", parentId: \"cloud\", width: 80, height: 36 },\n  { id: \"data\"\u00ab+nest:put it in the cloud:, parentId: \"cloud\"\u00bb },\n  { id: \"postgres\", parentId: \"data\", width: 96, height: 36 },\n  { id: \"redis\", parentId: \"data\", width: 96, height: 36 },\n];\nconst edges = [\n  { source: \"browser\", target: \"api\" },\n  { source: \"api\", target: \"worker\" },\n  { source: \"api\", target: \"redis\" },\n  { source: \"worker\", target: \"postgres\" },\n];\n\nlayoutCompound(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  groupPadding: \u00abpad:20|44\u00bb,\n  groupHeaderHeight: 28,\n  spacingBetweenLayers: 36,\n});","py":"import stratum\n\nnodes = [\n    {\"id\": \"browser\", \"width\": 96, \"height\": 36},\n    {\"id\": \"cloud\"},\n    {\"id\": \"api\", \"parent_id\": \"cloud\", \"width\": 80, \"height\": 36},\n    {\"id\": \"worker\", \"parent_id\": \"cloud\", \"width\": 80, \"height\": 36},\n    {\"id\": \"data\"\u00ab+nest:put it in the cloud:, \"parent_id\": \"cloud\"\u00bb},\n    {\"id\": \"postgres\", \"parent_id\": \"data\", \"width\": 96, \"height\": 36},\n    {\"id\": \"redis\", \"parent_id\": \"data\", \"width\": 96, \"height\": 36},\n]\nedges = [\n    {\"source\": \"browser\", \"target\": \"api\"},\n    {\"source\": \"api\", \"target\": \"worker\"},\n    {\"source\": \"api\", \"target\": \"redis\"},\n    {\"source\": \"worker\", \"target\": \"postgres\"},\n]\n\nresult = stratum.layout_compound(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    group_padding=\u00abpad:20|44\u00bb,\n    group_header_height=28,\n    spacing_node_between_layers=36,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names: Vec<str> = [\"browser\", \"cloud\", \"api\", \"worker\", \"data\", \"postgres\", \"redis\"]\n    let parents: Vec<i32> = [-1, -1, 1, 1, \u00abnest:-1|1\u00bb, 4, 4] // the number of its group, or -1\n    let widths: Vec<f64> = [96.0, 0.0, 80.0, 80.0, 0.0, 96.0, 96.0]\n    let heights: Vec<f64> = [36.0, 0.0, 36.0, 36.0, 0.0, 36.0, 36.0]\n    let from: Vec<u32> = [0, 2, 2, 3]\n    let to: Vec<u32> = [2, 3, 6, 5]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb\n    options.spacing_between_layers = 36.0\n\n    let bends = stratum_core.max_bend_count_compound(parents, from, to)\n    let x = Vec.filled<f64>(names.len(), 0.0)\n    let y = Vec.filled<f64>(names.len(), 0.0)\n    let w = Vec.filled<f64>(names.len(), 0.0)\n    let h = Vec.filled<f64>(names.len(), 0.0)\n    let bend_start = Vec.filled<u32>(from.len(), 0)\n    let bend_len = Vec.filled<u32>(from.len(), 0)\n    let bend_x = Vec.filled<f64>(bends, 0.0)\n    let bend_y = Vec.filled<f64>(bends, 0.0)\n\n    let _ = stratum_core.layout_compound_routed(\n        widths, heights, parents, from, to, options,\n        \u00abpad:20.0|44.0\u00bb, 28.0, // room inside a group, and for its name\n        mut x, mut y, mut w, mut h,\n        mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}, ${w[i]} by ${h[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
+    <script type="application/json" id="data">{"codes":{"js":"import { initStratum, layoutCompound } from \"stratum-layout\";\n\nawait initStratum();\n\nconst nodes = [\n  { id: \"browser\", width: 96, height: 36 },\n  { id: \"cloud\" },\n  { id: \"api\", parentId: \"cloud\", width: 80, height: 36 },\n  { id: \"worker\", parentId: \"cloud\", width: 80, height: 36 },\n  { id: \"data\"\u00ab+nest:put it in the cloud:, parentId: \"cloud\"\u00bb },\n  { id: \"postgres\", parentId: \"data\", width: 96, height: 36 },\n  { id: \"redis\", parentId: \"data\", width: 96, height: 36 },\n];\nconst edges = [\n  { source: \"browser\", target: \"api\" },\n  { source: \"api\", target: \"worker\" },\n  { source: \"api\", target: \"redis\" },\n  { source: \"worker\", target: \"postgres\" },\n];\n\nlayoutCompound(nodes, edges, {\n  direction: \"\u00abdir:RIGHT|DOWN\u00bb\",\n  groupPadding: \u00abpad:20|44\u00bb,\n  groupHeaderHeight: 28,\n  spacingBetweenLayers: 36,\n});","py":"import stratum\n\nnodes = [\n    {\"id\": \"browser\", \"width\": 96, \"height\": 36},\n    {\"id\": \"cloud\"},\n    {\"id\": \"api\", \"parent_id\": \"cloud\", \"width\": 80, \"height\": 36},\n    {\"id\": \"worker\", \"parent_id\": \"cloud\", \"width\": 80, \"height\": 36},\n    {\"id\": \"data\"\u00ab+nest:put it in the cloud:, \"parent_id\": \"cloud\"\u00bb},\n    {\"id\": \"postgres\", \"parent_id\": \"data\", \"width\": 96, \"height\": 36},\n    {\"id\": \"redis\", \"parent_id\": \"data\", \"width\": 96, \"height\": 36},\n]\nedges = [\n    {\"source\": \"browser\", \"target\": \"api\"},\n    {\"source\": \"api\", \"target\": \"worker\"},\n    {\"source\": \"api\", \"target\": \"redis\"},\n    {\"source\": \"worker\", \"target\": \"postgres\"},\n]\n\nresult = stratum.layout_compound(\n    nodes,\n    edges,\n    direction=\"\u00abdir:RIGHT|DOWN\u00bb\",\n    group_padding=\u00abpad:20|44\u00bb,\n    group_header_height=28,\n    spacing_node_between_layers=36,\n)","blood":"namespace hello\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    let names = [\"browser\", \"cloud\", \"api\", \"worker\", \"data\", \"postgres\", \"redis\"]\n    let parents = [-1i32, -1, 1, 1, \u00abnest:-1|1\u00bb, 4, 4] // the number of its group, or -1\n    let widths = [96.0f64, 0.0, 80.0, 80.0, 0.0, 96.0, 96.0]\n    let heights = [36.0f64, 0.0, 36.0, 36.0, 0.0, 36.0, 36.0]\n    let from = [0u32, 2, 2, 3]\n    let to = [2u32, 3, 6, 5]\n\n    let options = stratum_core.default_options()\n    options.direction = \u00abdir:0|2\u00bb // 0 right, 2 down\n    options.spacing_between_layers = 36.0\n\n    // you own the memory that the answer goes into\n    let bends = stratum_core.max_bend_count_compound(parents, from, to)\n    let x = Vec.filled(names.len(), 0.0f64)\n    let y = Vec.filled(names.len(), 0.0f64)\n    let w = Vec.filled(names.len(), 0.0f64)\n    let h = Vec.filled(names.len(), 0.0f64)\n    let bend_start = Vec.filled(from.len(), 0u32)\n    let bend_len = Vec.filled(from.len(), 0u32)\n    let bend_x = Vec.filled(bends, 0.0f64)\n    let bend_y = Vec.filled(bends, 0.0f64)\n\n    stratum_core.layout_compound_routed(\n        widths, heights, parents, from, to, options,\n        \u00abpad:20.0|44.0\u00bb, 28.0, // room inside a group, and for its name\n        mut x, mut y, mut w, mut h, mut bend_start, mut bend_len, mut bend_x, mut bend_y,\n    )\n\n    for i in 0..names.len() {\n        std.sys.Stdio.write_out(\"${names[i]}: ${x[i]}, ${y[i]}, ${w[i]} by ${h[i]}\\n\")?\n    }\n}"},"phone":{"dir":1},"frames":{}}</script>
     <nav class="turn" aria-label="Next and previous page"><a class="back" href="labels.html"><small>before</small>labels and loops</a><a class="on" href="ports.html"><small>next</small>ports</a></nav>
   </main>
 </div>

@@ -61,6 +61,24 @@ function pipeline(stage) {
   $("#step-text").textContent = way === "before" ? "the pipeline before the change." : pairs ? `adding review made ${pairs === 1 ? "a pair" : `${pairs} pairs`} of boxes trade places.` : "review is in. every box kept its order.";
 }
 
+/** All versions show their code in the same language. */
+function speak(lang) {
+  for (const pre of document.querySelectorAll("[data-lang]")) pre.hidden = pre.dataset.lang !== lang;
+  for (const input of document.querySelectorAll("[name^=lang-]")) input.checked = input.value === lang;
+}
+let want = null;
+try { want = localStorage.getItem("lang"); } catch {}
+if (["js", "py", "blood"].includes(want)) speak(want);
+for (const input of document.querySelectorAll("[name^=lang-]")) {
+  input.addEventListener("change", () => {
+    const top = input.getBoundingClientRect().top;
+    speak(input.value);
+    // The code above may have become longer or shorter. Keep the tab under the pointer.
+    scrollBy({ top: input.getBoundingClientRect().top - top, behavior: "instant" });
+    try { localStorage.setItem("lang", input.value); } catch {}
+  });
+}
+
 try {
   await initStratum({ variant: "fast" });
   const show = [["#agent", agent], ["#pull", pull], ["#pipeline", pipeline]].map(([id, f]) => { const stage = new Stage($(id)); return () => f(stage); });
