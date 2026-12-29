@@ -105,6 +105,14 @@ button.box { cursor: pointer; @media (hover: hover) { &:hover:not(.stamped) { co
 [data-theme="blood"] {
   & .box { color: var(--ground); font-weight: 700; @media (hover: hover) { &:is(button):hover { color: var(--ground); } } &.near { color: var(--ground); } }
   & .group { color: #ff687a; }
+  /* What you drag into the graph is a drop too. */
+  & :is(.chips .key, .ghost) {
+    min-height: 36px; padding: 0 16px; border: 0; border-radius: 16px; background: none; color: var(--ground); font-weight: 700; line-height: 36px;
+    border-image: url(pill.png) 0 24 fill / 0 24px repeat; image-rendering: pixelated;
+  }
+  & .ghost.ghost.ghost, & .chips .key:active { border-image-source: url(pill-hot.png); }
+  @media (hover: hover) { & .chips .key:hover { border-image-source: url(pill-hot.png); } }
+  & .pen { border: 1px solid #ff687a; border-radius: 10px; background: none; color: #ff687a; &[aria-pressed="true"] { background: var(--red); color: var(--ground); } }
   & #memory .near::after { padding: 0 4px; background: var(--ground); }
 }
 
