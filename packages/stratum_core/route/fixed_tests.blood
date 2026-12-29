@@ -257,7 +257,7 @@ priv fn assert_free_in_groups(nodes: [f64], parent: [i32], edges: [u32], lens: [
     while e < lens.len() {
         assert lens[e] >= 2u32 && lens[e] < ROUTE_WAITS
         let i = at + 1u64
-        at = at + lens[e].to_u64()
+        at = at + (lens[e] & ROUTE_POINTS).to_u64()
         while i < at {
             let u: u64 = 0u64
             while u < parent.len() {
@@ -355,11 +355,11 @@ test "fixed routes: a path keeps its turns until another one is clearly shorter"
     route_all(mut ws, nodes, edges, 0i32, mut new_lens, mut new_out)
     assert new_out[17u64] == 220.0
     used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
-    assert lens[0u64] == 6u32 && out[17u64] == -10.0
+    assert lens[0u64] & ROUTE_POINTS == 6u32 && out[17u64] == -10.0
     nodes[1u64] = 145.0
     nodes[5u64] = 135.0
     used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
-    assert lens[0u64] == 6u32 && out[17u64] == 220.0
+    assert lens[0u64] & ROUTE_POINTS == 6u32 && out[17u64] == 220.0
 }
 
 test "fixed routes: ends without a port can be kept to the direction of the flow" {
@@ -381,6 +381,13 @@ test "fixed routes: ends without a port can be kept to the direction of the flow
     assert free < used
 }
 
+// The length of a path, with 50 for each bend, as the search counts it.
+priv fn cost_of(points: [f64]) -> f64 {
+    let total = (points.len() / 2 - 2).to_f64() * 50.0
+    for i in 2..points.len() { total = total + (points[i] - points[i - 2]).abs() }
+    total
+}
+
 priv fn assert_done(lens: [u32]) {
     for len in lens { assert len & (ROUTE_WAITS | ROUTE_LATER) == 0u32 }
 }
@@ -397,6 +404,8 @@ test "property: the first call after a drag finishes what the drag left, and lea
     let lens = Vec.filled<u32>(m, 0u32)
     let out = Vec.filled<f64>(8000u64, 0.0)
     let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    let first_lens = lens.clone()
+    let first = out.clone()
     // The first node goes across the others, and ends where it started.
     let home = nodes[0u64]
     let step: u64 = 0u64
@@ -409,12 +418,17 @@ test "property: the first call after a drag finishes what the drag left, and lea
     used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
     used = route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out)
     assert_done(lens)
-    // No node is on another one now, so no path crosses one.
+    // No node is on another one now, so no path crosses one. No edge keeps a detour from the drag either.
     let at = 2u64 * n
+    let first_at = at
     for e in 0..m {
         assert lens[e] < ROUTE_CROSSES
         for i in at + 1u64..at + lens[e].to_u64() { assert nodes_on_line(nodes, out, i) == 0u64 }
-        at = at + lens[e].to_u64()
+        let next = at + lens[e].to_u64()
+        let first_next = first_at + first_lens[e].to_u64()
+        assert cost_of(out[2 * at..2 * next]) < cost_of(first[2 * first_at..2 * first_next]) + 61.0
+        at = next
+        first_at = first_next
     }
     let before = out.clone()
     assert route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out) == used

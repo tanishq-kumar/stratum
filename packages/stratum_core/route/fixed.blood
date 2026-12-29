@@ -847,7 +847,7 @@ pub fn route_fixed(
     let flow = (direction % 2u32 * 2u32 + direction / 2u32 % 2u32).to_u64()
 
     // First the paths that cannot stay. Then, if there is time, those that cross a node and may not have to:
-    // something around them changed since the last search.
+    // something around them changed since the last search. After a drag, also those that had to move in it.
     let redo = if ws.dragging { ROUTE_WAITS } else { ROUTE_WAITS | ROUTE_LATER }
     let pass: u32 = 0u32
     let start = 4u64 * n
@@ -900,6 +900,8 @@ pub fn route_fixed(
                             lens[e] = flags
                         }
                     }
+                    // When the drag ends, there may be a shorter way than this one.
+                    if ws.dragging { lens[e] = lens[e] | ROUTE_LATER }
                 } else {
                     // Any move can open a way, but a move close to the path most of all.
                     if flags & ROUTE_CROSSES != 0u32 && ws.moved_count > 0u64 { flags = flags | (if path_meets(ws, false, 4.0 * gap) { ROUTE_WAITS } else { ROUTE_LATER }) }
