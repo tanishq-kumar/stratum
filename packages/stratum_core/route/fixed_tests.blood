@@ -49,12 +49,12 @@ priv fn route_all(mut ws: FixedScratch, nodes: [f64], edges: [u32], used: i32, m
     let no_parent: Vec<i32> = []
     let no_sides: Vec<u8> = []
     let no_offsets: Vec<f64> = []
-    route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
+    route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), true, mut lens, mut out)
 }
 
 @budget(max_heap_allocs: 0)
 priv fn route_all_without_allocations(mut ws: FixedScratch, nodes: [f64], edges: [u32], parent: [i32], sides: [u8], offsets: [f64], used: i32, mut lens: [u32], mut out: [f64]) -> i32 {
-    route_fixed(mut ws, nodes, edges, parent, sides, offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
+    route_fixed(mut ws, nodes, edges, parent, sides, offsets, 0u32, false, 10.0, used.to_u64(), true, mut lens, mut out)
 }
 
 test "fixed routes: a straight edge between two nodes in line" {
@@ -126,9 +126,9 @@ test "fixed routes: a warm workspace needs no memory" (seed: u64, mut random: st
     let offsets = Vec.filled<f64>(40u64, 10.0)
     let lens = Vec.filled<u32>(20u64, 0u32)
     let out = Vec.filled<f64>(4000u64, 0.0)
-    let used = route_fixed(mut ws, nodes, edges, parent, sides, offsets, 0u32, false, 10.0, 0u64, mut lens, mut out)
+    let used = route_fixed(mut ws, nodes, edges, parent, sides, offsets, 0u32, false, 10.0, 0u64, true, mut lens, mut out)
     assert used > 0i32
-    let kept = route_fixed(mut ws, nodes, edges, parent, sides, offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
+    let kept = route_fixed(mut ws, nodes, edges, parent, sides, offsets, 0u32, false, 10.0, used.to_u64(), true, mut lens, mut out)
     assert kept == used
     assert route_all_without_allocations(mut ws, nodes, edges, parent, sides, offsets, 0i32, mut lens, mut out) == used
     assert route_all_without_allocations(mut ws, nodes, edges, parent, sides, offsets, used, mut lens, mut out) == used
@@ -210,7 +210,7 @@ test "fixed routes: loops go around their node, one inside the other" {
     let no_parent: Vec<i32> = []
     let loop_edge: Vec<u32> = [0u32, 0u32]
     let len: Vec<u32> = [0u32]
-    assert route_fixed(mut ws, nodes, loop_edge, no_parent, sides, offsets, 0u32, false, 10.0, 0u64, mut len, mut out) > 0i32
+    assert route_fixed(mut ws, nodes, loop_edge, no_parent, sides, offsets, 0u32, false, 10.0, 0u64, true, mut len, mut out) > 0i32
     assert len[0u64] == 8u32
     assert out[4u64] == 100.0 && out[5u64] == 30.0 && out[18u64] == 100.0 && out[19u64] == 30.0
 }
@@ -282,7 +282,7 @@ test "property: fixed routes only cross the groups around their ends, also after
     let out = Vec.filled<f64>(4000u64, 0.0)
     let no_sides: Vec<u8> = []
     let no_offsets: Vec<f64> = []
-    let used = route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, mut lens, mut out)
+    let used = route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, true, mut lens, mut out)
     assert_free_in_groups(nodes, parent, edges, lens, out)
     // The last group moves with everything in it.
     let i: u64 = 60u64
@@ -291,7 +291,7 @@ test "property: fixed routes only cross the groups around their ends, also after
         nodes[i + 1u64] = nodes[i + 1u64] + 21.0
         i = i + 4u64
     }
-    used = route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), mut lens, mut out)
+    used = route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), true, mut lens, mut out)
     assert_free_in_groups(nodes, parent, edges, lens, out)
 }
 
@@ -305,7 +305,7 @@ test "fixed routes: an edge between a group and a node inside of it stays inside
     let lens: Vec<u32> = [0u32]
     let out = Vec.filled<f64>(60u64, 0.0)
     // In the direction of the flow: from the left border of the group to the left side of the node.
-    assert route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, mut lens, mut out) == 12i32
+    assert route_fixed(mut ws, nodes, edges, parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, true, mut lens, mut out) == 12i32
     assert out[8..12] == [0.0, 50.0, 120.0, 50.0]
 }
 
@@ -372,11 +372,72 @@ test "fixed routes: ends without a port can be kept to the direction of the flow
     let no_offsets: Vec<f64> = []
     let lens: Vec<u32> = [0u32]
     let out = Vec.filled<f64>(60u64, 0.0)
-    let used = route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, true, 10.0, 0u64, mut lens, mut out)
+    let used = route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, true, 10.0, 0u64, true, mut lens, mut out)
     // From the right side of the source to the left side of the target.
     assert out[8..10] == [100.0, 220.0]
     assert out[used.to_u64() - 2u64..used.to_u64()] == [0.0, 20.0]
     // Any side: a shorter path.
-    let free = route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, mut lens, mut out)
+    let free = route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, true, mut lens, mut out)
     assert free < used
+}
+
+priv fn assert_done(lens: [u32]) {
+    for len in lens { assert len & (ROUTE_WAITS | ROUTE_LATER) == 0u32 }
+}
+
+test "property: the first call after a drag finishes what the drag left, and leaves nothing for later" (seed: u64, mut random: std.Tape) {
+    let n: u64 = 25u64
+    let m: u64 = 30u64
+    let nodes = scattered_nodes(n, mut random)
+    let edges = random_edges(n, m, mut random)
+    let none: Vec<i32> = []
+    let no_sides: Vec<u8> = []
+    let no_offsets: Vec<f64> = []
+    let ws = fixed_scratch_new()
+    let lens = Vec.filled<u32>(m, 0u32)
+    let out = Vec.filled<f64>(8000u64, 0.0)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    // The first node goes across the others, and ends where it started.
+    let home = nodes[0u64]
+    let step: u64 = 0u64
+    while step < 30u64 {
+        nodes[0u64] = home + step.to_f64() * 23.0
+        used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+        step = step + 1u64
+    }
+    nodes[0u64] = home
+    used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+    used = route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out)
+    assert_done(lens)
+    // No node is on another one now, so no path crosses one.
+    let at = 2u64 * n
+    for e in 0..m {
+        assert lens[e] < ROUTE_CROSSES
+        for i in at + 1u64..at + lens[e].to_u64() { assert nodes_on_line(nodes, out, i) == 0u64 }
+        at = at + lens[e].to_u64()
+    }
+    let before = out.clone()
+    assert route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out) == used
+    assert out == before
+}
+
+test "fixed routes: an edge finds a way that opens far from its path" {
+    let ws = fixed_scratch_new()
+    // The target is in a box of four walls, and the path goes through the left one. Then the right one leaves.
+    let nodes: Vec<f64> = [
+        0.0, 200.0, 40.0, 40.0, 400.0, 200.0, 40.0, 40.0,
+        200.0, -10.0, 20.0, 460.0, 620.0, -10.0, 20.0, 460.0, 200.0, -20.0, 440.0, 20.0, 200.0, 440.0, 440.0, 20.0,
+    ]
+    let edges: Vec<u32> = [0u32, 1u32]
+    let none: Vec<i32> = []
+    let no_sides: Vec<u8> = []
+    let no_offsets: Vec<f64> = []
+    let lens: Vec<u32> = [0u32]
+    let out = Vec.filled<f64>(100u64, 0.0)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    assert lens[0u64] >= ROUTE_CROSSES
+    nodes[12u64] = 2000.0
+    used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
+    route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out)
+    assert lens[0u64] < ROUTE_WAITS
 }

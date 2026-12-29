@@ -21,19 +21,21 @@ const FIXED_STEP: u64 = 4
 // Searches for one edge, if the path is free by then.
 const FIXED_ROUNDS: u64 = 2
 // Work is counted in search steps, not in time, so that results never depend on the machine. An edge may
-// cross nodes after its part of the work, and all edges after the work for the whole call. With a previous
-// result a call does much less, and leaves the rest to the next one.
+// cross nodes after its part of the work, and all edges after the work for the whole call. During a drag a
+// call does much less, and leaves the rest to the next ones. The first call after it finishes them.
 const FIXED_EDGE_WORK: u64 = 64000
 // For each edge.
-const FIXED_WORK: u64 = 2000
+const FIXED_WORK: u64 = 8000
 const FIXED_DRAG_EDGE_WORK: u64 = 10000
 const FIXED_DRAG_WORK: u64 = 20000
 // Edges that cross a node, but could stay as they are, are only searched again up to this much work.
 const FIXED_SPARE_WORK: u64 = 10000
-// Flags in the length of a route: it crosses a node, and it waits for a search in the next call.
+// Flags in the length of a route: it crosses a node, it waits for a search in the next call, and it has to
+// be searched again after the drag.
 pub const ROUTE_CROSSES: u32 = 2147483648
 pub const ROUTE_WAITS: u32 = 1073741824
-const ROUTE_POINTS: u32 = 1073741823
+pub const ROUTE_LATER: u32 = 536870912
+pub const ROUTE_POINTS: u32 = 536870911
 // In pixels of extra length.
 const FIXED_BEND: f64 = 50.0
 const FIXED_SIDE: f64 = 60.0
@@ -746,8 +748,9 @@ priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u3
         if ws.share == 0.0 { break }
         ws.share = 0.0
     }
-    // It waits for the next call if this one has no time left.
-    ((ws.found.len() - start) / 2u64).to_u32() | (if ws.work < most { ROUTE_CROSSES } else { ROUTE_CROSSES | ROUTE_WAITS })
+    // It waits for the next call if this one has no time left, and for the end of the drag if it needs more
+    // time than one step has.
+    ((ws.found.len() - start) / 2u64).to_u32() | (if ws.work >= most { ROUTE_CROSSES | ROUTE_WAITS } else if ws.dragging && ws.work >= end { ROUTE_CROSSES | ROUTE_LATER } else { ROUTE_CROSSES })
 }
 
 // Writes a path of right-angled lines for each edge, from the border of its source to the border of its
@@ -762,9 +765,12 @@ priv fn route_edge(mut ws: FixedScratch, e: u64, s: u64, t: u64, gap: f64) -> u3
 // ends without a port only use the sides in the direction of the flow.
 //
 // `out` receives a copy of `nodes`, then x and y of all points in turn, and `lens` the number of points of
-// each edge with the flags ROUTE_CROSSES and ROUTE_WAITS. If they already hold a result for the same edges,
+// each edge with the flags ROUTE_CROSSES, ROUTE_WAITS and ROUTE_LATER. If they already hold a result for the same edges,
 // `used` is what it returned, otherwise 0. A path from there stays if it still ends at the right places and
 // no node moved into its way. For a new node, the copy in `out` must hold NaN.
+//
+// With `dragging` a call is always fast. In return an edge may cross a node that it could avoid, until the
+// next calls or, at the latest, the first one without `dragging`.
 @overflow(wrap)
 pub fn route_fixed(
     mut ws: FixedScratch,
@@ -777,6 +783,7 @@ pub fn route_fixed(
     flow_only: bool,
     gap: f64,
     used: u64,
+    dragging: bool,
     mut lens: [u32],
     mut out: [f64],
 ) -> i32 {
@@ -793,7 +800,8 @@ pub fn route_fixed(
     put_all(mut ws.found, out, 0u64, used)
     ws.stamp = 0u32
     ws.work = 0u64
-    ws.dragging = used > 0u64
+    let again = used > 0u64
+    ws.dragging = again && dragging
     ws.box_end = 8u64 * n
     fill_all(mut ws.boxes, 2u64 * ws.box_end, 0.0 - FIXED_NEVER)
     fill_zero(mut ws.moved, 2u64 * n)
@@ -803,7 +811,7 @@ pub fn route_fixed(
         let now = 8u64 * i
         let before = ws.box_end + now
         if !set_box(mut ws.boxes, now, nodes, 4u64 * i) { return -3i32 }
-        if ws.dragging {
+        if again {
             set_box(mut ws.boxes, before, ws.found.view_of(), 4u64 * i)
             if !box_within(ws, now, before) || !box_within(ws, before, now) {
                 ws.moved[ws.moved_count] = now.to_u32()
@@ -839,17 +847,19 @@ pub fn route_fixed(
 
     // First the paths that cannot stay. Then, if there is time, those that cross a node and may not have to:
     // something around them changed since the last search.
+    let redo = if ws.dragging { ROUTE_WAITS } else { ROUTE_WAITS | ROUTE_LATER }
+    let spare = if ws.dragging { FIXED_SPARE_WORK } else { FIXED_WORK * m }
     let pass: u32 = 0u32
     let start = 4u64 * n
     while pass < 2u32 {
         let e: u64 = 0u64
         while e < m {
-            if pass == 0u32 || lens[e] & ROUTE_WAITS != 0u32 && ws.work < FIXED_SPARE_WORK {
+            if pass == 0u32 || lens[e] & redo != 0u32 && ws.work < spare {
                 let s = edges[2u64 * e].to_u64()
                 let t = edges[2u64 * e + 1u64].to_u64()
                 let flags: u32 = 0u32
                 let old = ws.place[e].to_u64()
-                if ws.dragging {
+                if again {
                     flags = lens[e]
                     if pass == 0u32 {
                         old = start
@@ -891,7 +901,8 @@ pub fn route_fixed(
                         }
                     }
                 } else {
-                    if flags & ROUTE_CROSSES != 0u32 && path_meets(ws, false, 4.0 * gap) { flags = flags | ROUTE_WAITS }
+                    // Any move can open a way, but a move close to the path most of all.
+                    if flags & ROUTE_CROSSES != 0u32 && ws.moved_count > 0u64 { flags = flags | (if path_meets(ws, false, 4.0 * gap) { ROUTE_WAITS } else { ROUTE_LATER }) }
                     lens[e] = flags
                 }
             }
