@@ -235,13 +235,13 @@ def text():
 
     (ROOT / "guide.md").write_text(f"""# Stratum guide
 
-Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.2, MIT license.
+Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and `--svg` in the terminal. Version 0.2.3, MIT license.
 
 - JavaScript and TypeScript: `{r.INSTALL["js"]}`
 - Python 3.11 or newer: `{r.INSTALL["py"]}`, then `import stratum`
 - Blood: `{r.INSTALL["blood"]}`
 
-Every example below was run with version 0.2.2. Where an example has more than one language, all of them give the same positions.
+Every example below was run with version 0.2.3. Where an example has more than one language, all of them give the same positions.
 
 ## Pick a function
 
@@ -269,7 +269,7 @@ The first value is the default.
 
 {rows([option_row(o) for _, items in r.OPTIONS for o in items], ("JavaScript", "Python", "Blood", "Values", "What it does"))}
 
-In Blood, start with `stratum_core.default_options()`, change its fields, and use the numbers. `group_padding` and `group_header_height` are arguments of `layout_compound_routed()`, and `previous` one of `layout_flat_ex_with_workspace()`.
+In Blood, start with `stratum_core.default_options()`, change its fields, and use the numbers. What only some graphs need is named in the call, such as `parents: parents`, `group_padding: 20.0` or `previous: previous`. `stratum_core.layout()` returns the whole result. To lay out graphs many times per second, use `layout_flat_with_workspace()`, which reuses its memory.
 
 Only in some functions:
 

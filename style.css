@@ -213,6 +213,7 @@ textarea {
 
 .intro { display: grid; gap: 0.6em; padding: 8px 0 clamp(40px, 5vw, 72px); & h1 { font: inherit; font-size: 1.5em; letter-spacing: 0.04em; text-transform: uppercase; } & p { color: var(--dim); max-width: 68ch; } }
 .log .rail h2 { text-transform: none; }
+.pair { display: grid; gap: 1.2em; & figure { margin: 0; } & figcaption { color: var(--faint); margin-bottom: 6px; } & img { display: block; width: 100%; max-width: 576px; height: auto; } }
 .log .uses { & .stage, & .try, & .result { margin-block: 0; } & .head { margin: 0; } }
 .log .sample { padding-block: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .notes { position: absolute; inset: 0; pointer-events: none; & > * { position: absolute; left: 0; top: 0; transform: scale(0); } }

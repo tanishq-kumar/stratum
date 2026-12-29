@@ -27,12 +27,9 @@ function code() {
     const call = grouped ? "stratum.layout_compound" : "stratum.layout";
     return set.length ? `${call}(\n    nodes,\n    edges,\n${set.map((o) => `    ${o.py}=${o.values[o.at][1]},\n`).join("")})` : `${call}(nodes, edges)`;
   }
-  const number = (name) => { const o = picked().find((v) => v.blood === name); return o.values[o.at][2]; };
   const fields = set.filter((o) => !o.groups).map((o) => `options.${o.blood} = ${o.values[o.at][2].split(" ")[0]}\n`).join("");
-  const out = "mut x, mut y, MOREmut bend_start, mut bend_len, mut bend_x, mut bend_y,\n)";
-  return `let options = stratum_core.default_options()\n${fields}${grouped
-    ? `stratum_core.layout_compound_routed(\n    widths, heights, parents, from, to, options,\n    ${number("group_padding")}, ${number("group_header_height")},\n    ${out.replace("MORE", "mut w, mut h, ")}`
-    : `stratum_core.layout_flat(\n    widths, heights, from, to, options,\n    ${out.replace("MORE", "")}`}`;
+  const more = grouped ? ["parents: parents", ...set.filter((o) => o.groups).map((o) => `${o.blood}: ${o.values[o.at][2]}`)] : [];
+  return `let options = stratum_core.default_options()\n${fields}let result = stratum_core.layout(\n    widths, heights, from, to, options,\n${more.map((m) => `    ${m},\n`).join("")})?`;
 }
 
 function show() {

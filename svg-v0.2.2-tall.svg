@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="368.0" height="368.0" viewBox="0 0 368.0 368.0">
+<defs>
+  <marker id="stratum-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc1f3a"/>
+  </marker>
+</defs>
+<rect width="368.0" height="368.0" fill="#080808"/>
+<g transform="translate(16.0,16.0)">
+  <path d="M 168.0,30.0 L 168.0,66.8 L 56.0,85.2 L 56.0,122.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 168.0,30.0 L 168.0,66.8 L 168.0,85.2 L 168.0,122.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 168.0,30.0 L 168.0,66.8 L 280.0,85.2 L 280.0,122.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 56.0,122.0 L 56.0,158.8 L 156.0,177.2 L 156.0,214.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 168.0,122.0 L 168.0,158.8 L 156.0,177.2 L 156.0,214.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 280.0,122.0 L 280.0,151.2 L 224.0,184.8 L 224.0,243.2 L 168.0,276.8 L 168.0,306.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 156.0,214.0 L 156.0,250.8 L 168.0,269.2 L 168.0,306.0" fill="none" stroke="#dc1f3a" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <rect x="124.0" y="12.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="168.0" y="34.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">commit</text>
+  <rect x="12.0" y="104.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="56.0" y="126.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">lint</text>
+  <rect x="124.0" y="104.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="168.0" y="126.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">test</text>
+  <rect x="236.0" y="104.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="280.0" y="126.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">build</text>
+  <rect x="112.0" y="196.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="156.0" y="218.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">review</text>
+  <rect x="124.0" y="288.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#dc1f3a" stroke-width="1.8"/>
+  <text x="168.0" y="310.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">publish</text>
+</g>
+</svg>

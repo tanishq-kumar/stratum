@@ -2,6 +2,67 @@
 
 CHANGES = {}
 
+CHANGES["v0.2.3"] = dict(
+    js='''import { initStratum, layout } from "stratum-layout";
+
+await initStratum();
+
+const next = {
+  commit: ["lint", "test", "build"],
+  lint: ["review"],
+  test: ["review"],
+  build: ["publish"],
+  review: ["publish"],
+};
+const names = [...Object.keys(next), "publish"];
+
+const { nodes, edges } = layout(
+  names.map((id) => ({ id, width: 88, height: 36 })),
+  Object.entries(next).flatMap(([source, all]) => all.map((target) => ({ source, target }))),
+  { edgeRouting: "SPLINES", spacingNodeNode: 24, spacingBetweenLayers: 56 },
+);''',
+    py='''import stratum
+
+names = ["commit", "lint", "test", "build", "review", "publish"]
+steps = [
+    ("commit", "lint"), ("commit", "test"), ("commit", "build"),
+    ("lint", "review"), ("test", "review"), ("build", "publish"), ("review", "publish"),
+]
+result = stratum.layout(
+    [{"id": n, "width": 88, "height": 36} for n in names],
+    [{"source": a, "target": b} for a, b in steps],
+    edge_routing="SPLINES",
+    spacing_node_node=24,
+    spacing_node_between_layers=56,
+)
+
+# name the colors you want to change. the rest comes from the theme
+blue = {"base": "blood", "node_stroke": "#7c9cff", "edge": "#7c9cff"}
+with open("release.svg", "w") as f:
+    f.write(stratum.to_svg(result, theme=blue))''',
+    blood='''namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
+    let names = ["commit", "lint", "test", "build", "review", "publish"]
+    let widths = Vec.filled(names.len(), 88.0f64)
+    let heights = Vec.filled(names.len(), 36.0f64)
+    let from = [0u32, 0, 0, 1, 2, 3, 4]
+    let to = [1u32, 2, 3, 4, 4, 5, 5]
+
+    let options = stratum_core.default_options()
+    options.edge_routing = 2 // curves
+    options.spacing_node_node = 24.0
+    options.spacing_between_layers = 56.0
+
+    // new: one call returns the whole result
+    let result = stratum_core.layout(widths, heights, from, to, options)?
+
+    for i in 0..names.len() {
+        std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}\\n")?
+    }
+}''',
+)
+
 CHANGES["v0.2.2"] = dict(
     js='''import { initStratum, layoutCompound } from "stratum-layout";
 
@@ -61,7 +122,7 @@ result = stratum.layout_compound(
 result["edges"][1]["label_position"]  # x, y, width, height, cx, cy''',
     blood='''namespace hello
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
     let names = ["message", "triage", "tools", "search docs", "refund", "reply"]
     let parents = [-1i32, -1, -1, 2, 2, -1] // tools is a group. it grows to fit
     let widths = [100.0f64, 100.0, 0.0, 100.0, 100.0, 100.0]
@@ -81,29 +142,14 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     options.spacing_node_node = 24.0
     options.spacing_between_layers = 32.0
 
-    // you own the memory that the answer goes into. ports need 6 more bends per line
-    let bends = stratum_core.max_bend_count_compound(parents, from, to) + 6 * from.len()
-    let x = Vec.filled(names.len(), 0.0f64)
-    let y = Vec.filled(names.len(), 0.0f64)
-    let w = Vec.filled(names.len(), 0.0f64)
-    let h = Vec.filled(names.len(), 0.0f64)
-    let bend_start = Vec.filled(from.len(), 0u32)
-    let bend_len = Vec.filled(from.len(), 0u32)
-    let bend_x = Vec.filled(bends, 0.0f64)
-    let bend_y = Vec.filled(bends, 0.0f64)
-    let label_room = Vec.filled(4 * from.len(), 0.0f64)
-    let workspace = stratum_core.workspace_new()
-
-    stratum_core.layout_compound_ex_with_workspace(
-        mut workspace, widths, heights, parents, from, to, options,
-        24.0, 28.0, // room inside a group, and for its name
-        label_widths, label_heights, sides, offsets,
-        mut x, mut y, mut w, mut h,
-        mut bend_start, mut bend_len, mut bend_x, mut bend_y, mut label_room,
-    )
+    let result = stratum_core.layout(
+        widths, heights, from, to, options, parents: parents,
+        label_widths: label_widths, label_heights: label_heights,
+        port_sides: sides, port_offsets: offsets,
+    )?
 
     for i in 0..names.len() {
-        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}, ${w[i]} by ${h[i]}\\n")?
+        std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}, ${result.w[i]} by ${result.h[i]}\\n")?
     }
 }''',
 )
@@ -139,7 +185,7 @@ result = stratum.layout(
 )''',
     blood='''namespace hello
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
     let names = ["branch", "draft", "review", "merged"]
     let widths = Vec.filled(names.len(), 80.0f64)
     let heights = Vec.filled(names.len(), 48.0f64)
@@ -153,28 +199,13 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     let options = stratum_core.default_options()
     options.spacing_between_layers = 32.0
 
-    // you own the memory that the answer goes into
-    let bends = stratum_core.max_bend_count(names.len(), from, to)
-    let x = Vec.filled(names.len(), 0.0f64)
-    let y = Vec.filled(names.len(), 0.0f64)
-    let bend_start = Vec.filled(from.len(), 0u32)
-    let bend_len = Vec.filled(from.len(), 0u32)
-    let bend_x = Vec.filled(bends, 0.0f64)
-    let bend_y = Vec.filled(bends, 0.0f64)
-    let room_start = Vec.filled(labels.len(), 0.0f64)
-    let room_end = Vec.filled(labels.len(), 0.0f64)
-    let workspace = stratum_core.workspace_new()
-
-    // [] is for what this graph does not use: first and last, ports, previous
-    stratum_core.layout_flat_ex_with_workspace(
-        mut workspace, widths, heights, from, to,
-        [], label_widths, label_heights, [], [], [], options,
-        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
-        mut room_start, mut room_end,
-    )
+    let result = stratum_core.layout(
+        widths, heights, from, to, options,
+        label_widths: label_widths, label_heights: label_heights,
+    )?
 
     for i in 0..names.len() {
-        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\\n")?
+        std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}\\n")?
     }
 }''',
 )
@@ -219,7 +250,7 @@ result = stratum.layout(
 )''',
     blood='''namespace hello
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
     let names = ["orders", "stock", "sales", "email", "report", "review"]
     let widths = Vec.filled(names.len(), 80.0f64)
     let heights = Vec.filled(names.len(), 32.0f64)
@@ -229,38 +260,18 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     let options = stratum_core.default_options()
     options.layering = 1 // network simplex
 
-    // you own the memory that the answer goes into
-    let bends = stratum_core.max_bend_count(names.len(), from, to)
-    let x = Vec.filled(names.len(), 0.0f64)
-    let y = Vec.filled(names.len(), 0.0f64)
-    let bend_start = Vec.filled(from.len(), 0u32)
-    let bend_len = Vec.filled(from.len(), 0u32)
-    let bend_x = Vec.filled(bends, 0.0f64)
-    let bend_y = Vec.filled(bends, 0.0f64)
-    let room_start = Vec.new<f64>() // only for labels
-    let room_end = Vec.new<f64>()
-    let workspace = stratum_core.workspace_new()
-
     // the first five boxes and four lines
-    stratum_core.layout_flat_with_workspace(
-        mut workspace, widths[0..5], heights[0..5], from[0..4], to[0..4], options,
-        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
-    )
+    let last = stratum_core.layout(widths[0..5], heights[0..5], from[0..4], to[0..4], options)?
 
     // where the middle of each box was, across the flow. the review has none
-    let previous = [if i < 5 { y[i] + heights[i] / 2.0 } else { std.f64.NAN } for i in 0..names.len()]
+    let previous = [if i < 5 { last.y[i] + heights[i] / 2.0 } else { std.f64.NAN } for i in 0..names.len()]
 
     // put a review between sales and report
     to[3] = 5
-    stratum_core.layout_flat_ex_with_workspace(
-        mut workspace, widths, heights, from, to,
-        [], [], [], [], [], previous, options,
-        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
-        mut room_start, mut room_end,
-    )
+    let result = stratum_core.layout(widths, heights, from, to, options, previous: previous)?
 
     for i in 0..names.len() {
-        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\\n")?
+        std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}\\n")?
     }
 }''',
 )
@@ -302,7 +313,7 @@ with open("needs.svg", "w") as f:
     f.write(stratum.to_svg(result, theme="light"))''',
     blood='''namespace hello
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError } {
     let names = ["api", "auth", "database", "queue", "ui kit", "web app", "worker"]
     let widths = Vec.filled(names.len(), 90.0f64)
     let heights = Vec.filled(names.len(), 32.0f64)
@@ -314,22 +325,10 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     let options = stratum_core.default_options()
     options.direction = 2 // down
 
-    // you own the memory that the answer goes into
-    let bends = stratum_core.max_bend_count(names.len(), from, to)
-    let x = Vec.filled(names.len(), 0.0f64)
-    let y = Vec.filled(names.len(), 0.0f64)
-    let bend_start = Vec.filled(from.len(), 0u32)
-    let bend_len = Vec.filled(from.len(), 0u32)
-    let bend_x = Vec.filled(bends, 0.0f64)
-    let bend_y = Vec.filled(bends, 0.0f64)
-
-    stratum_core.layout_flat(
-        widths, heights, from, to, options,
-        mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y,
-    )
+    let result = stratum_core.layout(widths, heights, from, to, options)?
 
     for i in 0..names.len() {
-        std.sys.Stdio.write_out("${names[i]}: ${x[i]}, ${y[i]}\\n")?
+        std.sys.Stdio.write_out("${names[i]}: ${result.x[i]}, ${result.y[i]}\\n")?
     }
 }''',
 )

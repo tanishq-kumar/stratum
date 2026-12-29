@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="368.0" height="368.0" viewBox="0 0 368.0 368.0">
+<defs>
+  <marker id="stratum-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c9cff"/>
+  </marker>
+</defs>
+<rect width="368.0" height="368.0" fill="#080808"/>
+<g transform="translate(16.0,16.0)">
+  <path d="M 158.7,48.0 C 137.7,68.3 86.3,83.7 65.3,104.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 168.0,48.0 C 168.0,68.3 168.0,83.7 168.0,104.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 177.3,48.0 C 198.3,68.3 249.7,83.7 270.7,104.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 64.3,140.0 C 83.1,160.3 128.9,175.7 147.7,196.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 167.0,140.0 C 164.7,160.3 159.3,175.7 157.0,196.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 280.0,140.0 L 280.0,145.6 Q 280.0,151.2 269.7,157.4 L 234.3,178.6 Q 224.0,184.8 224.0,196.8 L 224.0,231.2 Q 224.0,243.2 213.7,249.4 L 178.3,270.6 Q 168.0,276.8 168.0,282.4 L 168.0,288.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <path d="M 157.0,232.0 C 159.3,252.3 164.7,267.7 167.0,288.0" fill="none" stroke="#7c9cff" stroke-width="2" marker-end="url(#stratum-arrow)"/>
+  <rect x="124.0" y="12.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#7c9cff" stroke-width="1.8"/>
+  <text x="168.0" y="34.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">commit</text>
+  <rect x="12.0" y="104.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#7c9cff" stroke-width="1.8"/>
+  <text x="56.0" y="126.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">lint</text>
+  <rect x="124.0" y="104.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#7c9cff" stroke-width="1.8"/>
+  <text x="168.0" y="126.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">test</text>
+  <rect x="236.0" y="104.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#7c9cff" stroke-width="1.8"/>
+  <text x="280.0" y="126.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">build</text>
+  <rect x="112.0" y="196.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#7c9cff" stroke-width="1.8"/>
+  <text x="156.0" y="218.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">review</text>
+  <rect x="124.0" y="288.0" width="88.0" height="36.0" rx="6" fill="#141414" stroke="#7c9cff" stroke-width="1.8"/>
+  <text x="168.0" y="310.0" text-anchor="middle" fill="#edece7" font-family="monospace" font-size="13" font-weight="600">publish</text>
+</g>
+</svg>
