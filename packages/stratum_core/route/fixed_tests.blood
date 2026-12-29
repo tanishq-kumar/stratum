@@ -361,3 +361,22 @@ test "fixed routes: a path keeps its turns until another one is clearly shorter"
     used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
     assert lens[0u64] == 6u32 && out[17u64] == 220.0
 }
+
+test "fixed routes: ends without a port can be kept to the direction of the flow" {
+    let ws = fixed_scratch_new()
+    // The target is above the source.
+    let nodes: Vec<f64> = [0.0, 200.0, 100.0, 40.0, 0.0, 0.0, 100.0, 40.0]
+    let edges: Vec<u32> = [0u32, 1u32]
+    let no_parent: Vec<i32> = []
+    let no_sides: Vec<u8> = []
+    let no_offsets: Vec<f64> = []
+    let lens: Vec<u32> = [0u32]
+    let out = Vec.filled<f64>(60u64, 0.0)
+    let used = route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, true, 10.0, 0u64, mut lens, mut out)
+    // From the right side of the source to the left side of the target.
+    assert out[8..10] == [100.0, 220.0]
+    assert out[used.to_u64() - 2u64..used.to_u64()] == [0.0, 20.0]
+    // Any side: a shorter path.
+    let free = route_fixed(mut ws, nodes, edges, no_parent, no_sides, no_offsets, 0u32, false, 10.0, 0u64, mut lens, mut out)
+    assert free < used
+}
