@@ -52,6 +52,8 @@ pub struct Router {
     out: Vec<f64>
     used: u64
     direction: u32
+    flow_only: bool
+    spacing: f64
 }
 
 pub fn router_new() -> Router {
@@ -64,6 +66,8 @@ pub fn router_new() -> Router {
         out: Vec.new<f64>(),
         used: 0,
         direction: 0,
+        flow_only: false,
+        spacing: 0.0,
     }
 }
 
@@ -86,8 +90,8 @@ pub fn route_paths(
     let has_ports = extras.port_sides.len() > 0 || extras.port_offsets.len() > 0
     if has_ports && (extras.port_sides.len() != 2 * m || extras.port_offsets.len() != 2 * m) { fail .Ports }
 
-    // The last paths only help if they are for the same edges.
-    let same = router.nodes.len() == 4 * n && router.lens.len() == m && router.parents.len() == extras.parents.len() && router.direction == extras.direction
+    // The last paths only help if they are for the same edges and settings.
+    let same = router.nodes.len() == 4 * n && router.lens.len() == m && router.parents.len() == extras.parents.len() && router.direction == extras.direction && router.flow_only == extras.flow_only && router.spacing == extras.spacing_edge_node
     for e in 0..m {
         if same && (router.edges[2 * e] != from[e] || router.edges[2 * e + 1] != to[e]) { same = false }
     }
@@ -97,6 +101,8 @@ pub fn route_paths(
     if !same {
         router.used = 0
         router.direction = extras.direction
+        router.flow_only = extras.flow_only
+        router.spacing = extras.spacing_edge_node
         router.lens = Vec.filled(m, 0u32)
         router.edges = [if i % 2 == 0 { from[i / 2] } else { to[i / 2] } for i in 0..2 * m]
         router.parents = [p for p in extras.parents]
