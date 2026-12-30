@@ -42,6 +42,8 @@ pub struct LabelScratch {
     // Groups whose border and title are in the way, but not their inside: x, y, width, height, and where the
     // title ends. The title is above all nodes of the group.
     pub frames: Vec<f64>
+    // For each group the highest place of its nodes, once a label needs it.
+    pub tops: Vec<f64>
     // False if their inside is in the way too.
     pub inside: bool
 }
@@ -55,6 +57,7 @@ pub fn label_scratch_new() -> LabelScratch {
         middle: Vec.new<f64>(),
         around: Vec.new<u8>(),
         frames: Vec.new<f64>(),
+        tops: Vec.new<f64>(),
         inside: true,
     }
 }
@@ -304,19 +307,23 @@ priv fn mark_groups(mut around: Vec<u8>, parents: [i32], a: u32, b: u32) {
 
 // Moves label `i` of an edge into or out of a group onto its line, or at least closer to it. All other labels
 // have their place. The edge goes from node `a` to node `b`.
-priv fn put_on_line(mut ls: LabelScratch, nodes: [f64], parents: [i32], labels: [f64], i: u64, a: u64, b: u64, points: [f64], first: u64, last: u64, flow: u64, mut out: [f64]) {
+priv fn put_on_line(mut ls: LabelScratch, nodes: [f64], parents: [i32], labels: [f64], i: u64, a: u32, b: u32, points: [f64], first: u64, last: u64, flow: u64, mut out: [f64]) {
     let middle = line_middle(points, first, last, -std.f64.INFINITY, std.f64.INFINITY, flow) ?? return
     if out[6 * i + 4] == middle[0] && out[6 * i + 5] == middle[1] { return }
+    mark_groups(mut ls.around, parents, a, b)
+    if ls.tops.len() == 0 {
+        reset_fill_f64(mut ls.tops, parents.len(), std.f64.INFINITY)
+        for j in 0..parents.len() {
+            let g = parents[j]
+            if g >= 0 && g.to_u64() < parents.len() { ls.tops[g.to_u64()] = low(ls.tops[g.to_u64()], nodes[4 * j + 1]) }
+        }
+    }
     ls.frames.clear()
     for g in 0..parents.len() {
-        if ls.around[g] == 0 || ls.around[g] == 3 || g == a || g == b { continue }
+        if ls.around[g] == 0 || ls.around[g] == 3 || g == a.to_u64() || g == b.to_u64() { continue }
         ls.around[g] = 3
-        let top = std.f64.INFINITY
-        for j in 0..parents.len() {
-            if parents[j] == g.to_i32() { top = low(top, nodes[4 * j + 1]) }
-        }
         for v in 0..4 { ls.frames.push(nodes[4 * g + v]) }
-        ls.frames.push(top)
+        ls.frames.push(ls.tops[g])
     }
     if ls.frames.len() == 0 { return }
 
@@ -397,6 +404,7 @@ pub fn place_labels(
     let nested = parents.len() > 0
     ls.middle.clear()
     ls.around.clear()
+    ls.tops.clear()
 
     // Every label starts in the middle of its line, or of the part in its room.
     let first = 0u64
@@ -427,8 +435,9 @@ pub fn place_labels(
         for j in i..count {
             if same_room(labels, i, j) { ls.ids.push(j.to_u32()) }
         }
+        let end = ls.ids[ls.ids.len() - 1].to_u64() + 1
         spread_labels(mut ls, labels, cross, labels[r + 2] + offset[cross], labels[r + 3] + offset[cross], mut out)
-        for j in i..count {
+        for j in i..end {
             if same_room(labels, i, j) { put_label(mut ls, near, labels, j, flow, false, mut out) }
         }
     }
@@ -442,12 +451,12 @@ pub fn place_labels(
             let a = lines[3 * i]
             let b = lines[3 * i + 1]
             if !(labels[6 * i + 3] > labels[6 * i + 2]) {
-                if nested { mark_groups(mut ls.around, parents, a, b) }
                 if again == 0 {
+                    if nested { mark_groups(mut ls.around, parents, a, b) }
                     let both = points[2 * first] != points[2 * last] || points[2 * first + 1] != points[2 * last + 1]
                     put_label(mut ls, nodes, labels, i, flow, both, mut out)
                 } else {
-                    put_on_line(mut ls, nodes, parents, labels, i, a.to_u64(), b.to_u64(), points, first, last, flow, mut out)
+                    put_on_line(mut ls, nodes, parents, labels, i, a, b, points, first, last, flow, mut out)
                 }
             }
             first = last + 1
