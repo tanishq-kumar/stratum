@@ -1,0 +1,93 @@
+namespace stratum_core
+
+// How long two paths run on top of each other. Each goes from `first` to `last`, counted in points.
+priv fn on_top(points: [f64], a: [u64; 2], b: [u64; 2]) -> f64 {
+    let total = 0.0f64
+    for i in a[0]..a[1] - 1 {
+        for j in b[0]..b[1] - 1 {
+            for axis in 0..2 {
+                let other = 1 - axis
+                let place = points[2 * i + axis]
+                if points[2 * i + 2 + axis] != place || points[2 * j + axis] != place || points[2 * j + 2 + axis] != place { continue }
+                total = total + high(shared_length(points[2 * i + other], points[2 * i + 2 + other], points[2 * j + other], points[2 * j + 2 + other]), 0.0)
+            }
+        }
+    }
+    total
+}
+
+// Routes the edges between nodes of 40 by 40 at these places, all from the right side to the left one.
+priv fn lanes_of(mut ws: FixedScratch, places: [f64], edges: [u32], mut lens: [u32], mut out: [f64]) -> i32 {
+    let nodes: Vec<f64> = []
+    for i in 0..places.len() / 2 {
+        for value in [places[2 * i], places[2 * i + 1], 40.0, 40.0] { nodes.push(value) }
+    }
+    route_fixed(mut ws, nodes, edges, [], [], [], 0u32, true, 10.0, 0u64, false, mut lens, mut out)
+}
+
+test "lanes: two edges that share a line get their own, and do not cross" {
+    // Edge 0 goes from the top left to the bottom right, and edge 1 from further down to even further down.
+    let ws = fixed_scratch_new()
+    let lens = [0u32, 0]
+    let out = Vec.filled(60, 0.0f64)
+    assert lanes_of(mut ws, [0.0f64, 0.0, 200.0, 200.0, 0.0, 100.0, 200.0, 300.0], [0u32, 1, 2, 3], mut lens, mut out) == 32
+    assert lens == [4u32, 4]
+    assert on_top(out[16..32], [0u64, 4], [4u64, 8]) == 0.0
+    // On the other side, edge 0 would cross edge 1 twice.
+    let a = out[18]
+    let b = out[26]
+    assert a - b == 8.0
+    // The ends are where they were.
+    assert out[16] == 40.0 && out[17] == 20.0 && out[22] == 200.0 && out[23] == 220.0
+}
+
+test "lanes: edges from one side stay together until they split" {
+    let ws = fixed_scratch_new()
+    let lens = [0u32, 0]
+    let out = Vec.filled(60, 0.0f64)
+    assert lanes_of(mut ws, [0.0f64, 0.0, 200.0, 100.0, 200.0, 200.0], [0u32, 1, 0, 2], mut lens, mut out) == 28
+    assert on_top(out[12..28], [0u64, 4], [4u64, 8]) == 180.0
+}
+
+test "lanes: in a narrow gap, edges come closer to each other but not to a node" {
+    // There are only 16 between the nodes in the middle, and both edges go through there.
+    let ws = fixed_scratch_new()
+    let nodes: Vec<f64> = [0.0, 0.0, 40.0, 40.0, 300.0, 400.0, 40.0, 40.0, 0.0, 60.0, 40.0, 40.0, 300.0, 460.0, 40.0, 40.0, 60.0, 110.0, 100.0, 250.0, 176.0, 110.0, 100.0, 250.0]
+    let lens = [0u32, 0]
+    let out = Vec.filled(90, 0.0f64)
+    let used = route_fixed(mut ws, nodes, [0u32, 1, 2, 3], [], [], [], 0u32, true, 10.0, 0u64, false, mut lens, mut out)
+    assert used > 0
+    let split = lens[0].to_u64()
+    let all = split + lens[1].to_u64()
+    assert on_top(out[24..], [0u64, split], [split, all]) < 1.0
+    for i in 1..split { assert nodes_on_line(nodes, out, 12 + i) == 0 }
+    for i in split + 1..all { assert nodes_on_line(nodes, out, 12 + i) == 0 }
+}
+
+test "property: lanes cross no node, keep both ends in place, and stay when nothing moves" (seed: u64, mut random: std.Tape) {
+    let nodes = scattered_nodes(15, mut random)
+    let edges = random_edges(15, 12, mut random)
+    let ws = fixed_scratch_new()
+    let lens = Vec.filled(12, 0u32)
+    let out = Vec.filled(2000, 0.0f64)
+    let used = route_all(mut ws, nodes, edges, 0i32, mut lens, mut out)
+    let at = 30u64
+    for e in 0..12 {
+        let next = at + lens[e].to_u64()
+        assert lens[e] < ROUTE_CROSSES
+        for i in at + 1..next {
+            assert nodes_on_line(nodes, out, i) == 0
+            assert out[2 * i] == out[2 * i - 2] || out[2 * i + 1] == out[2 * i - 1]
+        }
+        // Both ends are still at the border of their nodes.
+        for k in 0..2 {
+            let u = 4 * edges[2 * e + k].to_u64()
+            let p = 2 * (if k == 0 { at } else { next - 1 })
+            assert out[p] >= nodes[u] && out[p] <= nodes[u] + nodes[u + 2] && out[p + 1] >= nodes[u + 1] && out[p + 1] <= nodes[u + 1] + nodes[u + 3]
+        }
+        at = next
+    }
+    let before = out.clone()
+    assert route_all(mut ws, nodes, edges, used, mut lens, mut out) == used
+    assert out == before
+}

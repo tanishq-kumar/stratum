@@ -189,7 +189,8 @@ function drawOnce(edge) {
 - **When a drag ends**: there is nothing to do. During a drag every call has a time limit, so a difficult edge may cross a node for a moment. React Flow sends one more change when the drag ends, and that call finishes all edges and removes detours that are no longer needed. If your nodes do not have React Flow's `dragging` field, set the option `dragging` yourself during a drag.
 - **Groups**: edges go around groups, and into them only for their own nodes. Give groups a size with `style`, or let React Flow measure them.
 - **Ports** need `side` and `offset`, as `reactFlow()` returns them. Without ports, an edge starts and ends at the side that fits best. With `flowOnly: true` it only uses the sides that fit `direction`.
-- **What it does not do**: two edges can share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer, so there it can be better to call it only when the drag ends.
+- **Edges close together**: edges that would share a line run side by side, 8 px apart, or closer where there is less room. Edges from the same point stay together until they split. While someone drags a node, only edges with a new path change their place.
+- **What it does not do**: in very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer, so there it can be better to call it only when the drag ends.
 
 ## Laying out again
 

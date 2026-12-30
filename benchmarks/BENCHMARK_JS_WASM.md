@@ -13,8 +13,8 @@ Head-to-head benchmark comparing **Stratum Blood Native CLI**, **Stratum Blood W
 
 | Artifact | Raw bytes | Raw KiB | Gzip-9 bytes | Gzip-9 KiB |
 |---|---:|---:|---:|---:|
-| `stratum.wasm` (`--opt z --lto full`) | 155,537 | 151.9 | 64,034 | **62.5** |
-| `stratum.fast.wasm` (`--opt 3 --lto full`) | 222,370 | 217.2 | 84,581 | **82.6** |
+| `stratum.wasm` (`--opt z --lto full`) | 159,400 | 155.7 | 65,934 | **64.4** |
+| `stratum.fast.wasm` (`--opt 3 --lto full`) | 226,594 | 221.3 | 86,550 | **84.5** |
 | `dagre/dist/dagre.min.js` | 283,803 | 277.2 | 65,295 | 63.8 |
 | `elkjs/lib/elk.bundled.js` | 1,649,276 | 1,610.6 | 481,319 | 470.0 |
 

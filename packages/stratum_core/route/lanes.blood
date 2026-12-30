@@ -1,0 +1,224 @@
+namespace stratum_core
+
+// Moves edges apart that run on top of each other after `route_fixed` found their paths.
+//
+// Only the inner parts of a path move, across their own direction. So the ends stay where they are, and a path
+// keeps its number of points. Each part looks for the place close by where it runs next to the fewest other
+// edges and crosses the fewest, but never leaves the free space between the nodes that it is in. This also
+// gives edges side by side the order in which they turn off, as any other order has more crossings.
+//
+// Edges that start or end at the same point can share their path up to where they split, like a tree.
+
+// Between edges side by side. Less if there is not enough room.
+const LANE_GAP: f64 = 8.0
+// The most that a part moves at once.
+const LANE_FAR: f64 = 48.0
+// What it costs to be on top of another edge, plus its length, and to cross one. In pixels.
+const LANE_SAME: f64 = 400.0
+const LANE_CROSS: f64 = 150.0
+// Less than this is a rounding error.
+const LANE_TOUCH: f64 = 1e-6
+// How often all edges look for a better place.
+const LANE_ROUNDS: u64 = 3
+
+@inline(never)
+@overflow(wrap)
+priv fn same_point(ws: FixedScratch, a: u64, b: u64) -> bool {
+    ws.path[a] == ws.found[b] && ws.path[a + 1u64] == ws.found[b + 1u64]
+}
+
+// True if part `k` of the path and the one at `at` of another edge, whose path goes from `first` to `last`, are
+// the same number of turns away from a common end, and leave from the same point.
+@inline(never)
+@overflow(wrap)
+priv fn same_trunk(ws: FixedScratch, k: u64, at: u64, first: u64, last: u64) -> bool {
+    let end = ws.path.len() - 2u64
+    let ways: u64 = 0u64
+    while ways < 4u64 {
+        let back = ways % 2u64
+        let other_back = ways / 2u64
+        let turns = if back == 0u64 { 2u64 * k } else { end - 2u64 - 2u64 * k }
+        let other_turns = if other_back == 0u64 { at - first } else { last - 2u64 - at }
+        if turns == other_turns && same_point(ws, back * end, if other_back == 0u64 { first } else { last }) && same_point(ws, 2u64 * (k + back), at + 2u64 * other_back) { return true }
+        ways = ways + 1u64
+    }
+    false
+}
+
+// How much two ranges have in common.
+@inline(never)
+priv fn shared_length(a: f64, b: f64, c: f64, d: f64) -> f64 {
+    low(high(a, b), high(c, d)) - high(low(a, b), low(c, d))
+}
+
+// What the place of part `i` of the path costs, together with the parts before and after it, which get longer
+// or shorter with it. Looks at the parts of other edges in `lanes`, until it costs `most`.
+@inline(never)
+@overflow(wrap)
+priv fn lane_cost(ws: FixedScratch, i: u64, cross_cost: f64, most: f64) -> f64 {
+    let total: f64 = 0.0
+    let k = i - 1u64
+    while k < i + 2u64 {
+        let axis: u64 = if ws.path[2u64 * k] == ws.path[2u64 * k + 2u64] { 0u64 } else { 1u64 }
+        let a = 2u64 * k + axis
+        let b = 2u64 * k + 1u64 - axis
+        let j: u64 = 0u64
+        while j < ws.lanes.len() && total < most {
+            let at = ws.lanes[j].to_u64()
+            let c = at + axis
+            let d = at + 1u64 - axis
+            let along = shared_length(ws.path[b], ws.path[b + 2u64], ws.found[d], ws.found[d + 2u64])
+            if ws.found[c] == ws.found[c + 2u64] {
+                let away = (ws.path[a] - ws.found[c]).abs()
+                if along > LANE_TOUCH && away < LANE_GAP - LANE_TOUCH && !same_trunk(ws, k, at, ws.lanes[j + 1u64].to_u64(), ws.lanes[j + 2u64].to_u64()) {
+                    total = total + (LANE_SAME + along) * (1.0 - away / LANE_GAP) * (1.0 - away / LANE_GAP)
+                }
+            } else if low(ws.path[b], ws.path[b + 2u64]) < ws.found[d] - LANE_TOUCH && high(ws.path[b], ws.path[b + 2u64]) > ws.found[d] + LANE_TOUCH && low(ws.found[c], ws.found[c + 2u64]) < ws.path[a] - LANE_TOUCH && high(ws.found[c], ws.found[c + 2u64]) > ws.path[a] + LANE_TOUCH {
+                total = total + cross_cost
+            }
+            j = j + 3u64
+        }
+        k = k + 1u64
+    }
+    total
+}
+
+@inline(never)
+@overflow(wrap)
+priv fn set_lane(mut ws: FixedScratch, at: u64, value: f64) {
+    ws.path[at] = value
+    ws.path[at + 2u64] = value
+}
+
+// How close to node `u` an edge may be on one side: at the end of its clearance. If there is less space than
+// `gap` up to the next node, the clearance of both takes all of it. Then only half of it stays clear, so that
+// several edges fit in between.
+@inline(never)
+@overflow(wrap)
+priv fn lane_end(ws: FixedScratch, u: u64, way: u64, gap: f64) -> f64 {
+    let border = border_at(ws, u, way)
+    let end = border_at(ws, u, way + 4u64)
+    if (end - border).abs() < gap - LANE_TOUCH { (border + end) * 0.5 } else { end }
+}
+
+// Finds a better place for part `i` of the path of edge `e`. Returns true if it moved.
+@inline(never)
+@overflow(wrap)
+priv fn move_part(mut ws: FixedScratch, e: u64, i: u64, gap: f64, lens: [u32]) -> bool {
+    let axis: u64 = if ws.path[2u64 * i] == ws.path[2u64 * i + 2u64] { 0u64 } else { 1u64 }
+    let at = 2u64 * i + axis
+    let across = 2u64 * i + 1u64 - axis
+    let now = ws.path[at]
+    let from = low(ws.path[across], ws.path[across + 2u64])
+    let to = high(ws.path[across], ws.path[across + 2u64])
+    // The parts before and after it keep their direction and some length.
+    let least = now - LANE_FAR
+    let most = now + LANE_FAR
+    let side: u64 = 0u64
+    while side < 2u64 {
+        let next = ws.path[at + 6u64 * side - 2u64]
+        if next <= now { least = high(least, low(now, next + LANE_GAP)) }
+        if next >= now { most = low(most, high(now, next - LANE_GAP)) }
+        side = side + 1u64
+    }
+
+    // The other edges that can be in its way.
+    ws.lanes.clear()
+    let f: u64 = 0u64
+    while f < lens.len() {
+        let first = ws.place[f].to_u64()
+        let last = first + 2u64 * (lens[f] & ROUTE_POINTS).to_u64() - 2u64
+        let p = first
+        while p < last && f != e {
+            if shared_length(least, most, ws.found[p + axis], ws.found[p + 2u64 + axis]) > 0.0 - LANE_GAP && shared_length(from, to, ws.found[p + 1u64 - axis], ws.found[p + 3u64 - axis]) > 0.0 - LANE_GAP {
+                ws.lanes.push(p.to_u32())
+                ws.lanes.push(first.to_u32())
+                ws.lanes.push(last.to_u32())
+            }
+            p = p + 2u64
+        }
+        f = f + 1u64
+    }
+    if lane_cost(ws, i, 0.0, 1.0) == 0.0 { return false }
+    // While someone drags a node, it stays on the same side of the others if it can.
+    let before = now
+    let old_path = ws.before[e].to_u64()
+    if old_path > 0u64 && ws.found[old_path + at] == ws.found[old_path + at + 2u64] { before = ws.found[old_path + at] }
+
+    // It stays between the nodes on both sides.
+    let u: u64 = 0u64
+    while 8u64 * u < ws.box_end {
+        let meets = if axis == 0u64 { box_meets(ws, 8u64 * u, gap, least, from, most, to) } else { box_meets(ws, 8u64 * u, gap, from, least, to, most) }
+        if meets && !no_wall(ws, u) {
+            find_room(mut ws, u, gap)
+            let begin = lane_end(ws, u, axis + 2u64, gap)
+            let end = lane_end(ws, u, axis, gap)
+            if border_at(ws, u, 7u64 - axis) < to && border_at(ws, u, 5u64 - axis) > from {
+                if now <= begin { most = low(most, begin) } else if now >= end { least = high(least, end) } else { return false }
+            }
+        }
+        u = u + 1u64
+    }
+
+    let best = lane_cost(ws, i, LANE_CROSS, FIXED_NEVER) + (now - before).abs() - 1.0
+    let place = now
+    let count = ws.lanes.len()
+    let j: u64 = 0u64
+    // Next to each other edge, on both sides, and also halfway in between.
+    while j < count / 3u64 * 4u64 + 3u64 {
+        let value = if j == 0u64 { least } else if j == 1u64 { most } else { before }
+        if j >= 3u64 {
+            let other = ws.lanes[(j - 3u64) / 4u64 * 3u64].to_u64() + axis
+            let by = if j % 4u64 < 2u64 { LANE_GAP } else { LANE_GAP * 0.5 }
+            value = if ws.found[other] == ws.found[other + 2u64] { ws.found[other] + (if j % 2u64 == 0u64 { by } else { 0.0 - by }) } else { now }
+        }
+        if value >= least && value <= most && value != now {
+            set_lane(mut ws, at, value)
+            let away = (value - before).abs()
+            let cost = away + lane_cost(ws, i, LANE_CROSS, best - away)
+            if cost < best {
+                best = cost
+                place = value
+            }
+        }
+        j = j + 1u64
+    }
+    set_lane(mut ws, at, place)
+    place != now
+}
+
+// Moves the paths apart that share a line, or during a drag only those from place `since` on, which are new.
+@inline(never)
+@overflow(wrap)
+priv fn spread_paths(mut ws: FixedScratch, edges: [u32], gap: f64, since: u64, lens: [u32]) {
+    ws.share = 1.0
+    let round: u64 = 0u64
+    let moved = true
+    while moved && round < LANE_ROUNDS {
+        moved = false
+        let e: u64 = 0u64
+        while e < lens.len() {
+            let points = (lens[e] & ROUTE_POINTS).to_u64()
+            let start = ws.place[e].to_u64()
+            let s = edges[2u64 * e].to_u64()
+            let t = edges[2u64 * e + 1u64].to_u64()
+            // The loops of a node are inside each other already.
+            if points > 3u64 && s != t && (start >= since || !ws.dragging) {
+                load_path(mut ws, start, lens[e])
+                start_edge(mut ws, s, t)
+                let i: u64 = 1u64
+                while i + 2u64 < points {
+                    if move_part(mut ws, e, i, gap, lens) { moved = true }
+                    i = i + 1u64
+                }
+                i = 0u64
+                while i < 2u64 * points {
+                    ws.found[start + i] = ws.path[i]
+                    i = i + 1u64
+                }
+            }
+            e = e + 1u64
+        }
+        round = round + 1u64
+    }
+}

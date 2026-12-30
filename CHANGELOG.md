@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Two edges can still share a part of a line. The C library has `stratum_route_fixed`. This adds 6.3 KiB to `stratum.wasm`, which is now 62.5 KiB gzipped, and 7.8 KiB to `stratum.fast.wasm`, now 82.6 KiB.
+- New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Edges that would share a line run side by side, 8 px apart, or closer where there is less room. The C library has `stratum_route_fixed`. This adds 8.2 KiB to `stratum.wasm`, which is now 64.4 KiB gzipped, and 9.7 KiB to `stratum.fast.wasm`, now 84.5 KiB.
 
 ### Changed
 

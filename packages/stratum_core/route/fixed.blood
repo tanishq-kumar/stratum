@@ -108,6 +108,10 @@ pub struct FixedScratch {
     // The last result, then the new paths, and for each edge where its path starts.
     found: Vec<f64>
     place: Vec<u32>
+    // For each part of another edge close by: where it is in `found`, and where its path starts and ends.
+    lanes: Vec<u32>
+    // For each edge with a new path where the one before starts, if it has as many points, or else 0.
+    before: Vec<u32>
 }
 
 pub fn fixed_scratch_new() -> FixedScratch {
@@ -139,6 +143,8 @@ pub fn fixed_scratch_new() -> FixedScratch {
         moved_count: 0u64,
         found: Vec.new<f64>(),
         place: Vec.new<u32>(),
+        lanes: Vec.new<u32>(),
+        before: Vec.new<u32>(),
     }
 }
 
@@ -801,6 +807,7 @@ pub fn route_fixed(
     fill_zero(mut ws.near, FIXED_NEAR)
     fill_zero(mut ws.marks, n)
     fill_zero(mut ws.place, m)
+    fill_zero(mut ws.before, m)
     fill_all(mut ws.lines, 2u64 * FIXED_LINES, 0.0)
     ws.found.clear()
     put_all(mut ws.found, out, 0u64, used)
@@ -900,11 +907,12 @@ pub fn route_fixed(
                         load_path(mut ws, old, flags)
                         let fits = move_ends(mut ws)
                         let more = path_cost(ws) - cost
-                        if fits && more < FIXED_KEEP && more * more > 1e-6 && !path_meets(ws, true, 0.0) {
+                        if fits && more < FIXED_KEEP && (ws.dragging || more * more > 1e-6) && !path_meets(ws, true, 0.0) {
                             save_path(mut ws, e)
                             lens[e] = flags
                         }
                     }
+                    if again && pass == 0u32 && flags == lens[e] & ROUTE_POINTS { ws.before[e] = old.to_u32() }
                     // When the drag ends, there may be a shorter way than this one.
                     if ws.dragging { lens[e] = lens[e] | ROUTE_LATER }
                 } else {
@@ -917,6 +925,9 @@ pub fn route_fixed(
         }
         pass = pass + 1u32
     }
+
+    // Without a new path, everything stays as it is.
+    if ws.found.len() > used { spread_paths(mut ws, edges, gap, used, lens) }
 
     ws.path.clear()
     put_all(mut ws.path, nodes, 0u64, 4u64 * n)

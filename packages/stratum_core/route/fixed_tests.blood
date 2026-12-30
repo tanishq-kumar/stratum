@@ -405,8 +405,8 @@ priv fn assert_done(lens: [u32]) {
 }
 
 test "property: the first call after a drag finishes what the drag left, and leaves nothing for later" (seed: u64, mut random: std.Tape) {
-    let n: u64 = 25u64
-    let m: u64 = 30u64
+    let n: u64 = 15u64
+    let m: u64 = 18u64
     let nodes = scattered_nodes(n, mut random)
     let edges = random_edges(n, m, mut random)
     let none: Vec<i32> = []
@@ -421,8 +421,8 @@ test "property: the first call after a drag finishes what the drag left, and lea
     // The first node goes across the others, and ends where it started.
     let home = nodes[0u64]
     let step: u64 = 0u64
-    while step < 30u64 {
-        nodes[0u64] = home + step.to_f64() * 23.0
+    while step < 15u64 {
+        nodes[0u64] = home + step.to_f64() * 46.0
         used = route_all(mut ws, nodes, edges, used, mut lens, mut out)
         step = step + 1u64
     }

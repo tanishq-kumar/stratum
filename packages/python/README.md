@@ -68,7 +68,7 @@ paths[0]["source_point"], paths[0]["bends"], paths[0]["target_point"]
 
 Edges that still fit stay the same. All positions are absolute, also in groups (`parent_id`). `route_react_flow()` does the same for React Flow nodes and edges. With `dragging=True`, each call takes about the same time, but a difficult edge may cross a node until the first call without it.
 
-Two edges can share a part of a line. If nodes lie on top of each other, some edges have to cross a node.
+Edges that would share a line run side by side, 8 px apart, or closer where there is less room. Edges from the same point stay together until they split. In very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node.
 
 ## Large graphs
 

@@ -266,6 +266,16 @@ describe("routeReactFlow", () => {
     assert.ok(!("labelPosition" in routeReactFlow(placed.nodes, unlabeled, { previous: result }).edges[0]));
   });
 
+  it("gives edges that would share a line a place side by side", () => {
+    const at = (id, x, y) => ({ id, x, y, ...size });
+    const boxes = [at("a", 0, 0), at("b", 300, 200), at("c", 0, 100), at("d", 300, 300)];
+    const [first, second] = routeEdges(boxes, [{ source: "a", target: "b" }, { source: "c", target: "d" }]).edges;
+    assert.equal(first.bends[0][0] - second.bends[0][0], 8);
+    // Two edges from the same side share their line until they split.
+    const [left, right] = routeEdges(boxes, [{ source: "a", target: "b" }, { source: "a", target: "d" }]).edges;
+    assert.deepEqual(left.bends[0], right.bends[0]);
+  });
+
   it("routes a nested layout", () => {
     const placed = layoutCompound(nodes.map(({ id, parentId }) => ({ id, parentId, ...size })), edges);
     const boxes = placed.nodes.map((n, i) => ({ ...n, parentId: nodes[i].parentId }));
