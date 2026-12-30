@@ -2,12 +2,11 @@
 
 The engine works on plain arrays of numbers. Your graph is usually a list of objects in JavaScript, or of dicts in Python. Turning one into the other, and the result back, is called marshalling. It is part of every `layout()` call, and this page shows what it costs.
 
-> [!NOTE]
-> **The next release will have a zero-copy way in JavaScript**, where the engine reads your graph and hands over the result without a copy. The conversion in `layout()` will also get cheaper, in JavaScript and Python. Follow [#61](https://github.com/tanishq-kumar/stratum/issues/61).
+In JavaScript, [`createGraph()`](#no-copy-in-javascript) skips it: your graph is in the memory of the engine from the start, and so is the result.
 
-## What it costs today
+## What it costs
 
-The time of one call that is spent outside the engine, and its share of the whole call, in v0.2.4:
+The time of one call that is spent outside the engine, and its share of the whole call. These numbers are from v0.2.4, and `layout()` does less work now:
 
 | Nodes | JS, objects | JS, typed arrays | Python, dicts |
 |---:|---:|---:|---:|
@@ -18,7 +17,7 @@ The time of one call that is spent outside the engine, and its share of the whol
 
 - **Python with arrays** (`layout_buffers`) spends 1 to 4% of a call outside the engine, from 300 nodes on.
 - **Blood** has nothing to convert. It calls the engine directly.
-- **Labels in JavaScript** go into the engine twice: once for the layout, and once for their places. The time outside the engine is then 0.4 ms for 300 nodes, and 1.5 ms for 1,000.
+- **Labels** went into the engine twice: once for the layout, and once for their places. In JavaScript that made it 0.4 ms for 300 nodes, and 1.5 ms for 1,000. Now the engine finds their places from the arrays that it has already in Python, and in JavaScript they are written straight into its memory.
 
 These are medians on random graphs with 1.4 edges per node and the default options, on an Intel i5-11300H. JavaScript ran in Node 26 with `stratum.fast.wasm`.
 
@@ -33,9 +32,40 @@ These are medians on random graphs with 1.4 edges per node and the default optio
 | | Use it when | Conversion |
 |---|---|---|
 | `layout()`, `reactFlow()` and other functions with objects | almost always. They are the easiest, and have ids, labels and groups | names, results and copies |
+| `createGraph()` in JavaScript | you lay out the same large graph again and again, or build it yourself as numbers | none |
 | `layoutBuffers()` in JavaScript | you have thousands of nodes, or your data is in arrays already | copies only |
 | `layout_buffers()` in Python | the same | the engine reads your arrays without a copy. Only the bends of the result are copied, once |
 | `stratum_core` in Blood | your program is written in Blood | none |
+
+### No copy in JavaScript
+
+```js
+import { initStratum, createGraph } from "stratum-layout";
+
+await initStratum({ variant: "fast" });
+
+const graph = createGraph(3, 2); // 3 nodes, 2 edges
+graph.widths.fill(100);
+graph.heights.fill(40);
+graph.from.set([0, 0]); // edge e goes from node from[e]
+graph.to.set([1, 2]); // to node to[e]
+
+graph.layout({ direction: "DOWN" });
+for (let i = 0; i < graph.nodeCount; i++) console.log(graph.x[i], graph.y[i]);
+
+graph.widths[1] = 180; // change what you like, and lay it out again
+graph.layout({ direction: "DOWN" });
+
+graph.free(); // when you no longer need it
+```
+
+Three rules, because this is the memory of the engine and not your own:
+
+1. **Take the arrays from the graph each time**, as `graph.x[i]`. If you keep `const x = graph.x`, it can be empty later: any call of the package can make the memory grow, and then the old arrays have no entries. `graph.x` always gives you the current one.
+2. **A result stays until the next `layout()` of the same graph.** Other graphs and other functions do not touch it. Copy what you need for longer: `graph.x.slice()`.
+3. **Call `free()`** when you are done. JavaScript does not clean up this memory for you.
+
+`createGraph(n, m, { labels: true, ports: true, constraints: true, previous: true })` adds the arrays for these, with the names and values of the `layoutBuffers()` options. With labels, the layout leaves room for them, and `labelLo` and `labelHi` are the gap between two layers for each. Groups need `layoutCompound()`.
 
 ### Arrays in JavaScript
 

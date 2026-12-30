@@ -283,8 +283,7 @@ The engine works on plain arrays of numbers, so `layout()` has to convert your o
 
 For very large graphs, `layoutBuffers()` in JavaScript and `layout_buffers()` in Python skip nearly all of it. In Blood there is nothing to convert. [Where the time goes, and which way to use](docs/data-conversion.md)
 
-> [!NOTE]
-> **The next release will have a zero-copy way in JavaScript**, and the conversion will get cheaper in JavaScript and Python. Follow [#61](https://github.com/tanishq-kumar/stratum/issues/61).
+These numbers are from v0.2.4. To convert nothing in JavaScript, use [`createGraph()`](docs/data-conversion.md#no-copy-in-javascript): your graph is in the memory of the engine from the start, and so is the result.
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 
