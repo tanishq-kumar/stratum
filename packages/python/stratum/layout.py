@@ -6,9 +6,9 @@ import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from stratum._native import run_layout_flat
+from stratum._native import LabelPlaces, run_layout_flat
 from stratum._nodes import check_unique_ids, node_size
-from stratum.labels import add_labels, label_size, label_text
+from stratum.labels import add_labels, label_position, label_size, label_text, shifted
 from stratum.options import (
     Direction,
     EdgeRouting,
@@ -143,8 +143,18 @@ def layout(
             if size is not None:
                 label_sizes[idx] = size
 
+    pinned: dict[str, tuple[float, float]] = (
+        {str(k): (float(v[0]), float(v[1])) for k, v in initial_positions.items()}
+        if initial_positions
+        else {}
+    )
+    fixed: frozenset[str] = frozenset(str(x) for x in fixed_ids) if fixed_ids else frozenset()
+    has_fixed = bool(fixed and pinned)
+
     has_any_label = bool(label_sizes)
     label_gaps: list[tuple[float, float]] = []
+    label_places: list[LabelPlaces] = []
+    none = (math.nan, 0.0)
 
     vertical = effective_opts.direction in (Direction.DOWN, Direction.UP)
     xs, ys, bend_start, bend_len, bend_x, bend_y, total_w, total_h = run_layout_flat(
@@ -157,8 +167,8 @@ def layout(
         constraints=constraints if has_constraints else None,
         label_sizes=(
             (
-                [label_sizes.get(i, (0.0, 0.0))[0] for i in range(len(edge_ids))],
-                [label_sizes.get(i, (0.0, 0.0))[1] for i in range(len(edge_ids))],
+                [label_sizes.get(i, none)[0] for i in range(len(edge_ids))],
+                [label_sizes.get(i, none)[1] for i in range(len(edge_ids))],
             )
             if has_any_label
             else None
@@ -175,97 +185,53 @@ def layout(
             if previous is not None
             else None
         ),
+        # The core does not know about pinned nodes, so their labels are placed after the layout.
+        label_places=None if has_fixed else label_places,
+        offset=offset,
     )
 
-    pinned: dict[str, tuple[float, float]] = (
-        {str(k): (float(v[0]), float(v[1])) for k, v in initial_positions.items()}
-        if initial_positions
-        else {}
-    )
-    fixed: frozenset[str] = frozenset(str(x) for x in fixed_ids) if fixed_ids else frozenset()
-    has_fixed = bool(fixed and pinned)
+    if label_places:
+        total_w, total_h = label_places[0].size
+    for dx, dy in (offset, *(places.move for places in label_places)):
+        xs, bend_x = shifted(xs, dx), shifted(bend_x, dx)
+        ys, bend_y = shifted(ys, dy), shifted(bend_y, dy)
+    points = list(zip(bend_x, bend_y, strict=True))
 
-    ox, oy = offset
-    has_offset = ox != 0.0 or oy != 0.0
-    positioned_nodes: list[dict[str, Any]] = []
+    positioned_nodes: list[dict[str, Any]] = [
+        {"id": node_id, "x": x, "y": y, "width": width, "height": height}
+        for node_id, x, y, width, height in zip(idx_to_str, xs, ys, widths, heights, strict=True)
+    ]
     ports_by_node: dict[str, dict[str, PositionedPort]] = {}
-    for idx, nid_str in enumerate(idx_to_str):
+    for node, node_out in zip(nodes, positioned_nodes, strict=True):
+        nid_str = node_out["id"]
         if has_fixed and nid_str in fixed and nid_str in pinned:
-            px, py = pinned[nid_str]
-        elif has_offset:
-            px, py = xs[idx] + ox, ys[idx] + oy
-        else:
-            px, py = xs[idx], ys[idx]
-
-        node_out: dict[str, Any] = {
-            "id": nid_str,
-            "x": px,
-            "y": py,
-            "width": widths[idx],
-            "height": heights[idx],
-        }
-        raw_ports = nodes[idx].get("ports")
+            node_out["x"], node_out["y"] = pinned[nid_str]
+        raw_ports = node.get("ports")
         if raw_ports:
-            resolved_ports = resolve_node_ports(px, py, widths[idx], heights[idx], raw_ports)
+            resolved_ports = resolve_node_ports(
+                node_out["x"], node_out["y"], node_out["width"], node_out["height"], raw_ports
+            )
             ports_by_node[nid_str] = {p.id: p for p in resolved_ports}
             node_out["ports"] = [
                 {"id": p.id, "side": str(p.side), "x": p.x, "y": p.y} for p in resolved_ports
             ]
-        positioned_nodes.append(node_out)
 
     has_ports = bool(ports_by_node)
-    if not has_ports and not has_any_label:
-        # Ultra-fast path for plain graphs (no explicit ports or edge labels).
-        if has_offset:
-            positioned_edges = [
-                {
-                    "id": edge_ids[idx],
-                    "source": idx_to_str[edge_src[idx]],
-                    "target": idx_to_str[edge_tgt[idx]],
-                    "bends": [
-                        (bend_x[j] + ox, bend_y[j] + oy)
-                        for j in range(bend_start[idx], bend_start[idx] + bend_len[idx])
-                    ],
-                }
-                for idx in range(len(edge_ids))
-            ]
-        else:
-            positioned_edges = [
-                {
-                    "id": edge_ids[idx],
-                    "source": idx_to_str[edge_src[idx]],
-                    "target": idx_to_str[edge_tgt[idx]],
-                    "bends": [
-                        (bend_x[j], bend_y[j])
-                        for j in range(bend_start[idx], bend_start[idx] + bend_len[idx])
-                    ],
-                }
-                for idx in range(len(edge_ids))
-            ]
-        return {
-            "nodes": positioned_nodes,
-            "edges": positioned_edges,
-            "width": total_w,
-            "height": total_h,
-            "edge_routing": effective_opts.edge_routing.name,
+    positioned_edges: list[dict[str, Any]] = [
+        {
+            "id": edge_id,
+            "source": idx_to_str[src],
+            "target": idx_to_str[tgt],
+            "bends": points[start : start + length],
         }
-
+        for edge_id, src, tgt, start, length in zip(
+            edge_ids, edge_src, edge_tgt, bend_start, bend_len, strict=True
+        )
+    ]
     label_rooms: dict[int, tuple[float, float, float, float]] = {}
-    positioned_edges = []
-    for idx, eid in enumerate(edge_ids):
-        start = bend_start[idx]
-        length = bend_len[idx]
-        bends = [(bend_x[j] + ox, bend_y[j] + oy) for j in range(start, start + length)]
-        src_id = idx_to_str[edge_src[idx]]
-        tgt_id = idx_to_str[edge_tgt[idx]]
-
+    for idx, edge_out in enumerate(positioned_edges) if has_ports or has_any_label else ():
+        src_id, tgt_id = edge_out["source"], edge_out["target"]
         raw_edge = edges[idx]
-        edge_out: dict[str, Any] = {
-            "id": eid,
-            "source": src_id,
-            "target": tgt_id,
-            "bends": bends,
-        }
         if has_ports:
             sp_id, tp_id = edge_port_ids(raw_edge)
             src_port = ports_by_node.get(src_id, {}).get(str(sp_id)) if sp_id is not None else None
@@ -277,16 +243,18 @@ def layout(
                 edge_out["target_point"] = (tgt_port.x, tgt_port.y)
 
         if idx in label_sizes:
-            lo, hi = label_gaps[idx]
-            # A pinned node was moved after layout, so the gap no longer describes its edges.
-            moved = has_fixed and any(i in fixed and i in pinned for i in (src_id, tgt_id))
-            label_rooms[idx] = (0.0, 0.0, 0.0, 0.0) if moved else (lo, hi, 0.0, 0.0)
             text = label_text(raw_edge.get("label"))
             if text is not None:
                 edge_out["label"] = text
-        positioned_edges.append(edge_out)
+            if label_places:
+                edge_out["label_position"] = label_position(label_places[0].boxes, idx)
+                continue
+            lo, hi = label_gaps[idx]
+            # A pinned node was moved after layout, so the gap no longer describes its edges.
+            moved = any(i in fixed and i in pinned for i in (src_id, tgt_id))
+            label_rooms[idx] = (0.0, 0.0, 0.0, 0.0) if moved else (lo, hi, 0.0, 0.0)
 
-    if label_sizes:
+    if label_sizes and has_fixed:
         total_w, total_h = add_labels(
             positioned_nodes,
             positioned_edges,
@@ -298,7 +266,7 @@ def layout(
             padding=effective_opts.padding,
             vertical=vertical,
             # Pinned nodes have to stay where the caller put them.
-            can_move=not has_fixed,
+            can_move=False,
         )
 
     return {

@@ -353,6 +353,11 @@ export const maxBends = (exports, at, n, m, hasPorts) =>
  * yours to keep. `createGraph` does the same without the copies.
  */
 export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
+  return readFlat(widths, heights, edgeSrc, edgeTgt, options, true);
+}
+
+/** `layoutBuffers`. Without `keep`, only the label gaps are copied out, and the next call overwrites the rest. */
+export function readFlat(widths, heights, edgeSrc, edgeTgt, options, keep) {
   const n = widths.length;
   const m = edgeSrc.length;
   if (heights.length !== n) throw new Error(`widths (${n}) and heights (${heights.length}) mismatch`);
@@ -415,14 +420,15 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
 
   const res = runFlat(exports, arena, n, m, bendCap, has, options);
   const copy = (type, at, length) => new type(exports.memory.buffer, at, length).slice();
+  const take = keep ? copy : (type, at, length) => new type(exports.memory.buffer, at, length);
   return {
     ...(has.labels ? { labelLo: copy(Float64Array, arena.pLo, m), labelHi: copy(Float64Array, arena.pHi, m) } : {}),
-    x: copy(Float64Array, arena.pOx, n),
-    y: copy(Float64Array, arena.pOy, n),
-    bendStart: copy(Uint32Array, arena.pBs, m),
-    bendLen: copy(Uint32Array, arena.pBl, m),
-    bendX: copy(Float64Array, arena.pBx, res.totalBends),
-    bendY: copy(Float64Array, arena.pBy, res.totalBends),
+    x: take(Float64Array, arena.pOx, n),
+    y: take(Float64Array, arena.pOy, n),
+    bendStart: take(Uint32Array, arena.pBs, m),
+    bendLen: take(Uint32Array, arena.pBl, m),
+    bendX: take(Float64Array, arena.pBx, res.totalBends),
+    bendY: take(Float64Array, arena.pBy, res.totalBends),
     ...res,
   };
 }

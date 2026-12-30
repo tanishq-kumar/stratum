@@ -98,6 +98,17 @@ def label_size(label: object, width: object, height: object) -> tuple[float, flo
     )
 
 
+def shifted(values: list[float], by: float) -> list[float]:
+    """The coordinates after the drawing moved by ``by``."""
+    return [v + by for v in values] if by else values
+
+
+def label_position(boxes: Sequence[float], edge: int) -> dict[str, float]:
+    """The place of a label from the six values per edge of the core."""
+    x, y, width, height, cx, cy = boxes[6 * edge : 6 * edge + 6]
+    return {"x": x, "y": y, "width": width, "height": height, "cx": cx, "cy": cy}
+
+
 def add_labels(
     nodes: list[dict[str, Any]],
     edges: list[dict[str, Any]],

@@ -134,6 +134,7 @@ Stratum is for graphs with a direction, such as workflows, pipelines and depende
 
 - `layoutCompound()` lays out nested graphs, with routes for edges between containers and room for edge labels.
 - `stratum-layout/elk` and `stratum-layout/dagre` are compatible with the `elkjs` and `dagre` APIs for common graphs. The [migration guide](https://github.com/tanishq-kumar/stratum/blob/main/docs/drop-in-migration.md) shows what works and what does not yet.
+- `createGraph()` keeps a graph in the memory of the engine, so nothing is copied. [How to use it](https://github.com/tanishq-kumar/stratum/blob/main/docs/data-conversion.md#no-copy-in-javascript)
 - `layoutBuffers()` takes typed arrays, for very large graphs. [What it saves](https://github.com/tanishq-kumar/stratum/blob/main/docs/data-conversion.md)
 - `initStratum({ variant: "fast" })` loads a faster build: 85.7 KiB gzipped, instead of 65.2 KiB.
 
