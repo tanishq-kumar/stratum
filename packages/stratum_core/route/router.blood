@@ -119,19 +119,16 @@ pub fn route_paths(
     loop {
         if router.out.len() < total { router.out.reserve(total - router.out.len()) }
         while router.out.len() < total { router.out.push(0.0) }
-        // If the result does not fit, the next round needs the paths from before again.
-        let lens = [k for k in router.lens]
-        let out = [v for v in router.out]
+        // If the result does not fit, the last paths are still there for the next round.
         let status = route_fixed(
             mut router.ws, router.nodes, router.edges, router.parents, extras.port_sides, extras.port_offsets,
-            extras.direction, extras.flow_only, extras.spacing_edge_node, router.used, extras.dragging, mut lens, mut out,
+            extras.direction, extras.flow_only, extras.spacing_edge_node, router.used, extras.dragging,
+            mut router.lens, mut router.out,
         )
         if status == -2 { fail .Edges }
         if status < 0 { fail .Nodes }
         total = status.to_u64()
-        if total <= out.len() {
-            router.lens = lens
-            router.out = out
+        if total <= router.out.len() {
             router.used = total
             break
         }

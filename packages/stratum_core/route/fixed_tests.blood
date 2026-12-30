@@ -467,3 +467,30 @@ test "fixed routes: an edge finds a way that opens far from its path" {
     route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out)
     assert lens[0u64] < ROUTE_WAITS
 }
+
+test "fixed routes: a result that does not fit changes nothing" {
+    let ws = fixed_scratch_new()
+    let none: Vec<i32> = []
+    let no_sides: Vec<u8> = []
+    let no_offsets: Vec<f64> = []
+    let nodes: Vec<f64> = [0.0, 0.0, 80.0, 40.0, 200.0, 200.0, 80.0, 40.0, 400.0, 0.0, 80.0, 40.0]
+    let edges: Vec<u32> = [0u32, 2u32]
+    let lens: Vec<u32> = [0u32]
+    // Room for the nodes and a straight line.
+    let out = Vec.filled<f64>(16u64, 0.0)
+    let used = route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, 0u64, false, mut lens, mut out)
+    assert used == 16i32
+
+    // The second node moves between the others, so the path needs more points.
+    nodes[5] = 0.0
+    let before = [v for v in out]
+    let more = route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out)
+    assert more > 16i32
+    assert lens[0] == 2u32
+    assert out == before
+
+    // The same call works with more room.
+    while out.len() < more.to_u64() { out.push(0.0) }
+    assert route_fixed(mut ws, nodes, edges, none, no_sides, no_offsets, 0u32, false, 10.0, used.to_u64(), false, mut lens, mut out) == more
+    assert lens[0] == 6u32
+}
