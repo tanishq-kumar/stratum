@@ -628,26 +628,28 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
 }
 
 /**
- * `stratum_place_labels` of the core, where the format of every input is described. `sizes` is the
- * offset, the size of the canvas and the padding. With `canMove`, a label may move the drawing. Returns the places in `out`, and in `canvas` how far
- * the drawing has to move and its new size.
+ * `stratum_place_labels` of the core, where the format of every array is described. `counts` has the length of
+ * each input: nodes, parents, lines, labels and points. `write` gets these arrays in the memory of the engine and
+ * fills them. `sizes` is the offset, the size of the canvas and the padding. With `canMove`, a label may move the
+ * drawing.
+ *
+ * Returns the places of the labels in `out`, and in `canvas` how far the drawing has to move and its new size. Both
+ * are in the memory of the engine too, so they are gone with the next call.
  */
-export function placeLabels(nodes, parents, lines, labels, points, vertical, sizes, canMove) {
-  const { exports } = getWasmRuntime();
-  const canvas = new Float64Array(4);
-  const out = new Float64Array(labels.length);
-  const inputs = [Float64Array.from(nodes), Int32Array.from(parents), Uint32Array.from(lines), Float64Array.from(labels), Float64Array.from(points)];
-  const all = [canvas, ...inputs, out];
-  const at = all.map((a) => checkedAlloc(exports, a.byteLength, 8));
-  // Allocating may grow WASM memory, so take the buffer only now, and again after the call.
-  const copy = (a, i) => new a.constructor(exports.memory.buffer, at[i], a.length);
-  inputs.forEach((a, i) => copy(a, i + 1).set(a));
-  const args = all.flatMap((a, i) => [at[i], a.length]);
-  exports.stratum_place_labels(at[0], ...args.slice(2, 12), vertical ? 1 : 0, ...sizes, canMove ? 1 : 0, ...args.slice(12));
-  canvas.set(copy(canvas, 0));
-  out.set(copy(out, 6));
-  all.forEach((a, i) => at[i] && exports.blood_free(at[i], a.byteLength));
-  return { out, canvas };
+export function placeLabels(counts, write, vertical, sizes, canMove) {
+  const { exports, arena } = getWasmRuntime();
+  const types = [Float64Array, Int32Array, Uint32Array, Float64Array, Float64Array];
+  // First the canvas and the result. Every array starts at a multiple of 8.
+  const starts = [32 + 8 * counts[3]];
+  types.forEach((type, i) => starts.push(starts[i] + Math.ceil((counts[i] * type.BYTES_PER_ELEMENT) / 8) * 8));
+  arena.ensureRoute(starts[5]);
+  const at = arena.pRoute;
+  write(...types.map((type, i) => new type(exports.memory.buffer, at + starts[i], counts[i])));
+  const args = counts.flatMap((count, i) => [at + starts[i], count]);
+  exports.stratum_place_labels(at, ...args, vertical ? 1 : 0, ...sizes, canMove ? 1 : 0, at + 32, counts[3]);
+  // The memory may have grown.
+  const { buffer } = exports.memory;
+  return { out: new Float64Array(buffer, at + 32, counts[3]), canvas: new Float64Array(buffer, at, 4) };
 }
 
 /**

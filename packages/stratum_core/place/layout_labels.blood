@@ -1,0 +1,102 @@
+namespace stratum_core
+
+// The end of an edge on a node with this box: its port, or the middle of the node.
+priv fn end_point(x: f64, y: f64, w: f64, h: f64, port: PortEnd) -> [f64; 2] {
+    if port.side == PORT_NONE { return [x + w * 0.5, y + h * 0.5] }
+    let size = if port.side == PORT_NORTH || port.side == PORT_SOUTH { w } else { h }
+    // In a graph with groups, a negative offset is a share of the side.
+    let offset = if port.offset < 0.0 { -port.offset * size } else { port.offset }
+    let at = port_offset_on(PortEnd { side: port.side, offset }, w, h)
+    [
+        x + if port.side == PORT_WEST { 0.0 } else if port.side == PORT_EAST { w } else { at },
+        y + if port.side == PORT_NORTH { 0.0 } else if port.side == PORT_SOUTH { h } else { at },
+    ]
+}
+
+// Places the labels of a layout from the same arrays that the layout reads and writes, so nobody has to prepare
+// them again. See `place_labels` for how.
+//
+// - `x` to `h`: the box of each node, and `parents` its group, or empty.
+// - `label_w`, `label_h`: the size of each label, with NaN as the width of an edge without one.
+// - `room_lo`, `room_hi`: the gaps from a flat layout, or the four values per edge of a layout with groups in
+//   `room_lo` and nothing in `room_hi`.
+// - `whole`: the bends of an edge have both of its ends already, as the orthogonal routes of graphs with groups.
+//
+// `out` gets 6 values per edge: x, y, width, height and center of its label, or NaN. `offset_x` and `offset_y`
+// are in them. The caller has to move the drawing by the offset and by the result.
+pub fn place_layout_labels(
+    mut ls: LabelScratch,
+    x: [f64],
+    y: [f64],
+    w: [f64],
+    h: [f64],
+    parents: [i32],
+    from: [u32],
+    to: [u32],
+    bend_start: [u32],
+    bend_len: [u32],
+    bend_x: [f64],
+    bend_y: [f64],
+    label_w: [f64],
+    label_h: [f64],
+    room_lo: [f64],
+    room_hi: [f64],
+    port_side: [u8],
+    port_offset: [f64],
+    whole: bool,
+    vertical: bool,
+    offset_x: f64,
+    offset_y: f64,
+    width: f64,
+    height: f64,
+    padding: f64,
+    can_move: bool,
+    mut out: [f64],
+) -> LabelCanvas {
+    let nodes = Vec.with_capacity<f64>(4 * x.len())
+    for i in 0..x.len() {
+        for v in [x[i] + offset_x, y[i] + offset_y, w[i], h[i]] { nodes.push(v) }
+    }
+    let labels: Vec<f64> = []
+    let points: Vec<f64> = []
+    let lines: Vec<u32> = []
+    for e in 0..from.len() {
+        // An edge to a missing node has no line.
+        if label_w[e] != label_w[e] || from[e].to_u64() >= x.len() || to[e].to_u64() >= x.len() { continue }
+        labels.push(sanitize_non_neg(label_w[e], 0.0))
+        labels.push(sanitize_non_neg(label_h[e], 0.0))
+        for v in 0..4 {
+            labels.push(if room_hi.len() == 0 { room_lo[4 * e + v] } else if v == 0 { room_lo[e] } else if v == 1 { room_hi[e] } else { 0.0 })
+        }
+        let first = bend_start[e].to_u64()
+        let last = first + bend_len[e].to_u64()
+        for end in 0..2u64 {
+            if end == 1 {
+                for k in first..last {
+                    points.push(bend_x[k] + offset_x)
+                    points.push(bend_y[k] + offset_y)
+                }
+            }
+            if !(whole && last > first) {
+                let u = 4 * (if end == 0 { from[e] } else { to[e] }).to_u64()
+                for v in end_point(nodes[u], nodes[u + 1], nodes[u + 2], nodes[u + 3], port_end(port_side, port_offset, e, end)) { points.push(v) }
+            }
+        }
+        for v in [from[e], to[e], (points.len() / 2).to_u32()] { lines.push(v) }
+    }
+
+    // The labels come first in `out`, and then go to their edges, from the last one on. NaN is in nobody's way.
+    for i in 0..out.len() { out[i] = std.f64.NAN }
+    let canvas = place_labels(
+        mut ls, nodes, parents, lines, labels, points, vertical, offset_x, offset_y, width, height, padding, can_move, mut out,
+    )
+    let k = lines.len() / 3
+    let e = from.len()
+    while k < e {
+        e = e - 1
+        let has = label_w[e] == label_w[e] && from[e].to_u64() < x.len() && to[e].to_u64() < x.len()
+        if has { k = k - 1 }
+        for v in 0..6 { out[6 * e + v] = if has { out[6 * k + v] } else { std.f64.NAN } }
+    }
+    canvas
+}

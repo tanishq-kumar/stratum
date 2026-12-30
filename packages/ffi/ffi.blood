@@ -339,6 +339,45 @@ pub fn stratum_place_labels(
     )
 }
 
+// Places the labels of a layout from the arrays that the layout got and wrote, as
+// `stratum_core.place_layout_labels`. `whole` is 1 for orthogonal routes in a graph with groups.
+@export("stratum_place_layout_labels")
+pub fn stratum_place_layout_labels(
+    x: [f64],
+    y: [f64],
+    w: [f64],
+    h: [f64],
+    parents: [i32],
+    edge_src: [u32],
+    edge_tgt: [u32],
+    bend_start: [u32],
+    bend_len: [u32],
+    bend_x: [f64],
+    bend_y: [f64],
+    label_w: [f64],
+    label_h: [f64],
+    room_lo: [f64],
+    room_hi: [f64],
+    port_side: [u8],
+    port_offset: [f64],
+    whole: u32,
+    vertical: u32,
+    offset_x: f64,
+    offset_y: f64,
+    width: f64,
+    height: f64,
+    padding: f64,
+    can_move: u32,
+    mut out: [f64],
+) -> stratum_core.LabelCanvas {
+    let ls = stratum_core.label_scratch_new()
+    stratum_core.place_layout_labels(
+        mut ls, x, y, w, h, parents, edge_src, edge_tgt, bend_start, bend_len, bend_x, bend_y, label_w, label_h,
+        room_lo, room_hi, port_side, port_offset, whole != 0, vertical != 0, offset_x, offset_y, width, height,
+        padding, can_move != 0, mut out,
+    )
+}
+
 // Paths for edges between nodes that keep their places, as `route_fixed` in the core. `out` receives a copy of
 // `nodes` and then the points of all paths, and `lens` the number of points of each edge plus flags. Both can hold
 // the result before, and `used` is what that call returned, or 0. If the result is
