@@ -13,6 +13,7 @@ import {
   stratumVersion,
 } from "./wasm.mjs";
 import { addLabels, labelSize } from "./labels.mjs";
+import { createGraph } from "./graph.mjs";
 import { routeEdges, routeReactFlow } from "./route.mjs";
 import {
   REACT_FLOW_EDGE_KEYS,
@@ -24,6 +25,7 @@ import {
 } from "./shared.mjs";
 
 export {
+  createGraph,
   initStratum,
   layoutBuffers,
   layoutCompoundBuffers,

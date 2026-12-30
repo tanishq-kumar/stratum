@@ -72,10 +72,10 @@ export function parseConstraint(v) {
 }
 
 // Sizes of the core's `StratumOptions` and `StratumBounds` C structs.
-const OPTIONS_BYTES = 56;
-const BOUNDS_BYTES = 32;
+export const OPTIONS_BYTES = 56;
+export const BOUNDS_BYTES = 32;
 
-function checkedAlloc(exports, bytes, align) {
+export function checkedAlloc(exports, bytes, align) {
   if (bytes <= 0) return 0;
   const ptr = exports.blood_alloc(bytes, align);
   if (ptr === 0) {
@@ -277,7 +277,80 @@ export function stratumVersion() {
 }
 
 /**
- * Zero-copy-style TypedArray layout kernel backed by persistent WASM linear memory.
+ * Runs the flat layout on arrays that are in WASM memory already. `at` has the address of each, and `has` which
+ * of the optional ones to use. Returns the size of the drawing and the number of bends.
+ */
+export function runFlat(exports, at, n, m, bendCap, has, options) {
+  const labelCount = has.labels ? m : 0;
+  const portCount = has.ports ? 2 * m : 0;
+  const view = new DataView(exports.memory.buffer, at.pOpts, OPTIONS_BYTES);
+  view.setUint32(0, parseDirection(options.direction ?? "RIGHT"), true);
+  view.setUint32(4, parseLayering(options.layering ?? "LONGEST_PATH"), true);
+  view.setUint32(8, parsePlacement(options.nodePlacement ?? options.node_placement ?? "SIMPLE"), true);
+  view.setUint32(12, (options.thoroughness ?? options.crossingSweeps ?? 7) | 0, true);
+  view.setFloat64(16, Number(options.spacingNodeNode ?? options.spacing_node_node ?? 20.0), true);
+  const sbl =
+    options.spacingBetweenLayers ?? options.spacingNodeBetweenLayers ?? options.spacing_node_between_layers ?? 20.0;
+  view.setFloat64(24, Number(sbl), true);
+  view.setFloat64(32, Number(options.padding ?? 12.0), true);
+  view.setUint32(40, parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL"), true);
+  view.setBigUint64(48, BigInt((options.randomSeed ?? options.random_seed ?? 1) >>> 0), true);
+  exports.stratum_layout_ex(
+    at.pBounds, // the returned struct
+    at.pW,
+    n,
+    at.pH,
+    n,
+    at.pSrc,
+    m,
+    at.pTgt,
+    m,
+    has.constraints ? at.pC : 0,
+    has.constraints ? n : 0,
+    at.pLw,
+    labelCount,
+    at.pLh,
+    labelCount,
+    at.pPs,
+    portCount,
+    at.pPo,
+    portCount,
+    has.previous ? at.pPrev : 0,
+    has.previous ? n : 0,
+    at.pOpts,
+    at.pOx,
+    n,
+    at.pOy,
+    n,
+    at.pBs,
+    m,
+    at.pBl,
+    m,
+    at.pBx,
+    bendCap,
+    at.pBy,
+    bendCap,
+    at.pLo,
+    labelCount,
+    at.pHi,
+    labelCount,
+  );
+  // The memory may have grown during the layout, so take the buffer again.
+  const bounds = new DataView(exports.memory.buffer, at.pBounds, BOUNDS_BYTES);
+  const status = bounds.getInt32(24, true);
+  if (status !== 0) throw new Error(`stratum_layout_ex failed with status ${status}`);
+  const totalBends = Number(bounds.getBigUint64(16, true));
+  if (totalBends > bendCap) throw new Error(`${totalBends} bends do not fit the buffer of ${bendCap}`);
+  return { width: bounds.getFloat64(0, true), height: bounds.getFloat64(8, true), totalBends };
+}
+
+// The core knows the most bends a graph can need, so one layout pass is always enough. Ports can add 4 to each edge.
+export const maxBends = (exports, at, n, m, hasPorts) =>
+  Math.max(Number(exports.stratum_max_bends(n, at.pSrc, m, at.pTgt, m)) + (hasPorts ? 4 * m : 0), 1);
+
+/**
+ * Layout of typed arrays. They are copied into the memory of the engine, and the results out of it, so these are
+ * yours to keep. `createGraph` does the same without the copies.
  */
 export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   const n = widths.length;
@@ -300,163 +373,57 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   }
 
   const { exports, arena } = getWasmRuntime();
-  const dir = parseDirection(options.direction ?? "RIGHT");
-  const layering = parseLayering(options.layering ?? "LONGEST_PATH");
-  const placement = parsePlacement(options.nodePlacement ?? options.node_placement ?? "SIMPLE");
-  const sweeps = (options.thoroughness ?? options.crossingSweeps ?? 7) | 0;
-  const snn = Number(options.spacingNodeNode ?? options.spacing_node_node ?? 20.0);
-  const sbl = Number(
-    options.spacingBetweenLayers ??
-      options.spacingNodeBetweenLayers ??
-      options.spacing_node_between_layers ??
-      20.0,
-  );
-  const padding = Number(options.padding ?? 12.0);
-  const routing = parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL");
-  const seed = (options.randomSeed ?? options.random_seed ?? 1) >>> 0;
-
-  const constraints = options.constraints ?? null;
-  const hasConstraints = constraints != null && constraints.length === n;
-
-  const labelWidths = options.labelWidths ?? null;
-  const labelHeights = options.labelHeights ?? null;
-  const hasLabels = labelWidths != null || labelHeights != null;
-  if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
+  const { labelWidths, labelHeights, portSides, portOffsets, constraints, previousMiddles: previous } = options;
+  const has = {
+    constraints: constraints?.length === n,
+    labels: labelWidths != null || labelHeights != null,
+    ports: portSides != null || portOffsets != null,
+    previous: previous != null,
+  };
+  if (has.labels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
     throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
   }
-  const portSides = options.portSides ?? null;
-  const portOffsets = options.portOffsets ?? null;
-  const hasPorts = portSides != null || portOffsets != null;
-  if (hasPorts && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
+  if (has.ports && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
     throw new Error(`portSides and portOffsets must both have two entries per edge (${2 * m})`);
   }
-  const previous = options.previousMiddles ?? null;
-  if (previous && previous.length !== n) {
+  if (has.previous && previous.length !== n) {
     throw new Error(`previousMiddles must have one entry per node (${n})`);
   }
-  const labelCount = hasLabels ? m : 0;
-  const portCount = hasPorts ? 2 * m : 0;
 
   arena.ensureNodes(n);
   arena.ensureEdges(m);
-  if (labelCount + portCount > 0) arena.ensureEdgeExtras(m);
-  if (m > 0) {
-    new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
-    new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
-  }
-  // The core knows the most bends this graph can need, so one layout pass is always enough.
-  // Ports can add 4 bends to each edge.
-  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m)) + 2 * portCount;
-  arena.ensureBends(Math.max(bendCap, 1));
+  if (has.labels || has.ports) arena.ensureEdgeExtras(m);
+  new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
+  new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
+  const bendCap = maxBends(exports, arena, n, m, has.ports);
+  arena.ensureBends(bendCap);
 
   // Allocating may grow WASM memory, so take the buffer only now.
   const buf = exports.memory.buffer;
   new Float64Array(buf, arena.pW, n).set(widths);
   new Float64Array(buf, arena.pH, n).set(heights);
-  if (hasConstraints) {
-    new Uint8Array(buf, arena.pC, n).set(constraints);
-  }
-
-  if (labelCount > 0) {
+  if (has.constraints) new Uint8Array(buf, arena.pC, n).set(constraints);
+  if (has.previous) new Float64Array(buf, arena.pPrev, n).set(previous);
+  if (has.labels) {
     new Float64Array(buf, arena.pLw, m).set(labelWidths);
     new Float64Array(buf, arena.pLh, m).set(labelHeights);
   }
-  if (previous) new Float64Array(buf, arena.pPrev, n).set(previous);
-  if (portCount > 0) {
-    new Uint8Array(buf, arena.pPs, portCount).set(portSides);
-    new Float64Array(buf, arena.pPo, portCount).set(portOffsets);
-  }
-  const view = new DataView(buf);
-  view.setUint32(arena.pOpts, dir, true);
-  view.setUint32(arena.pOpts + 4, layering, true);
-  view.setUint32(arena.pOpts + 8, placement, true);
-  view.setUint32(arena.pOpts + 12, sweeps, true);
-  view.setFloat64(arena.pOpts + 16, snn, true);
-  view.setFloat64(arena.pOpts + 24, sbl, true);
-  view.setFloat64(arena.pOpts + 32, padding, true);
-  view.setUint32(arena.pOpts + 40, routing, true);
-  view.setBigUint64(arena.pOpts + 48, BigInt(seed), true);
-  exports.stratum_layout_ex(
-    arena.pBounds, // the returned struct
-    arena.pW,
-    n,
-    arena.pH,
-    n,
-    arena.pSrc,
-    m,
-    arena.pTgt,
-    m,
-    hasConstraints ? arena.pC : 0,
-    hasConstraints ? n : 0,
-    arena.pLw,
-    labelCount,
-    arena.pLh,
-    labelCount,
-    arena.pPs,
-    portCount,
-    arena.pPo,
-    portCount,
-    previous ? arena.pPrev : 0,
-    previous ? n : 0,
-    arena.pOpts,
-    arena.pOx,
-    n,
-    arena.pOy,
-    n,
-    arena.pBs,
-    m,
-    arena.pBl,
-    m,
-    arena.pBx,
-    bendCap,
-    arena.pBy,
-    bendCap,
-    arena.pLo,
-    labelCount,
-    arena.pHi,
-    labelCount,
-  );
-  // Re-read memory.buffer in case WASM memory grew during layout!
-  const bounds = new DataView(exports.memory.buffer, arena.pBounds, BOUNDS_BYTES);
-  const res = {
-    width: bounds.getFloat64(0, true),
-    height: bounds.getFloat64(8, true),
-    totalBends: Number(bounds.getBigUint64(16, true)),
-  };
-  const status = bounds.getInt32(24, true);
-  if (status !== 0) {
-    throw new Error(`stratum_layout_ex failed with status ${status}`);
-  }
-  if (res.totalBends > bendCap) {
-    throw new Error(`${res.totalBends} bends do not fit the buffer of ${bendCap}`);
+  if (has.ports) {
+    new Uint8Array(buf, arena.pPs, 2 * m).set(portSides);
+    new Float64Array(buf, arena.pPo, 2 * m).set(portOffsets);
   }
 
-  const outBuf = exports.memory.buffer;
-  const x = new Float64Array(outBuf, arena.pOx, n).slice();
-  const y = new Float64Array(outBuf, arena.pOy, n).slice();
-  const bendStart = new Uint32Array(outBuf, arena.pBs, m).slice();
-  const bendLen = new Uint32Array(outBuf, arena.pBl, m).slice();
-  const bendX = new Float64Array(outBuf, arena.pBx, res.totalBends).slice();
-  const bendY = new Float64Array(outBuf, arena.pBy, res.totalBends).slice();
-
-  const labelGaps = labelCount > 0
-    ? {
-        labelLo: new Float64Array(outBuf, arena.pLo, m).slice(),
-        labelHi: new Float64Array(outBuf, arena.pHi, m).slice(),
-      }
-    : {};
-
+  const res = runFlat(exports, arena, n, m, bendCap, has, options);
+  const copy = (type, at, length) => new type(exports.memory.buffer, at, length).slice();
   return {
-    ...labelGaps,
-    x,
-    y,
-    bendStart,
-    bendLen,
-    bendX,
-    bendY,
-    width: res.width,
-    height: res.height,
-    totalBends: res.totalBends,
+    ...(has.labels ? { labelLo: copy(Float64Array, arena.pLo, m), labelHi: copy(Float64Array, arena.pHi, m) } : {}),
+    x: copy(Float64Array, arena.pOx, n),
+    y: copy(Float64Array, arena.pOy, n),
+    bendStart: copy(Uint32Array, arena.pBs, m),
+    bendLen: copy(Uint32Array, arena.pBl, m),
+    bendX: copy(Float64Array, arena.pBx, res.totalBends),
+    bendY: copy(Float64Array, arena.pBy, res.totalBends),
+    ...res,
   };
 }
 
