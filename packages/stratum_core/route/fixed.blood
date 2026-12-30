@@ -110,6 +110,11 @@ pub struct FixedScratch {
     place: Vec<u32>
     // For each part of another edge close by: where it is in `found`, and where its path starts and ends.
     lanes: Vec<u32>
+    // The edges close to this one. For each edge the area it was in so far, and when it last moved to another lane
+    // and was last looked at.
+    close_by: Vec<u32>
+    areas: Vec<f64>
+    turns: Vec<u32>
     // For each edge with a new path where the one before starts, if it has as many points, or else 0.
     before: Vec<u32>
 }
@@ -144,6 +149,9 @@ pub fn fixed_scratch_new() -> FixedScratch {
         found: Vec.new<f64>(),
         place: Vec.new<u32>(),
         lanes: Vec.new<u32>(),
+        close_by: Vec.new<u32>(),
+        areas: Vec.new<f64>(),
+        turns: Vec.new<u32>(),
         before: Vec.new<u32>(),
     }
 }
@@ -401,7 +409,7 @@ priv fn least_cost(ws: FixedScratch, x: f64, y: f64, way: u64) -> f64 {
         let bends = if way % 2u64 != side % 2u64 {
             if along < 0.0 || across < 0.0 { 3.0 } else { 1.0 }
         } else if way != side && along >= 0.0 && across == 0.0 { 0.0 } else { 2.0 }
-        let total = ws.ends[at + 2u64] + bends * FIXED_BEND + (if dx < 0.0 { 0.0 - dx } else { dx }) + (if dy < 0.0 { 0.0 - dy } else { dy })
+        let total = ws.ends[at + 2u64] + bends * FIXED_BEND + dx.abs() + dy.abs()
         if total < best { best = total }
         side = side + 1u64
     }
@@ -597,8 +605,7 @@ priv fn search_path(mut ws: FixedScratch, gap: f64) -> bool {
                 if next != way ^ 2u64 && wall != FIXED_NO_STEP {
                     let to_col = if next == 0u64 { col + 1u64 } else if next == 2u64 { col - 1u64 } else { col }
                     let to_row = if next == 1u64 { row + 1u64 } else if next == 3u64 { row - 1u64 } else { row }
-                    let length = ws.lines[to_col] - x + ws.lines[FIXED_LINES + to_row] - y
-                    if length < 0.0 { length = 0.0 - length }
+                    let length = (ws.lines[to_col] - x + ws.lines[FIXED_LINES + to_row] - y).abs()
                     if wall > 0u64 {
                         length = length + (if high { FIXED_WALL } else if ws.dragging { FIXED_DRAG_LOW_WALL } else { FIXED_LOW_WALL })
                         if ws.near_count < known + FIXED_STEP { add_near(mut ws, wall - 1u64) }
@@ -685,8 +692,7 @@ priv fn path_cost(ws: FixedScratch) -> f64 {
     let total = ws.path.len().to_f64() * 0.5 * FIXED_BEND
     let i: u64 = 2u64
     while i < ws.path.len() {
-        let length = ws.path[i] - ws.path[i - 2u64]
-        total = total + (if length < 0.0 { 0.0 - length } else { length })
+        total = total + (ws.path[i] - ws.path[i - 2u64]).abs()
         i = i + 1u64
     }
     total
@@ -804,11 +810,12 @@ pub fn route_fixed(
     if edges.len() != 2u64 * m || nodes.len() % 4u64 != 0u64 || port_side.len() != port_offset.len() { return -1i32 }
     if parent.len() > n || used > out.len() || used > 0u64 && used < 4u64 * n { return -1i32 }
 
-    fill_zero(mut ws.near, FIXED_NEAR)
+    // Only what this call writes to these two is ever read.
+    if ws.near.len() < FIXED_NEAR { fill_zero(mut ws.near, FIXED_NEAR) }
     fill_zero(mut ws.marks, n)
     fill_zero(mut ws.place, m)
     fill_zero(mut ws.before, m)
-    fill_all(mut ws.lines, 2u64 * FIXED_LINES, 0.0)
+    if ws.lines.len() < 2u64 * FIXED_LINES { fill_all(mut ws.lines, 2u64 * FIXED_LINES, 0.0) }
     ws.found.clear()
     put_all(mut ws.found, out, 0u64, used)
     ws.stamp = 0u32
