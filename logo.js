@@ -2,9 +2,9 @@
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export async function drip() {
-  // The light theme has its own still logo.
+  // Only the blood theme drips.
   if (calm.matches) return;
-  if (!["dark", "blood", undefined].includes(document.documentElement.dataset.theme)) { addEventListener("theme", drip, { once: true }); return; }
+  if (document.documentElement.dataset.theme !== "blood") { addEventListener("theme", drip, { once: true }); return; }
   const moving = new Image();
   moving.src = new URL("logo.webp", import.meta.url).href;
   try { await moving.decode(); } catch { return; }

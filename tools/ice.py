@@ -20,20 +20,13 @@ def paint(tone):
     return RAMP[i] * (1 - f) + RAMP[i + 1] * f
 
 
-# The letters: the still logo, without its paper.
-src = np.asarray(Image.open("logo-light.png").convert("RGB").resize((W * UP, 200 * UP), Image.LANCZOS), float)
-red = np.clip((src[..., 0] - np.minimum(src[..., 1], src[..., 2])) / 70, 0, 1)
-paper = np.abs(src - src[0, 0]).sum(-1) < 46
-seen = np.zeros(paper.shape, bool)
-seen[0] = seen[-1] = True
-while True:  # paper that is connected to the edge
-    n = seen.copy()
-    n[1:] |= seen[:-1]; n[:-1] |= seen[1:]; n[:, 1:] |= seen[:, :-1]; n[:, :-1] |= seen[:, 1:]
-    n &= paper
-    if (n == seen).all(): break
-    seen = n
+# The letters: the still logo. What is see-through in it is not a letter, also inside the R and the A.
+still = Image.open("logo-light.png").convert("RGBA")
+flat = Image.new("RGBA", still.size, (160, 12, 38, 255))
+flat.alpha_composite(still)
+src = np.asarray(flat.convert("RGB").resize((W * UP, 200 * UP), Image.LANCZOS), float)
 letters = np.zeros((H * UP, W * UP), bool)
-letters[: 200 * UP] = ~seen
+letters[: 200 * UP] = np.asarray(still.getchannel("A").resize((W * UP, 200 * UP), Image.LANCZOS)) > 127
 light = np.zeros((H * UP, W * UP))
 light[: 200 * UP] = src @ [0.5, 0.3, 0.2] / 255
 yy, xx = np.mgrid[0 : H * UP, 0 : W * UP] / UP

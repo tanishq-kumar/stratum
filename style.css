@@ -10,7 +10,7 @@
   --p-dither: url(dither.png); --p-blood: url(blood.png); --p-tube: url(tube.png); --p-tube-full: url(tube-full.png); --p-switch: url(switch.png); --p-knob: url(knob.png); --faded: grayscale(1) brightness(0.6);
   --gutter: clamp(16px, 4vw, 48px);
 }
-/* The same page on paper, with a still logo. */
+/* The same page on paper. */
 :root[data-theme="light"] {
   color-scheme: light;
   --ground: #f7f5f0; --panel: #eeebe3; --line: #cbc6bb; --dim: #5a564f; --faint: #6b675f; --soft: #3b3833; --ink: #000; --red: #c8102e; --hot: #c8102e;
@@ -33,7 +33,7 @@ a { color: var(--hot); text-decoration: none; @media (hover: hover) { &:hover { 
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 0 32px; padding-top: 40px; }
 #theme { padding: 6px; margin: -2px -6px 0 -6px; border: 0; background: none; @media (hover: hover) { &:hover i { translate: 0 -2px; } } }
 .brand { display: block; margin-left: -11px; & img { display: block; width: 400px; max-width: 100%; height: auto; } }
-:root:not([data-theme="light"]) .brand .still, [data-theme="light"] .brand .drip { display: none; }
+:root:not([data-theme="blood"]) .brand .drip, [data-theme="blood"] .brand .still { display: none; }
 nav { display: flex; gap: 24px; & a { color: var(--faint); padding: 4px 0; } @media (hover: hover) { & a:hover { color: var(--ink); } } & [aria-current] { color: var(--ink); } }
 
 .lead { max-width: 68ch; color: var(--text); line-height: 1.75; }

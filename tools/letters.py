@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 W, UP = 800, 2
 
@@ -23,10 +23,10 @@ def paint(ramp, tone):
 class Logo:
     def __init__(self, height):
         self.h = height
-        src = np.asarray(Image.open(Path(__file__).parent.parent / "logo-light.png").convert("RGB").resize((W * UP, 200 * UP), Image.LANCZOS), float)
-        parts, _ = label(np.abs(src - src[0, 0]).sum(-1) < 46)
+        # What is see-through in the logo is not a letter, also inside the R and the A.
+        shape = Image.open(Path(__file__).parent.parent / "logo-light.png").convert("RGBA").getchannel("A")
         self.letters = np.zeros((height * UP, W * UP), bool)
-        self.letters[: 200 * UP] = (parts != parts[0, 0])[: height * UP]
+        self.letters[: 200 * UP] = np.asarray(shape.resize((W * UP, 200 * UP), Image.LANCZOS))[: height * UP] > 127
         self.yy, self.xx = np.mgrid[0 : height * UP, 0 : W * UP] / UP
         self.deep = distance_transform_edt(self.letters) / UP
         gy, gx = np.gradient(gaussian_filter(np.minimum(self.deep, 5.0), 1.6), 1 / UP)
