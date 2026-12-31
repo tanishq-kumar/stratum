@@ -52,7 +52,7 @@ export interface ElkNode {
 
 export interface ElkConstructorOptions {
   defaultLayoutOptions?: Record<string, string | number>;
-  variant?: "size" | "fast";
+  variant?: "size" | "fast" | "layout";
 }
 
 export interface ElkLayoutArgs extends LayoutOptions {

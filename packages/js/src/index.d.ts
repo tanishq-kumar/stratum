@@ -19,7 +19,11 @@ export interface PositionedPort {
 }
 
 export interface StratumInitOptions {
-  variant?: "size" | "fast";
+  /**
+   * `"size"` is the default. `"fast"` is larger and faster. `"layout"` is the smallest: it has every layout,
+   * but not `routeEdges()` and `routeReactFlow()`.
+   */
+  variant?: "size" | "fast" | "layout";
   source?: string | URL | ArrayBuffer | Uint8Array | Response | WebAssembly.Module;
 }
 

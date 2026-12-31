@@ -8,6 +8,7 @@
  */
 
 import { initStratum, layout, layoutCompound } from "./index.mjs";
+import { parseVariant } from "./wasm.mjs";
 import { borderPath } from "./borders.mjs";
 import { parseDirection } from "./wasm.mjs";
 
@@ -332,7 +333,7 @@ export function elkLayout(graph, options = {}) {
 export class ELK {
   constructor(options = {}) {
     this._defaultLayoutOptions = options.defaultLayoutOptions ?? {};
-    this._variant = options.variant === "fast" ? "fast" : "size";
+    this._variant = parseVariant(options.variant);
   }
 
   async layout(graph, args = {}) {

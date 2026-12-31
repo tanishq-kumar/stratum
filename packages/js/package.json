@@ -19,7 +19,8 @@
       "import": "./src/dagre.mjs"
     },
     "./wasm/stratum.wasm": "./wasm/stratum.wasm",
-    "./wasm/stratum.fast.wasm": "./wasm/stratum.fast.wasm"
+    "./wasm/stratum.fast.wasm": "./wasm/stratum.fast.wasm",
+    "./wasm/stratum.layout.wasm": "./wasm/stratum.layout.wasm"
   },
   "files": [
     "src/",

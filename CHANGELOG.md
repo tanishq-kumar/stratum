@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `createGraph()` in JS: a graph in the memory of the engine. You write sizes and edges there and read the result there, so nothing is copied. A result stays until the next `layout()` of the same graph. Groups are not supported yet.
 - The C library has `stratum_place_layout_labels`, which places labels from the arrays of a layout.
 - New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Edges that would share a line run side by side, 8 px apart, or closer where there is less room. The C library has `stratum_route_fixed`. This adds 9.0 KiB to `stratum.wasm`, which is now 65.2 KiB gzipped, and 10.9 KiB to `stratum.fast.wasm`, now 85.7 KiB.
+- `initStratum({ variant: "layout" })` in JS loads the smallest WASM file, `stratum.layout.wasm`: 56.3 KiB gzipped instead of 65.2 KiB. It has every layout, but not `routeEdges()` and `routeReactFlow()`.
 
 ### Changed
 
