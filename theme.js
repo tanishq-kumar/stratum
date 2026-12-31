@@ -1,5 +1,5 @@
 // The look of the page. The choice is kept in this browser. Each page sets it before it is drawn, in its head.
-const THEMES = ["light", "dark", "blood", "rock", "ice", "loom"];
+const THEMES = ["light", "dark", "blood", "rock", "ice", "loom", "circuit"];
 const root = document.documentElement;
 const button = document.querySelector("#theme");
 const now = () => root.dataset.theme ?? "dark";

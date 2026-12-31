@@ -394,7 +394,12 @@ footer {
   --ground: #f3ecdc; --panel: #eae1cd; --line: #c9bda2; --dim: #5b5343; --faint: #6a614f; --soft: #3d372b; --ink: #15120b; --red: #2b3a8c; --hot: #2b3a8c; --text: #1f1b13; --off: #a3977e; --rule: #b8ab8e; --tint: #2b3a8c14; --str: #a03c0c; --on: #fbf6ea; --lit: #2a0d00; --box: #2f3d88; --grp: #26327a;
   --p-dither: url(themes/loom/dither.png); --p-blood: url(themes/loom/blood.png); --p-tube: url(themes/loom/tube.png); --p-tube-full: url(themes/loom/tube-full.png); --p-switch: url(themes/loom/switch.png); --p-knob: url(themes/loom/knob.png); --faded: grayscale(1) opacity(0.45);
 }
-:is([data-theme="rock"], [data-theme="ice"], [data-theme="loom"]) {
+:root[data-theme="circuit"] {
+  color-scheme: dark;
+  --ground: #06110c; --panel: #0b1a13; --line: #1f3d2e; --dim: #93b3a2; --faint: #7d9c8b; --soft: #bdd6c8; --ink: #f4fff8; --red: #35c47e; --hot: #6fe3a6; --text: #dff0e6; --off: #557566; --rule: #2c4f3d; --tint: #35c47e1f; --str: #e8c670; --on: #eef7f1; --lit: #1d1402; --box: #1d2722; --grp: #8fd9b2;
+  --p-dither: url(themes/circuit/dither.png); --p-blood: url(themes/circuit/blood.png); --p-tube: url(themes/circuit/tube.png); --p-tube-full: url(themes/circuit/tube-full.png); --p-switch: url(themes/circuit/switch.png); --p-knob: url(themes/circuit/knob.png); --faded: grayscale(1) opacity(0.45);
+}
+:is([data-theme="rock"], [data-theme="ice"], [data-theme="loom"], [data-theme="circuit"]) {
   & .icon { background-image: url(icons.png); }
   & .box { color: var(--on); font-weight: 700; @media (hover: hover) { &:is(button):hover:not(.stamped) { color: var(--on); } } &.near { color: var(--on); } &.stamped, &[aria-pressed="true"] { color: var(--lit) !important; } }
   & .group { color: var(--grp); font-weight: 700; }
@@ -407,9 +412,11 @@ footer {
 [data-theme="rock"] { & .mini, & [style*="mini.png"] { background-image: url(themes/rock/mini.png); } --logo: url(themes/rock/logo.png); & .icon { background-image: url(themes/rock/icons.png); } }
 [data-theme="ice"] { & .mini, & [style*="mini.png"] { background-image: url(themes/ice/mini.png); } --logo: url(themes/ice/logo.png); & .icon { background-image: url(themes/ice/icons.png); } }
 [data-theme="loom"] { & .mini, & [style*="mini.png"] { background-image: url(themes/loom/mini.png); } --logo: url(themes/loom/logo.png); & .icon { background-image: url(themes/loom/icons.png); } }
+[data-theme="circuit"] { & .mini, & [style*="mini.png"] { background-image: url(themes/circuit/mini.png); } --logo: url(themes/circuit/logo.png); & .icon { background-image: url(themes/circuit/icons.png); } }
 /* The menu of themes. Each has its own picture, in its own colors. */
 :is(#theme, #themes) i { display: block; flex: none; width: 20px; height: 20px; background: url(themes/icons.png); image-rendering: pixelated; }
 :is(#theme, #themes) .ice { background-position: -20px 0; } :is(#theme, #themes) .loom { background-position: -40px 0; }
+:is(#theme, #themes) .circuit { background-position: -120px 0; }
 :is(#theme, #themes) .light { background-position: -60px 0; } :is(#theme, #themes) .dark { background-position: -80px 0; } :is(#theme, #themes) .blood { background-position: -100px 0; }
 :is([data-theme="light"], [data-theme="loom"]) :is(#theme, #themes) .ice { filter: brightness(0.62) saturate(1.7); }
 #theme:has(+ :popover-open) { background: var(--panel); }
@@ -424,3 +431,5 @@ footer {
 [data-theme="ice"][data-theme] .brand { aspect-ratio: 800 / 250; margin-bottom: 6px; @media (prefers-reduced-motion: no-preference) { background-image: url(themes/ice/logo.webp); } }
 [data-theme="rock"][data-theme] .brand { @media (prefers-reduced-motion: no-preference) { background-image: url(themes/rock/logo.webp); } }
 [data-theme="loom"][data-theme] .brand { aspect-ratio: 800 / 250; margin-bottom: 6px; @media (prefers-reduced-motion: no-preference) { background-image: url(themes/loom/logo.webp); } }
+[data-theme="circuit"][data-theme] .brand { aspect-ratio: 800 / 250; margin-bottom: 6px; @media (prefers-reduced-motion: no-preference) { background-image: url(themes/circuit/logo.webp); } }
+[data-theme="circuit"] :is(.chips .key, .ghost) { box-shadow: inset 0 1px #5b6f64; }

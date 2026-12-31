@@ -199,7 +199,7 @@ export class Liquid {
     if (gl.isContextLost()) return;
     const material = MATERIALS[theme];
     if (material && !this.made[theme]) {
-      const [shapes, screen] = [program(gl, quad("16.0", "18.0"), SHAPES), program(gl, FULL, inks(material))];
+      const [shapes, screen] = [program(gl, quad("16.0", "18.0"), material.field?.(SHAPES) ?? SHAPES), program(gl, FULL, inks(material))];
       this.made[theme] = { shapes, screen, u: this.uniforms(shapes, "size", "time"), v: this.uniforms(screen, "size", "time", "ink") };
     }
     const made = this.made[theme];

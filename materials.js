@@ -49,6 +49,31 @@ export const MATERIALS = {
     tone = 0.30 + 0.26 * step(0.5, rib) * tone + 0.12 * (tone - 0.6);`,
     wire: `tone = tone * 0.72 + 0.20 * step(0.5, fract((q.x + q.y) / 5.0)) - 0.02;`,
   },
+  circuit: {
+    round: 0.10, inks: ["#04100a #0a2417 #0f3a25 #1a5a3b #2f8a5c #7fd9ab", "#070b09 #111815 #1d2722 #2c3932 #4b5c53 #8fa399", "#0a2417 #14492f #1f7a50 #33b277 #74e6ae #e2fff0", "#4a3208 #8a6312 #cf9a2a #f4c84f #ffe9a6 #fffdf0"].map(hex),
+    // Chips have pins and a dot at the first one. A signal is light and not a bulge.
+    field: (code) => code.replace("r *= 1.0 + a.y * 0.8 * exp(-w * w * 160.0);", "signal = min(a.y, 0.5) * exp(-w * w * 420.0);").replace("float d, r = l.x;", "float d, signal = 0.0, r = l.x;")
+      .replace("l.w > 0.5 && d < 0.0 ? 2.0 : 0.0);", "l.w > 0.5 && d < 0.0 ? 2.0 : d < 0.0 ? signal : 0.0);\n" + `
+  if (l.w > 0.5 && s.w > 7.0) {
+    vec2 c = p - s.xy; float room = s.z - 4.0, pins = max(floor(room / 4.5), 1.0);
+    float leg = abs(fract((c.x + room) / (2.0 * room) * pins) - 0.5);
+    if (d >= 0.0 && d < 3.4 && abs(c.x) < room && abs(c.y) > s.w && leg < 0.22) o.a = 0.9;
+    if (length(c - vec2(4.6 - s.z, s.w - 4.6)) < 1.5) o.a = 2.5;
+  }`),
+    ground: `
+  // Traces of the layer below: each tile joins the middle of its sides, so every line goes on in the next one.
+  float w = 26.0; vec2 cell = floor(q / w), i = fract(q / w) * w - w * 0.5;
+  float kind = hash(cell + 1.7), line;
+  if (kind < 0.42) { vec2 k = kind < 0.21 ? i : vec2(-i.x, i.y); line = abs(abs(k.x + k.y) - w * 0.5) * 0.707; }
+  else if (kind < 0.62) line = abs(i.y);
+  else if (kind < 0.80) line = abs(i.x);
+  else line = min(max(abs(i.x), -9.0), abs(i.y));
+  float tone = 0.20 + 0.03 * (noise(q * 0.02) - 0.5) + 0.015 * step(0.5, fract((q.x + q.y) / 4.0));
+  tone += 0.13 * step(line, 1.6);
+  float hole = length(i); if (kind > 0.90) tone = hole < 1.6 ? 0.04 : hole < 4.2 ? 0.46 : tone;`,
+    box: `tone = f.g > 0.5 ? tone : f.a > 2.2 ? 0.10 : tone * 0.62;`,
+    wire: `tone = 0.66 + 0.16 * lit + f.a * 1.1; if (f.a > 0.22) row = 2;`,
+  },
 };
 
 // The shapes of the blood theme, but a box says that it is one, and a pulse is smaller.
@@ -61,6 +86,8 @@ export const inks = ({ ground, box, wire }) => BLOOD_INKS.slice(0, BLOOD_INKS.in
   ${ground.includes("linen") ? "" : "tone *= 1.0 - 0.62 * clamp(f.b, 0.0, 1.0);"}
   int row = 0;
   if (f.a > 0.0 && f.a < 1.5) { tone = ${ground.includes("linen") ? "step(0.45, fract((q.x + q.y) / 9.0)) * step(0.2, f.a) > 0.5 ? 0.62 : tone; if (tone == 0.62) row = 2" : "f.a > 0.2 ? 0.50 : tone * 0.72"}; }
+  // The pins of a chip.
+  if (f.a > 0.8 && f.a < 1.5) { row = 3; tone = 0.52; }
   if (f.r > 0.0) {
     vec2 k = vec2(high(q + vec2(1, 0)) - high(q - vec2(1, 0)), high(q + vec2(0, 1)) - high(q - vec2(0, 1))) * 0.5;
     vec3 m = normalize(vec3(-k * 0.9, 1));
