@@ -1,4 +1,5 @@
 import { BLOOD_FIELD, BLOOD_INKS, POOL } from "./blood.js";
+import { MATERIALS, FIELD as SHAPES, inks } from "./materials.js";
 
 // Draws a graph in light and dark, then screens it into inks: grey for the graph, and blood for what matters.
 const GREY = [[10, 10, 10], [19, 18, 17], [52, 50, 48], [108, 104, 99], [180, 176, 168], [242, 240, 234]];
@@ -149,6 +150,8 @@ export class Liquid {
     this.bloodShapes = program(gl, quad("16.0", "18.0"), BLOOD_FIELD);
     this.bloodScreen = program(gl, FULL, BLOOD_INKS);
     this.screen = program(gl, FULL, INKS);
+    this.made = {};
+    this.uniforms = (p, ...names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     const at = (p, ...names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.u1 = at(this.shapes, "size", "time");
     this.u2 = at(this.screen, "size", "grey", "red", "flatred", "grid");
@@ -194,13 +197,19 @@ export class Liquid {
   draw(time, grid = 0, theme = "dark") {
     const gl = this.gl;
     if (gl.isContextLost()) return;
-    const blood = theme === "blood";
+    const material = MATERIALS[theme];
+    if (material && !this.made[theme]) {
+      const [shapes, screen] = [program(gl, quad("16.0", "18.0"), SHAPES), program(gl, FULL, inks(material))];
+      this.made[theme] = { shapes, screen, u: this.uniforms(shapes, "size", "time"), v: this.uniforms(screen, "size", "time", "ink") };
+    }
+    const made = this.made[theme];
+    const blood = theme === "blood" || Boolean(material);
     gl.viewport(0, 0, this.w, this.h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    const u = blood ? this.u3 : this.u1;
-    gl.useProgram(blood ? this.bloodShapes : this.shapes);
+    const u = made ? made.u : blood ? this.u3 : this.u1;
+    gl.useProgram(made ? made.shapes : blood ? this.bloodShapes : this.shapes);
     gl.uniform2f(u.size, this.w, this.h);
     gl.uniform1f(u.time, time);
     gl.enable(gl.BLEND);
@@ -209,10 +218,11 @@ export class Liquid {
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (blood) {
-      gl.useProgram(this.bloodScreen);
-      gl.uniform2f(this.u4.size, this.w, this.h);
-      gl.uniform1f(this.u4.time, time);
-      gl.uniform3fv(this.u4.ink, POOL.flat().map((v) => v / 255));
+      const v = made ? made.v : this.u4;
+      gl.useProgram(made ? made.screen : this.bloodScreen);
+      gl.uniform2f(v.size, this.w, this.h);
+      gl.uniform1f(v.time, time);
+      gl.uniform3fv(v.ink, (made ? material.inks.flat() : POOL).flat().map((v) => v / 255));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return;
     }

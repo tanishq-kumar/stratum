@@ -30,7 +30,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:creator" content="@tanishqlife">
 <meta name="theme-color" content="#0a0a0a">
-<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script>try { const t = localStorage.getItem("theme"); if (["light", "blood", "rock", "ice", "loom"].includes(t)) document.documentElement.dataset.theme = t; } catch {}</script>
 <script type="module" src="../theme.js"></script>
 <script type="module">import { drip } from "../logo.js"; import { fold } from "../install.js"; fold(); drip();</script>
 <link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>

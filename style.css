@@ -380,3 +380,39 @@ footer {
 @media (max-width: 430px) {
   .actions { gap: 4px 12px; & > * { gap: 5px; font-size: 13px; } }
 }
+
+:root[data-theme="rock"] {
+  color-scheme: dark;
+  --ground: #0d0a07; --panel: #17120c; --line: #3b3024; --dim: #aea08c; --faint: #94866f; --soft: #cfc2ad; --ink: #fff6e6; --red: #d9902f; --hot: #f2b04e; --text: #ece2d0; --off: #6f6350; --rule: #4f4232; --tint: #d9902f1f; --str: #b9c48c; --on: #1a1108; --lit: #1a1108; --box: #d3b586; --grp: #e0b878;
+  --p-dither: url(themes/rock/dither.png); --p-blood: url(themes/rock/blood.png); --p-tube: url(themes/rock/tube.png); --p-tube-full: url(themes/rock/tube-full.png); --p-switch: url(themes/rock/switch.png); --p-knob: url(themes/rock/knob.png); --faded: grayscale(1) opacity(0.45);
+}
+:root[data-theme="ice"] {
+  color-scheme: dark;
+  --ground: #060b12; --panel: #0c1520; --line: #22364a; --dim: #93a9bd; --faint: #7f96ab; --soft: #bcd0e0; --ink: #ffffff; --red: #4fb3e8; --hot: #8bd6ff; --text: #dfeaf3; --off: #5b6f82; --rule: #33495e; --tint: #4fb3e81f; --str: #e8d9a0; --on: #06202f; --lit: #06202f; --box: #bfe6f4; --grp: #a5dbef;
+  --p-dither: url(themes/ice/dither.png); --p-blood: url(themes/ice/blood.png); --p-tube: url(themes/ice/tube.png); --p-tube-full: url(themes/ice/tube-full.png); --p-switch: url(themes/ice/switch.png); --p-knob: url(themes/ice/knob.png); --faded: grayscale(1) opacity(0.45);
+}
+:root[data-theme="loom"] {
+  color-scheme: light;
+  --ground: #f3ecdc; --panel: #eae1cd; --line: #c9bda2; --dim: #5b5343; --faint: #6a614f; --soft: #3d372b; --ink: #15120b; --red: #2b3a8c; --hot: #2b3a8c; --text: #1f1b13; --off: #a3977e; --rule: #b8ab8e; --tint: #2b3a8c14; --str: #a03c0c; --on: #fbf6ea; --lit: #2a0d00; --box: #2f3d88; --grp: #26327a;
+  --p-dither: url(themes/loom/dither.png); --p-blood: url(themes/loom/blood.png); --p-tube: url(themes/loom/tube.png); --p-tube-full: url(themes/loom/tube-full.png); --p-switch: url(themes/loom/switch.png); --p-knob: url(themes/loom/knob.png); --faded: grayscale(1) opacity(0.45);
+}
+:is([data-theme="rock"], [data-theme="ice"], [data-theme="loom"]) {
+  & .icon { background-image: url(icons.png); }
+  & .box { color: var(--on); font-weight: 700; @media (hover: hover) { &:is(button):hover:not(.stamped) { color: var(--on); } } &.near { color: var(--on); } &.stamped, &[aria-pressed="true"] { color: var(--lit) !important; } }
+  & .group { color: var(--grp); font-weight: 700; }
+  & :is(.chips .key, .ghost) { border: 0; border-radius: 3px; background: var(--box); color: var(--on); font-weight: 700; }
+  & .pen { border: 1px solid var(--grp); background: none; color: var(--grp); &[aria-pressed="true"] { background: var(--red); color: var(--ground); } }
+  & #memory .near::after { padding: 0 4px; background: var(--ground); }
+  & .brand .drip, & .brand .still { display: none; }
+  & .brand { width: 400px; max-width: 100%; aspect-ratio: 4; background: var(--logo) 0 0 / 100% auto no-repeat; }
+}
+[data-theme="rock"] { & .mini, & [style*="mini.png"] { background-image: url(themes/rock/mini.png); } --logo: url(themes/rock/logo.png); & .icon { background-image: url(themes/rock/icons.png); } }
+[data-theme="ice"] { & .mini, & [style*="mini.png"] { background-image: url(themes/ice/mini.png); } --logo: url(themes/ice/logo.png); & .icon { background-image: url(themes/ice/icons.png); } }
+[data-theme="loom"] { & .mini, & [style*="mini.png"] { background-image: url(themes/loom/mini.png); } --logo: url(themes/loom/logo.png); & .icon { background-image: url(themes/loom/icons.png); } }
+/* The button shows the theme that comes next, in the colors of that theme. */
+[data-theme="blood"] #theme i { background: url(themes/icons.png) 0 0; }
+[data-theme="rock"] #theme i { background: url(themes/icons.png) -20px 0; }
+[data-theme="ice"] #theme i { background: url(themes/icons.png) -40px 0; }
+[data-theme="loom"] #theme i { background-position: -140px 0; }
+/* Crystals grow out of the letters once. */
+[data-theme="ice"][data-theme] .brand { aspect-ratio: 800 / 250; margin-bottom: 6px; @media (prefers-reduced-motion: no-preference) { background-image: url(themes/ice/logo.webp); } }

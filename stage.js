@@ -2,6 +2,7 @@ import { byId, edgePath, parents } from "./geometry.js";
 import { FLOATS, Liquid } from "./liquid.js";
 
 const STEPS = 36;
+import { MATERIALS } from "./materials.js";
 const theme = () => document.documentElement.dataset.theme ?? "dark";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2);
@@ -410,10 +411,11 @@ export class Stage {
     };
     const near = !next.big || k > 0.4;
     // In the blood theme boxes are drops, wires are streams, and lit wires run over the boxes.
-    const blood = theme() === "blood";
+    const round = MATERIALS[theme()]?.round ?? 0.86;
+    const blood = theme() === "blood" || theme() in MATERIALS;
     const drop = (cx, cy, hw, hh, heat, ring) => {
-      put(cx, cy, hw, hh, Math.max(hh * 0.86, 0.8), heat, near ? 3 : 0, 1, 0, 0);
-      if (ring) put(cx, cy, hw + 7 * k, hh + 7 * k, hh, 0, 0, 2, 0, 0);
+      put(cx, cy, hw, hh, Math.max(hh * round, 0.8), heat, near ? 3 : 0, 1, 0, 0);
+      if (ring) put(cx, cy, hw + 7 * k, hh + 7 * k, round < 0.8 ? 5 * k : hh, 0, 0, 2, 0, 0);
     };
     const over = (heat) => (blood && heat > 0.5 ? 24 * k : 0);
     // An arrow head at the end of a wire.

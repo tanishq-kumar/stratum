@@ -30,7 +30,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:creator" content="@tanishqlife">
 <meta name="theme-color" content="#0a0a0a">
-<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "blood") document.documentElement.dataset.theme = t; } catch {}</script>
+<script>try { const t = localStorage.getItem("theme"); if (["light", "blood", "rock", "ice", "loom"].includes(t)) document.documentElement.dataset.theme = t; } catch {}</script>
 <script type="module" src="../theme.js"></script>
 <link rel="preload" href="../fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
@@ -53,7 +53,7 @@
     <p class="where">other languages</p>
     <h1>From Blood</h1>
     <p class="lead">the engine itself, without anything in between. this is the language that Stratum is written in.</p>
-    <p class="try">31 boxes, laid out five times with more and more space. <span>click a red word in the code.</span></p>
+    <p class="try">31 boxes, laid out five times with more and more space. <span>click a colored word in the code.</span></p>
     
     <div class="demo">
     <div class="stage" id="lab"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="The graph of this page"></div><div class="notes" aria-hidden="true"></div><img id="picture" alt="The picture that the code made" hidden></div>
