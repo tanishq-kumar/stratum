@@ -16,6 +16,14 @@ const SAMPLES = {
   shop: "browser -> api: https\napi -> auth -> redis\napi -> orders -> postgres\norders -> queue -> worker\nworker -> email: receipt\nworker -> worker: retry\nworker -> postgres\nservices: api, auth, orders, worker\ndata: postgres, redis, queue\ncloud: services, data",
   ticket: "new -> in work: pick up\nin work -> testing: try it\ntesting -> in work: still broken\ntesting -> solved: works\nsolved -> new: it is back\nin work -> in work: retry",
 };
+// Themes that have an example of their own: the name of its tab, and the graph.
+const THEMED = {
+  blood: ["blood flow", "lungs -> left heart: oxygen\nleft heart -> arteries\narteries -> brain -> veins\narteries -> gut -> liver -> veins\narteries -> liver\narteries -> kidneys -> veins\narteries -> muscles -> veins\nveins -> right heart\nright heart -> lungs: low oxygen"],
+  rock: ["rock cycle", "magma -> igneous: cools\nigneous -> sediment: wears down\nsediment -> sedimentary: packs\nsedimentary -> metamorphic: heat\nmetamorphic -> magma: melts\nigneous -> metamorphic: heat\nmetamorphic -> sediment: wears down"],
+  ice: ["ice core", "snow -> firn: packs\nfirn -> ice: seals\nice -> core: drill\ncore -> bubbles -> old air\ncore -> isotopes -> warmth\ncore -> ash -> eruptions\ncore -> layers -> age\nold air -> climate\nwarmth -> climate\neruptions -> climate\nage -> climate\nlab: bubbles, isotopes, ash, layers"],
+  loom: ["shirt", "cotton -> yarn: spin\nyarn -> warp -> loom\nyarn -> dye -> weft -> loom\nloom -> cloth: weave\ncloth -> cut -> sew -> shirt\nyarn -> sew: thread\nmill: dye, warp, weft, loom"],
+  circuit: ["adder", "a -> xor 1\nb -> xor 1\na -> and 1\nb -> and 1\nxor 1 -> xor 2\ncarry in -> xor 2\nxor 1 -> and 2\ncarry in -> and 2\nxor 2 -> sum\nand 1 -> or\nand 2 -> or\nor -> carry out"],
+};
 
 /** 10,000 nodes in layers of changing width. Every seed gives another graph. */
 function tenThousand(seed) {
@@ -168,6 +176,10 @@ export function playground(narrow, OPTIONS, onchange) {
   const { root } = stage;
   const text = $("#graph");
   const message = $("#own-status");
+  const last = $("[data-sample='10k']").parentElement;
+  const own = last.cloneNode(true); // the tab of the theme. it is on the page only when the theme has an example
+  own.firstElementChild.dataset.sample = "theme";
+  last.before(own);
   const samples = document.querySelectorAll("[data-sample]");
   const chips = document.querySelectorAll("[data-chip]");
   const port = $("#port");
@@ -918,6 +930,15 @@ export function playground(narrow, OPTIONS, onchange) {
     clearTimeout(wait);
     wait = setTimeout(update, 250);
   });
+  /** Puts the tab of the theme in place. A graph that somebody changed stays, and so do the 10,000 nodes. */
+  function dress() {
+    const mine = THEMED[document.documentElement.dataset.theme];
+    const now = [...samples].find((s) => s.checked);
+    if (mine) { own.lastChild.data = mine[0]; SAMPLES.theme = mine[1]; last.before(own); } else own.remove();
+    if (!now || now.dataset.sample === "10k") return false;
+    (mine ? own.firstElementChild : now === own.firstElementChild ? samples[0] : now).checked = true;
+    return true;
+  }
   const sample = (name) => { text.value = SAMPLES[name]; picked = null; show(read(text.value)); };
   for (const b of samples) {
     b.addEventListener("change", () => {
@@ -957,6 +978,15 @@ export function playground(narrow, OPTIONS, onchange) {
       return true;
     } catch { message.textContent = "this link has no graph that can be read."; return false; }
   }
+  dress();
+  addEventListener("theme", () => {
+    const now = [...samples].find((s) => s.checked);
+    if (!dress()) return;
+    const next = [...samples].find((s) => s.checked);
+    if (next === now && next !== own.firstElementChild) return;
+    clearTimeout(wait);
+    sample(next.dataset.sample);
+  });
   if (!knobs.length || !unpack()) sample([...samples].find((s) => s.checked).dataset.sample);
   if (knobs.length) addEventListener("hashchange", unpack);
   return { pack, asked: () => (graph && !shown.byHand ? asked : graph ? null : undefined) };
