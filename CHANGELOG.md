@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `layout()` and `reactFlow()` in JS, and `layout()` and `layout_compound()` in Python, do less work to convert your data. In Python and Blood, labels go into the engine once. Positions do not change.
+- `layout()` and `reactFlow()` in JS, and `layout()` and `layout_compound()` in Python, do less work to convert your data. In Python and Blood, labels go into the engine once. For 1,000 nodes with labels, the time outside the engine goes down by about a third in JS and 39% in Python. Without labels, `layout()` changes little. Positions do not change.
 - The label of an edge into or out of a group stays on its line where it can: outside the group if it fits there, or else inside, below the title. Before, it could end up away from its line. Only labels of such edges move. This adds 1.4 KiB to `stratum.wasm` and 1.7 KiB to `stratum.fast.wasm`.
 
 ## [0.2.4] - 2026-12-30

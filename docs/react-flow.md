@@ -190,7 +190,21 @@ function drawOnce(edge) {
 - **Groups**: edges go around groups, and into them only for their own nodes. Give groups a size with `style`, or let React Flow measure them.
 - **Ports** need `side` and `offset`, as `reactFlow()` returns them. Without ports, an edge starts and ends at the side that fits best. With `flowOnly: true` it only uses the sides that fit `direction`.
 - **Edges close together**: edges that would share a line run side by side, 8 px apart, or closer where there is less room. Edges from the same point stay together until they split. While someone drags a node, only edges with a new path change their place.
-- **What it does not do**: in very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer, so there it can be better to call it only when the drag ends.
+- **What it does not do**: in very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with many nodes on top of each other take longer.
+
+### How fast it is
+
+Time of one `routeReactFlow()` call for each step of dragging one node, with `stratum.wasm`:
+
+| Nodes | Median | 95% are under | Slowest | When the drag ends |
+|---:|---:|---:|---:|---:|
+| 100 | 0.29 ms | 0.71 ms | 2.7 ms | 2.0 ms |
+| 300 | 0.59 ms | 0.96 ms | 7.5 ms | 6.8 ms |
+| 1,000 | 1.5 ms | 2.5 ms | 9.5 ms | 34 ms |
+
+A frame at 60 fps has 16.7 ms, and React Flow needs a part of it to draw. The first call, without `previous`, finds all paths: that takes 19 ms for 300 nodes and 117 ms for 1,000.
+
+These are random graphs with 1.4 edges per node, without labels, groups or ports. Each number is the median of 5 rounds, and "slowest" is the slowest step of all rounds. Node 26 on an Intel i5-11300H.
 
 ## Laying out again
 
