@@ -1,4 +1,4 @@
-"""Draws themes/icons.png: rock, ice and loom, 20 pixels each, for the button that changes the theme.
+"""Draws themes/icons.png: rock, ice, loom, light, dark and blood, 20 pixels each, for the menu of themes.
 
     uv run --with pillow python tools/theme-icons.py
 """
@@ -71,9 +71,10 @@ def loom():
     return out
 
 
-sheet = Image.new("RGBA", (60, 20))
+sheet = Image.new("RGBA", (120, 20))
 for i, art in enumerate((ROCK, ICE, None)):
     dots = loom() if art is None else {(x, y): c for y, row in enumerate(art.strip().split("\n")) for x, c in enumerate(row) if c != "."}
     for (x, y), c in dots.items():
         sheet.putpixel((20 * i + x, y), (*(int(INK[c][k : k + 2], 16) for k in (1, 3, 5)), 255))
+sheet.paste(Image.open("icons.png").convert("RGBA").crop((140, 0, 200, 20)), (60, 0))
 sheet.save("themes/icons.png")

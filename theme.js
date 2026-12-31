@@ -1,16 +1,35 @@
-// Light, dark or blood. The choice is kept in this browser. Each page sets it before it is drawn, in its head.
-const NEXT = { light: "dark", dark: "blood", blood: "rock", rock: "ice", ice: "loom", loom: "light" };
+// The look of the page. The choice is kept in this browser. Each page sets it before it is drawn, in its head.
+const THEMES = ["light", "dark", "blood", "rock", "ice", "loom"];
 const root = document.documentElement;
 const button = document.querySelector("#theme");
 const now = () => root.dataset.theme ?? "dark";
+
+const menu = document.createElement("fieldset");
+menu.id = "themes";
+menu.innerHTML = `<legend class="unseen">theme</legend>${THEMES.map((name) => `<label><input type="radio" name="theme" value="${name}"><i class="${name}"></i>${name}</label>`).join("")}`;
+
 const label = () => {
-  button.title = button.ariaLabel = `switch to the ${NEXT[now()]} theme`;
-  document.querySelector("[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--ground");
+  button.title = button.ariaLabel = `theme: ${now()}`;
+  button.firstElementChild.className = `icon ${now()}`;
+  menu.querySelector(`[value=${now()}]`).checked = true;
+  document.querySelector("[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--ground").trim();
 };
-button.addEventListener("click", () => {
-  root.dataset.theme = NEXT[now()];
-  try { localStorage.setItem("theme", root.dataset.theme); } catch { /* it still works for this visit */ }
+const wear = (name) => {
+  root.dataset.theme = name;
+  try { localStorage.setItem("theme", name); } catch { /* it still works for this visit */ }
   label();
   dispatchEvent(new Event("theme"));
-});
+};
+
+if ("popover" in HTMLElement.prototype) {
+  menu.popover = "auto";
+  button.after(menu);
+  button.popoverTargetElement = menu;
+  // It stays open, so that people can look at a few.
+  menu.addEventListener("change", (e) => wear(e.target.value));
+  // From the keyboard, the arrow keys work right away.
+  let typed = false;
+  button.addEventListener("click", (e) => { typed = e.detail === 0; });
+  menu.addEventListener("toggle", (e) => { if (typed && e.newState === "open") menu.querySelector(":checked").focus(); });
+} else button.addEventListener("click", () => wear(THEMES[(THEMES.indexOf(now()) + 1) % THEMES.length]));
 label();

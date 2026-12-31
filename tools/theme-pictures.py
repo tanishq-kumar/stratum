@@ -1,4 +1,4 @@
-"""Draws the small pictures and logos of the rock, ice and loom themes from those of the blood one.
+"""Draws the small pictures of the rock, ice and loom themes from those of the blood one.
 
     uv run --with pillow python tools/theme-pictures.py
 """
@@ -24,7 +24,7 @@ def where(p):
 import functools; where=functools.lru_cache(None)(where)
 for t,v in T.items():
     d=pathlib.Path('themes')/t; d.mkdir(parents=True,exist_ok=True); cs=[h(c) for c in R[t].split()]; light=v['scheme']=='light'
-    for name in('dither','blood','tube','tube-full','switch','knob','icons','mini','logo'):
+    for name in('dither','blood','tube','tube-full','switch','knob','icons','mini'):
         if name=='logo' and t=='ice': continue  # tools/ice.py draws it
         src=f'{name}-light.png' if light and pathlib.Path(f'{name}-light.png').exists() else f'{name}.png'
         if name=='logo': src='logo.png' if t=='ice' else 'logo-light.png'

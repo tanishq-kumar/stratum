@@ -31,9 +31,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 a { color: var(--hot); text-decoration: none; @media (hover: hover) { &:hover { color: var(--ink); } } }
 
 header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 0 32px; padding-top: 40px; }
-#theme { padding: 6px; margin: -2px -6px 0 -6px; border: 0; background: none; & i { display: block; background-position: -180px 0; } @media (hover: hover) { &:hover i { translate: 0 -2px; } } }
-[data-theme="blood"] #theme i { background-position: -140px 0; }
-[data-theme="light"] #theme i { background-position: -160px 0; }
+#theme { padding: 6px; margin: -2px -6px 0 -6px; border: 0; background: none; @media (hover: hover) { &:hover i { translate: 0 -2px; } } }
 .brand { display: block; margin-left: -11px; & img { display: block; width: 400px; max-width: 100%; height: auto; } }
 :root:not([data-theme="light"]) .brand .still, [data-theme="light"] .brand .drip { display: none; }
 nav { display: flex; gap: 24px; & a { color: var(--faint); padding: 4px 0; } @media (hover: hover) { & a:hover { color: var(--ink); } } & [aria-current] { color: var(--ink); } }
@@ -409,10 +407,20 @@ footer {
 [data-theme="rock"] { & .mini, & [style*="mini.png"] { background-image: url(themes/rock/mini.png); } --logo: url(themes/rock/logo.png); & .icon { background-image: url(themes/rock/icons.png); } }
 [data-theme="ice"] { & .mini, & [style*="mini.png"] { background-image: url(themes/ice/mini.png); } --logo: url(themes/ice/logo.png); & .icon { background-image: url(themes/ice/icons.png); } }
 [data-theme="loom"] { & .mini, & [style*="mini.png"] { background-image: url(themes/loom/mini.png); } --logo: url(themes/loom/logo.png); & .icon { background-image: url(themes/loom/icons.png); } }
-/* The button shows the theme that comes next, in the colors of that theme. */
-[data-theme="blood"] #theme i { background: url(themes/icons.png) 0 0; }
-[data-theme="rock"] #theme i { background: url(themes/icons.png) -20px 0; }
-[data-theme="ice"] #theme i { background: url(themes/icons.png) -40px 0; }
-[data-theme="loom"] #theme i { background-position: -140px 0; }
-/* Crystals grow out of the letters once. */
+/* The menu of themes. Each has its own picture, in its own colors. */
+:is(#theme, #themes) i { display: block; flex: none; width: 20px; height: 20px; background: url(themes/icons.png); image-rendering: pixelated; }
+:is(#theme, #themes) .ice { background-position: -20px 0; } :is(#theme, #themes) .loom { background-position: -40px 0; }
+:is(#theme, #themes) .light { background-position: -60px 0; } :is(#theme, #themes) .dark { background-position: -80px 0; } :is(#theme, #themes) .blood { background-position: -100px 0; }
+:is([data-theme="light"], [data-theme="loom"]) :is(#theme, #themes) .ice { filter: brightness(0.62) saturate(1.7); }
+#theme:has(+ :popover-open) { background: var(--panel); }
+#themes {
+  /* Below the button. Browsers without anchors get the same corner from the size of the page. */
+  position: absolute; inset: 74px max(var(--gutter), 50vw - 640px) auto auto; min-width: 148px; padding: 6px; border: 1px solid var(--line); border-radius: 2px; background: var(--panel); color: var(--soft);
+  @supports (position-area: block-end) { position: fixed; inset: auto; margin: 6px 0 0; position-area: block-end span-inline-start; position-try-fallbacks: flip-inline; }
+  & label { position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 14px 0 10px; cursor: pointer; @media (hover: hover) { &:hover { color: var(--ink); } } &:has(:checked) { color: var(--ink); background: var(--tint); box-shadow: inset 2px 0 var(--red); } &:has(:focus-visible) { outline: 1px solid var(--ink); outline-offset: -1px; } }
+  & input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+}
+/* The logos come alive once: crystals grow, ore lights up, threads come loose. */
 [data-theme="ice"][data-theme] .brand { aspect-ratio: 800 / 250; margin-bottom: 6px; @media (prefers-reduced-motion: no-preference) { background-image: url(themes/ice/logo.webp); } }
+[data-theme="rock"][data-theme] .brand { @media (prefers-reduced-motion: no-preference) { background-image: url(themes/rock/logo.webp); } }
+[data-theme="loom"][data-theme] .brand { aspect-ratio: 800 / 250; margin-bottom: 6px; @media (prefers-reduced-motion: no-preference) { background-image: url(themes/loom/logo.webp); } }
