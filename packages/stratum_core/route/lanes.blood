@@ -21,7 +21,6 @@ const LANE_TOUCH: f64 = 1e-6
 // How often all edges look for a better place.
 const LANE_ROUNDS: u64 = 3
 
-@inline(never)
 @overflow(wrap)
 priv fn same_point(ws: FixedScratch, a: u64, b: u64) -> bool {
     ws.path[a] == ws.found[b] && ws.path[a + 1u64] == ws.found[b + 1u64]
@@ -29,7 +28,6 @@ priv fn same_point(ws: FixedScratch, a: u64, b: u64) -> bool {
 
 // True if part `k` of the path and the one at `at` of another edge, whose path goes from `first` to `last`, are
 // the same number of turns away from a common end, and leave from the same point.
-@inline(never)
 @overflow(wrap)
 priv fn same_trunk(ws: FixedScratch, k: u64, at: u64, first: u64, last: u64) -> bool {
     let end = ws.path.len() - 2u64
@@ -46,14 +44,12 @@ priv fn same_trunk(ws: FixedScratch, k: u64, at: u64, first: u64, last: u64) -> 
 }
 
 // How much two ranges have in common.
-@inline(never)
 priv fn shared_length(a: f64, b: f64, c: f64, d: f64) -> f64 {
     low(high(a, b), high(c, d)) - high(low(a, b), low(c, d))
 }
 
 // What the place of part `i` of the path costs, together with the parts before and after it, which get longer
 // or shorter with it. Looks at the parts of other edges in `lanes`, until it costs `most`.
-@inline(never)
 @overflow(wrap)
 priv fn lane_cost(ws: FixedScratch, i: u64, cross_cost: f64, most: f64) -> f64 {
     let total: f64 = 0.0
@@ -83,7 +79,6 @@ priv fn lane_cost(ws: FixedScratch, i: u64, cross_cost: f64, most: f64) -> f64 {
     total
 }
 
-@inline(never)
 @overflow(wrap)
 priv fn set_lane(mut ws: FixedScratch, at: u64, value: f64) {
     ws.path[at] = value
@@ -229,8 +224,8 @@ priv fn find_close_by(mut ws: FixedScratch, e: u64, m: u64) -> bool {
 priv fn spread_paths(mut ws: FixedScratch, edges: [u32], gap: f64, since: u64, lens: [u32]) {
     ws.share = 1.0
     let m = lens.len()
-    fill_zero(mut ws.turns, 2u64 * m)
-    fill_all(mut ws.areas, 4u64 * m, FIXED_NEVER)
+    reset_fill_u32(mut ws.turns, 2u64 * m, 0u32)
+    reset_fill_f64(mut ws.areas, 4u64 * m, FIXED_NEVER)
     let f: u64 = 0u64
     while f < m {
         ws.areas[4u64 * f + 2u64] = -FIXED_NEVER
