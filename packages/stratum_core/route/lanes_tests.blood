@@ -64,6 +64,32 @@ test "lanes: in a narrow gap, edges come closer to each other but not to a node"
     for i in split + 1..all { assert nodes_on_line(nodes, out, 12 + i) == 0 }
 }
 
+test "lanes: after a move, only edges next to a new path look for a better place" {
+    // Edges 0 and 1 share a line, and far away edges 2 and 3 do too.
+    let ws = fixed_scratch_new()
+    let nodes: Vec<f64> = []
+    for far in [0.0f64, 2000.0] {
+        for place in [[0.0f64, 0.0], [200.0, 200.0], [0.0, 100.0], [200.0, 300.0]] {
+            for value in [place[0] + far, place[1], 40.0, 40.0] { nodes.push(value) }
+        }
+    }
+    let edges = [0u32, 1, 2, 3, 4, 5, 6, 7]
+    let lens = [0u32, 0, 0, 0]
+    let out = Vec.filled(100, 0.0f64)
+    assert route_fixed(mut ws, nodes, edges, [], [], [], 0u32, true, 10.0, 0u64, false, mut lens, mut out) == 64
+    assert lens == [4u32, 4, 4, 4]
+    // Put edge 3 on top of edge 2, and edge 1 to where edge 0 goes next.
+    out[58] = out[50]
+    out[60] = out[50]
+    out[42] = 120.0
+    out[44] = 120.0
+    let before = out.clone()
+    nodes[5] = 210.0
+    assert route_fixed(mut ws, nodes, edges, [], [], [], 0u32, true, 10.0, 64u64, false, mut lens, mut out) == 64
+    assert on_top(out[32..48], [0u64, 4], [4u64, 8]) == 0.0
+    assert out[48..64] == before[48..64]
+}
+
 test "property: lanes cross no node, keep both ends in place, and stay when nothing moves" (seed: u64, mut random: std.Tape) {
     let nodes = scattered_nodes(15, mut random)
     let edges = random_edges(15, 12, mut random)
