@@ -44,8 +44,26 @@ pub struct LabelScratch {
     pub frames: Vec<f64>
     // For each group the highest place of its nodes, once a label needs it.
     pub tops: Vec<f64>
+    // For each label the next one whose room starts at about the same place, plus one.
+    pub room_next: Vec<u32>
     // False if their inside is in the way too.
     pub inside: bool
+    pub near: NearBoxes
+}
+
+// Finds the boxes that share a range of x or y with a label, without looking at all of them. Box i is node i,
+// and after the nodes come the labels that have a place. Each axis is cut into steps of the same size, and every
+// box is in the list of the step where it starts. The last list has the boxes that are much longer than others.
+pub struct NearBoxes {
+    nodes: u64
+    steps: u64
+    // For each axis: where the first step starts, its size, and the longest box that is not in the last list.
+    start: [f64; 2]
+    step: [f64; 2]
+    longest: [f64; 2]
+    // First the lists of x, then those of y: the first box of each, and for each box the next one, plus one.
+    first: Vec<u32>
+    next: Vec<u32>
 }
 
 pub fn label_scratch_new() -> LabelScratch {
@@ -58,8 +76,69 @@ pub fn label_scratch_new() -> LabelScratch {
         around: Vec.new<u8>(),
         frames: Vec.new<f64>(),
         tops: Vec.new<f64>(),
+        room_next: Vec.new<u32>(),
         inside: true,
+        near: NearBoxes {
+            nodes: 0, steps: 0, start: [0.0, 0.0], step: [0.0, 0.0], longest: [0.0, 0.0],
+            first: Vec.new<u32>(), next: Vec.new<u32>(),
+        },
     }
+}
+
+// The step of a place. All places before the first step are in it, and all behind the last one in that.
+priv fn step_of(near: NearBoxes, axis: u64, place: f64) -> u64 {
+    std.num.min(((place - near.start[axis]) / near.step[axis]).to_u64(), near.steps - 1)
+}
+
+// Adds box `id`, with its values from number `at` of `boxes` on, or takes it out again.
+priv fn list_box(mut near: NearBoxes, id: u64, boxes: [f64], at: u64, add: bool) {
+    for axis in 0..2 {
+        let list = if boxes[at + axis + 2] <= near.longest[axis] { step_of(near, axis, boxes[at + axis]) } else { near.steps }
+        list = axis * (near.steps + 1) + list
+        let own = 2 * id + axis
+        if add {
+            near.next[own] = near.first[list]
+            near.first[list] = id.to_u32() + 1
+            continue
+        }
+        let after = near.next[own]
+        if near.first[list] == id.to_u32() + 1 {
+            near.first[list] = after
+            continue
+        }
+        let k = near.first[list].to_u64()
+        while k > 0 {
+            let other = 2 * (k - 1) + axis
+            k = near.next[other].to_u64()
+            if k == id + 1 { near.next[other] = after }
+        }
+    }
+}
+
+// Starts with all nodes, and room for `labels` labels.
+priv fn list_nodes(mut near: NearBoxes, nodes: [f64], labels: u64) {
+    let n = nodes.len() / 4
+    near.nodes = n
+    let most = std.num.max(n + labels, 1)
+    near.steps = most
+    for axis in 0..2 {
+        let from = std.f64.INFINITY
+        let to = -std.f64.INFINITY
+        let sum = 0.0
+        for i in 0..n {
+            from = low(from, nodes[4 * i + axis])
+            to = high(to, nodes[4 * i + axis])
+            sum = sum + nodes[4 * i + axis + 2]
+        }
+        // Steps are at least as long as most boxes, so that a label only has to look at a few.
+        let mean = sum / n.to_f64() + 1.0
+        near.start[axis] = from
+        near.longest[axis] = 4.0 * mean
+        near.step[axis] = high((to - from) / most.to_f64(), mean)
+    }
+    reset_fill_u32(mut near.first, 2 * (most + 1), 0)
+    reset_fill_u32(mut near.next, 2 * (n + labels), 0)
+    for i in 0..n { list_box(mut near, i, nodes, 4 * i, true) }
 }
 
 // The point halfway along the part of a line that is between `from` and `to` on the flow axis, or none if
@@ -105,20 +184,34 @@ priv fn line_middle(points: [f64], first: u64, last: u64, from: f64, to: f64, fl
     .Some(end)
 }
 
-// Adds the ranges along `axis` where a label of this size cannot be, because a box is there. `at` is its
-// place on both axes. Each box starts with x, y, width and height, and has `stride` values.
-priv fn block_ranges(mut ls: LabelScratch, boxes: [f64], stride: u64, skip: bool, axis: u64, at: [f64; 2], size: [f64; 2]) {
+// Adds the ranges along `axis` where a label of this size cannot be, because a node or another label is there.
+// `at` is its place on both axes.
+priv fn block_ranges(mut ls: LabelScratch, nodes: [f64], placed: [f64], axis: u64, at: [f64; 2], size: [f64; 2]) {
     let other = 1 - axis
     let from = at[other]
     let to = at[other] + size[other] + LABEL_MARGIN
-    for i in 0..boxes.len() / stride {
-        let b = stride * i
-        // Most boxes are not on the way, so nothing else is read of them.
-        let near = boxes[b + other]
-        if !(from < near + boxes[b + other + 2] + LABEL_MARGIN && to > near) { continue }
-        if skip && ls.around[i] == 3 { continue }
-        ls.lo.push(boxes[b + axis] - size[axis] - LABEL_MARGIN)
-        ls.hi.push(boxes[b + axis] + boxes[b + axis + 2] + LABEL_MARGIN)
+    let lists = other * (ls.near.steps + 1)
+    // One more pixel, because of rounding.
+    let list = lists + step_of(ls.near, other, from - ls.near.longest[other] - LABEL_MARGIN - 1.0)
+    let last = lists + step_of(ls.near, other, to)
+    while true {
+        let k = ls.near.first[list].to_u64()
+        while k > 0 {
+            let i = k - 1
+            k = ls.near.next[2 * i + other].to_u64()
+            let label = i >= ls.near.nodes
+            let boxes = if label { placed } else { nodes }
+            let b = if label { 6 * (i - ls.near.nodes) } else { 4 * i }
+            // Without nodes, only labels are in the way.
+            if b >= boxes.len() { continue }
+            let near = boxes[b + other]
+            if !(from < near + boxes[b + other + 2] + LABEL_MARGIN && to > near) { continue }
+            if !label && ls.around.len() > 0 && ls.around[i] == 3 { continue }
+            ls.lo.push(boxes[b + axis] - size[axis] - LABEL_MARGIN)
+            ls.hi.push(boxes[b + axis] + boxes[b + axis + 2] + LABEL_MARGIN)
+        }
+        if list == lists + ls.near.steps { break }
+        list = if list < last { list + 1 } else { lists + ls.near.steps }
     }
 }
 
@@ -149,8 +242,7 @@ priv fn nearest_free(mut ls: LabelScratch, nodes: [f64], placed: [f64], axis: u6
     let start = at[axis]
     ls.lo.clear()
     ls.hi.clear()
-    block_ranges(mut ls, nodes, 4, ls.around.len() > 0, axis, at, size)
-    block_ranges(mut ls, placed, 6, false, axis, at, size)
+    block_ranges(mut ls, nodes, placed, axis, at, size)
     block_frames(mut ls, axis, at, size)
     ls.lo.push(-std.f64.INFINITY)
     ls.hi.push(least)
@@ -246,6 +338,7 @@ priv fn put_label(mut ls: LabelScratch, nodes: [f64], labels: [f64], i: u64, flo
         out[6 * i + a + 2] = size[a]
         out[6 * i + a + 4] = center[a]
     }
+    list_box(mut ls.near, ls.near.nodes + i, out, 6 * i, true)
 }
 
 // Puts the middle of label `i` in `out` at the free place on its line that is closest to `middle`.
@@ -319,17 +412,27 @@ priv fn put_on_line(mut ls: LabelScratch, nodes: [f64], parents: [i32], labels: 
         }
     }
     ls.frames.clear()
-    for g in 0..parents.len() {
-        if ls.around[g] == 0 || ls.around[g] == 3 || g == a.to_u64() || g == b.to_u64() { continue }
-        ls.around[g] = 3
-        for v in 0..4 { ls.frames.push(nodes[4 * g + v]) }
-        ls.frames.push(ls.tops[g])
+    for end in [a, b] {
+        let p = end.to_i32()
+        // Groups around both ends are marked with 3 already, and all groups around them too.
+        while p >= 0 && ls.around[p.to_u64()] != 3 {
+            let g = p.to_u64()
+            p = parents[g]
+            if g == a.to_u64() || g == b.to_u64() {
+                if g != end.to_u64() { break }
+                continue
+            }
+            ls.around[g] = 3
+            for v in 0..4 { ls.frames.push(nodes[4 * g + v]) }
+            ls.frames.push(ls.tops[g])
+        }
     }
     if ls.frames.len() == 0 { return }
 
     let old = [0.0f64; 6]
     for v in 0..6 { old[v] = out[6 * i + v] }
     // Without a place, it is not in its own way.
+    list_box(mut ls.near, ls.near.nodes + i, out, 6 * i, false)
     out[6 * i] = std.f64.NAN
     out[6 * i + 1] = std.f64.NAN
     out[6 * i + 4] = middle[0]
@@ -354,7 +457,9 @@ priv fn put_on_line(mut ls: LabelScratch, nodes: [f64], parents: [i32], labels: 
             touches = touches && low(p, q) <= old[v] + old[v + 2] && high(p, q) >= old[v]
         }
         if touches {
+            list_box(mut ls.near, ls.near.nodes + i, out, 6 * i, false)
             for v in 0..6 { out[6 * i + v] = old[v] }
+            list_box(mut ls.near, ls.near.nodes + i, out, 6 * i, true)
             return
         }
     }
@@ -405,6 +510,7 @@ pub fn place_labels(
     ls.middle.clear()
     ls.around.clear()
     ls.tops.clear()
+    list_nodes(mut ls.near, nodes, count)
 
     // Every label starts in the middle of its line, or of the part in its room.
     let first = 0u64
@@ -428,17 +534,28 @@ pub fn place_labels(
 
     // In a graph with groups, nothing but labels is in a room.
     let near: [f64] = if nested { [] } else { nodes }
+    reset_fill_u32(mut ls.ids, ls.near.steps, 0)
+    reset_fill_u32(mut ls.room_next, count, 0)
+    for back in 0..count {
+        let i = count - 1 - back
+        let list = step_of(ls.near, flow, labels[6 * i + 2])
+        ls.room_next[i] = ls.ids[list]
+        ls.ids[list] = i.to_u32() + 1
+    }
     for i in 0..count {
         let r = 6 * i + 2
         if !(labels[r + 1] > labels[r]) || out[6 * i] == out[6 * i] { continue }
         ls.ids.clear()
-        for j in i..count {
-            if same_room(labels, i, j) { ls.ids.push(j.to_u32()) }
+        let k = i + 1
+        while k > 0 {
+            if same_room(labels, i, k - 1) { ls.ids.push((k - 1).to_u32()) }
+            k = ls.room_next[k - 1].to_u64()
         }
-        let end = ls.ids[ls.ids.len() - 1].to_u64() + 1
         spread_labels(mut ls, labels, cross, labels[r + 2] + offset[cross], labels[r + 3] + offset[cross], mut out)
-        for j in i..end {
-            if same_room(labels, i, j) { put_label(mut ls, near, labels, j, flow, false, mut out) }
+        k = i + 1
+        while k > 0 {
+            if same_room(labels, i, k - 1) { put_label(mut ls, near, labels, k - 1, flow, false, mut out) }
+            k = ls.room_next[k - 1].to_u64()
         }
     }
 
