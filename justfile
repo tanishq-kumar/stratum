@@ -59,7 +59,8 @@ build-wasm:
     build="blood build stratum_wasm --target wasm32-unknown-unknown --emit cdylib --lto full --symbols"
     BLOOD_WASM_LD="$WASM_LD" $build --opt z -o packages/js/wasm/stratum.wasm
     BLOOD_WASM_LD="$WASM_LD" $build --opt 3 -o packages/js/wasm/stratum.fast.wasm
-    node packages/wasm/optimize/optimize.mjs packages/js/wasm/stratum.wasm &
+    # The layout file is the small one without edge routing.
+    node packages/wasm/optimize/optimize.mjs packages/js/wasm/stratum.wasm packages/js/wasm/stratum.layout.wasm stratum_route_fixed &
     node packages/wasm/optimize/optimize.mjs packages/js/wasm/stratum.fast.wasm
     wait $!
     ls -lh packages/js/wasm/stratum*.wasm

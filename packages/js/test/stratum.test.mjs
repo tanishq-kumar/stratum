@@ -243,14 +243,14 @@ describe("stratum-layout (Blood WASM)", () => {
 
   it("writes out the paths of its WASM files, so bundlers can find them", async () => {
     const code = await readFile(new URL("../src/wasm.mjs", import.meta.url), "utf8");
-    for (const name of ["stratum.wasm", "stratum.fast.wasm"]) {
+    for (const name of ["stratum.wasm", "stratum.fast.wasm", "stratum.layout.wasm"]) {
       assert.ok(code.includes(`new URL("../wasm/${name}", import.meta.url)`), name);
     }
   });
 
   // If a file has to grow for a good reason, raise its limit and update the sizes in the READMEs.
   it("keeps its WASM files small", async () => {
-    for (const [name, limit] of [["stratum.wasm", 66], ["stratum.fast.wasm", 87]]) {
+    for (const [name, limit] of [["stratum.wasm", 66], ["stratum.fast.wasm", 87], ["stratum.layout.wasm", 57]]) {
       const wasm = await readFile(new URL(`../wasm/${name}`, import.meta.url));
       const size = gzipSync(wasm, { level: 9 }).length / 1024;
       assert.ok(size <= limit, `${name} is ${size.toFixed(1)} KiB gzipped, over the limit of ${limit} KiB`);

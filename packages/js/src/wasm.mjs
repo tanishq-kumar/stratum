@@ -217,19 +217,27 @@ let _variant = null;
 const builtInWasm = (variant) =>
   variant === "fast"
     ? new URL("../wasm/stratum.fast.wasm", import.meta.url)
-    : new URL("../wasm/stratum.wasm", import.meta.url);
+    : variant === "layout"
+      ? new URL("../wasm/stratum.layout.wasm", import.meta.url)
+      : new URL("../wasm/stratum.wasm", import.meta.url);
+
+/** The name of a variant that exists. */
+export const parseVariant = (variant) => (variant === "fast" || variant === "layout" ? variant : "size");
 
 /**
  * Initialize the Stratum Blood WebAssembly engine.
  * Idempotent when called repeatedly with the same variant and no custom source.
  *
- * @param {string | URL | ArrayBuffer | Uint8Array | Response | WebAssembly.Module | { variant?: "size" | "fast", source?: any }} [input]
+ * "size" is the default. "fast" is larger and faster. "layout" is the smallest: it has every layout, but not
+ * `routeEdges()` and `routeReactFlow()`.
+ *
+ * @param {string | URL | ArrayBuffer | Uint8Array | Response | WebAssembly.Module | { variant?: "size" | "fast" | "layout", source?: any }} [input]
  */
 export async function initStratum(input) {
   let variant = "size";
   let source = input;
   if (input && typeof input === "object" && !(input instanceof URL) && !(input instanceof ArrayBuffer) && !ArrayBuffer.isView(input) && !(input instanceof WebAssembly.Module) && typeof input.arrayBuffer !== "function") {
-    variant = input.variant === "fast" ? "fast" : "size";
+    variant = parseVariant(input.variant);
     source = input.source;
   }
 
@@ -668,6 +676,9 @@ export function placeLabels(counts, write, vertical, sizes, canMove) {
  */
 export function runRoutes(nodes, edges, parents, ports, { direction, flowOnly, gap, dragging }, before) {
   const { exports, arena } = getWasmRuntime();
+  if (!exports.stratum_route_fixed) {
+    throw new Error('the "layout" variant of Stratum cannot route edges. Call `await initStratum()` without it.');
+  }
   const n = nodes.length;
   const m = edges.length / 2;
   const p = ports ? 2 * m : 0;

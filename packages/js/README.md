@@ -139,5 +139,6 @@ Stratum is for graphs with a direction, such as workflows, pipelines and depende
 - `createGraph()` keeps a graph in the memory of the engine, so nothing is copied. [How to use it](https://github.com/tanishq-kumar/stratum/blob/main/docs/data-conversion.md#no-copy-in-javascript)
 - `layoutBuffers()` takes typed arrays, for very large graphs. [What it saves](https://github.com/tanishq-kumar/stratum/blob/main/docs/data-conversion.md)
 - `initStratum({ variant: "fast" })` loads a faster build: 85.7 KiB gzipped, instead of 65.2 KiB.
+- `initStratum({ variant: "layout" })` loads the smallest build: 56.3 KiB gzipped. It has every layout, but not `routeEdges()` and `routeReactFlow()`.
 
 Docs and benchmarks: [github.com/tanishq-kumar/stratum](https://github.com/tanishq-kumar/stratum)
