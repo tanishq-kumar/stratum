@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/tanishq-kumar/stratum/v0.3.0/docs/media/logo.gif" width="800" alt="Stratum"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/tanishq-kumar/stratum/v0.3.1/docs/media/logo.gif" width="800" alt="Stratum"></p>
 
 # strtm
 

@@ -157,7 +157,7 @@ echo '{"nodes":[{"id":"a","layer_constraint":"FIRST"},{"id":"b"},{"id":"c","laye
 <a href="https://builtwithblood.com/p/tanishq-kumar/stratum"><img src="https://builtwithblood.com/badge/tanishq-kumar/stratum" height="24" alt="Listed on Built with Blood"></a>
 
 ```bash
-blood pkg add github:tanishq-kumar/stratum@v0.3.0 --path packages/stratum_core --caps Scheduler
+blood pkg add github:tanishq-kumar/stratum@v0.3.1 --path packages/stratum_core --caps Scheduler
 ```
 
 `Scheduler` is for running separate parts of a graph in parallel.
