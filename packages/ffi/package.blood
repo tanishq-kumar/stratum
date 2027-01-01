@@ -1,6 +1,6 @@
 Package {
     name: "stratum_ffi"
-    version: "0.2.4"
+    version: "0.3.0"
     caps: [.Scheduler]
     ffi: Ffi {
         symbols: ["stratum_*"]

@@ -17,7 +17,7 @@ The time of one call that is spent outside the engine, and its share of the whol
 
 Labels and `reactFlow()` need more, because there is more to read and write. This is the same time, next to v0.2.4:
 
-| | Nodes | v0.2.4 | Now |
+| | Nodes | v0.2.4 | v0.3.0 |
 |---|---:|---:|---:|
 | JS `layout()` with labels | 1,000 | 1.4 ms | 0.91 ms |
 | `reactFlow()` | 1,000 | 0.90 ms | 0.73 ms |
