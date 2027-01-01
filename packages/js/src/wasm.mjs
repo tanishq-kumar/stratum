@@ -209,9 +209,38 @@ class WasmArena {
   }
 }
 
-let _instance = null;
+let _module = null;
+let _exports = null;
 let _arena = null;
 let _variant = null;
+
+/**
+ * Uses this instance from now on. If a call ever crashes, for example because there is no memory left, the instance
+ * refuses all later calls. So the next `getWasmRuntime()` starts a new one.
+ */
+function use({ exports }) {
+  const own = {};
+  let crashed = false;
+  for (const [name, value] of Object.entries(exports)) {
+    own[name] = typeof value !== "function" ? value : (...args) => {
+      if (crashed) {
+        // Its memory is gone with it.
+        if (name === "blood_free") return undefined;
+        throw new Error("Stratum WASM crashed in an earlier call, and this graph was lost. Create it again.");
+      }
+      try {
+        return value(...args);
+      } catch (error) {
+        // The engine itself never throws.
+        crashed = true;
+        if (_exports === own) _exports = _arena = null;
+        throw error;
+      }
+    };
+  }
+  _arena = new WasmArena(own);
+  _exports = own;
+}
 
 // Bundlers only find files that are written out like this.
 const builtInWasm = (variant) =>
@@ -241,12 +270,13 @@ export async function initStratum(input) {
     source = input.source;
   }
 
-  if (_instance && _arena && source === undefined && _variant === variant) {
-    return _instance.exports.stratum_version();
-  }
+  const same = _module && source === undefined && _variant === variant;
+  if (same && _exports) return stratumVersion();
 
   let wasmMod;
-  if (source instanceof WebAssembly.Module) {
+  if (same) {
+    wasmMod = _module;
+  } else if (source instanceof WebAssembly.Module) {
     wasmMod = source;
   } else if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
     wasmMod = await WebAssembly.compile(source);
@@ -267,17 +297,16 @@ export async function initStratum(input) {
     }
   }
 
-  _instance = await WebAssembly.instantiate(wasmMod, {});
-  _arena = new WasmArena(_instance.exports);
+  use(await WebAssembly.instantiate(wasmMod, {}));
+  _module = wasmMod;
   _variant = source === undefined ? variant : null;
-  return _instance.exports.stratum_version();
+  return stratumVersion();
 }
 
 export function getWasmRuntime() {
-  if (!_instance || !_arena) {
-    throw new Error("Stratum WASM is not initialized. Call `await initStratum()` first.");
-  }
-  return { exports: _instance.exports, arena: _arena };
+  if (!_module) throw new Error("Stratum WASM is not initialized. Call `await initStratum()` first.");
+  if (!_exports) use(new WebAssembly.Instance(_module, {}));
+  return { exports: _exports, arena: _arena };
 }
 
 export function stratumVersion() {
