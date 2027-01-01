@@ -10,24 +10,24 @@ The time of one call that is spent outside the engine, and its share of the whol
 
 | Nodes | JS, objects | JS, typed arrays | JS, `createGraph()` | Python, dicts |
 |---:|---:|---:|---:|---:|
-| 30 | 0.007 ms (16%) | 0.003 ms (8%) | 0.001 ms (3%) | 0.07 ms (71%) |
-| 300 | 0.08 ms (3%) | 0.02 ms (1%) | 0.003 ms (0%) | 0.6 ms (30%) |
-| 1,000 | 0.24 ms (11%) | 0.06 ms (3%) | 0.005 ms (0%) | 2.7 ms (62%) |
-| 10,000 | 1.9 ms (17%) | 0.07 ms (1%) | 0.035 ms (0%) | 27 ms (75%) |
+| 30 | 0.01 ms (19%) | 0.007 ms (13%) | 0.002 ms (9%) | 0.06 ms (74%) |
+| 300 | 0.07 ms (3%) | 0.02 ms (1%) | 0.003 ms (0%) | 0.75 ms (30%) |
+| 1,000 | 0.30 ms (10%) | 0.08 ms (3%) | 0.005 ms (0%) | 2.3 ms (64%) |
+| 10,000 | 1.9 ms (17%) | 0.06 ms (1%) | 0.03 ms (0%) | 27 ms (75%) |
 
 Labels and `reactFlow()` need more, because there is more to read and write. This is the same time, next to v0.2.4:
 
 | | Nodes | v0.2.4 | Now |
 |---|---:|---:|---:|
-| JS `layout()` with labels | 1,000 | 1.27 ms | 0.87 ms |
-| `reactFlow()` | 1,000 | 0.79 ms | 0.61 ms |
-| `reactFlow()` | 10,000 | 9.5 ms | 5.2 ms |
-| `reactFlow()` with labels | 1,000 | 1.9 ms | 1.3 ms |
-| Python `layout()` with labels | 1,000 | 8.6 ms | 5.2 ms |
+| JS `layout()` with labels | 1,000 | 1.4 ms | 0.91 ms |
+| `reactFlow()` | 1,000 | 0.90 ms | 0.73 ms |
+| `reactFlow()` | 10,000 | 8.9 ms | 5.1 ms |
+| `reactFlow()` with labels | 1,000 | 2.0 ms | 1.4 ms |
+| Python `layout()` with labels | 1,000 | 8.1 ms | 4.4 ms |
 
-Without labels, `layout()` itself changed little: it needs 5 to 10% less in JavaScript, and about the same in Python.
+Without labels, `layout()` itself changed little: it needs about the same in JavaScript, and 5 to 11% less in Python.
 
-- **Python with arrays** (`layout_buffers`) spends 1 to 4% of a call outside the engine, from 300 nodes on.
+- **Python with arrays** (`layout_buffers`) spends 1 to 3% of a call outside the engine, from 300 nodes on.
 - **Blood** has nothing to convert. It calls the engine directly.
 - **Labels** went into the engine twice in v0.2.4: once for the layout, and once for their places. Now the engine finds their places in Python from the arrays that it has already. In JavaScript they still go in twice, but straight into its memory.
 

@@ -16,9 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `layout()` and `reactFlow()` in JS, and `layout()` and `layout_compound()` in Python, do less work to convert your data. In Python and Blood, labels go into the engine once. For 1,000 nodes with labels, the time outside the engine goes down by about a third in JS and 39% in Python. Without labels, `layout()` changes little. Positions do not change.
+- `layout()` and `reactFlow()` in JS, and `layout()` and `layout_compound()` in Python, do less work to convert your data. In Python and Blood, labels go into the engine once. For 1,000 nodes with labels, the time outside the engine goes down by about a third in JS and 45% in Python. Without labels, `layout()` changes little. Positions do not change.
 - The label of an edge into or out of a group stays on its line where it can: outside the group if it fits there, or else inside, below the title. Before, it could end up away from its line. Only labels of such edges move. This adds 1.4 KiB to `stratum.wasm` and 1.7 KiB to `stratum.fast.wasm`.
-- Placing edge labels is much faster in large graphs, because a label only looks at the nodes and labels near it. `layout()` in JS with 10,000 nodes and labels on half of the edges takes 52 ms instead of 342 ms. Layouts do not change. This adds 0.8 KiB to each WASM file.
+- Placing edge labels is much faster in large graphs, because a label only looks at the nodes and labels near it. In random graphs with 10,000 nodes, `layout()` in JS takes 50 to 114 ms instead of 387 to 1,120 ms. It gains less if many labeled edges connect the same two nodes. Layouts do not change. This adds 0.8 KiB to each WASM file.
 - Layouts take 2 to 10% less time in Blood, and finding all paths with `route_edges()` takes 17 to 19% less in Python. With the faster labels, `stratum.fast.wasm` gets 5 KiB smaller and is now 80.7 KiB gzipped. `stratum.wasm` gets 1.8 KiB larger and is now 67.0 KiB.
 - Ports, groups and `route_edges()` with `previous` are faster in Python. With ports and labels, `layout()` needs 41% less work for 1,000 nodes, and a step of a drag 37% less for 400.
 

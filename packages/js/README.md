@@ -114,7 +114,7 @@ With `dragging`, a difficult edge may cross a node for a moment. The first call 
 
 Edges that would share a line run side by side, 8 px apart, or closer where there is less room. Edges from the same point stay together until they split. In very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with many nodes on top of each other take longer.
 
-A step of a drag takes 0.6 ms for 300 nodes and 1.5 ms for 1,000. [All numbers](https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md#how-fast-it-is)
+A step of a drag takes 0.6 ms for 300 nodes and 1.4 ms for 1,000. [All numbers](https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md#how-fast-it-is)
 
 ## Common mistakes
 
