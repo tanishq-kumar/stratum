@@ -11,13 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `createGraph()` in JS: a graph in the memory of the engine. You write sizes and edges there and read the result there, so nothing is copied. A result stays until the next `layout()` of the same graph. Groups are not supported yet.
 - The C library has `stratum_place_layout_labels`, which places labels from the arrays of a layout.
-- New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Edges that would share a line run side by side, 8 px apart, or closer where there is less room. The C library has `stratum_route_fixed`. This adds 9.0 KiB to `stratum.wasm`, which is now 65.2 KiB gzipped, and 10.9 KiB to `stratum.fast.wasm`, now 85.7 KiB.
-- `initStratum({ variant: "layout" })` in JS loads the smallest WASM file, `stratum.layout.wasm`: 56.3 KiB gzipped instead of 65.2 KiB. It has every layout, but not `routeEdges()` and `routeReactFlow()`.
+- New paths for edges while someone moves nodes, and no node moves: `routeEdges()` and `routeReactFlow()` in JS, `route_edges()` and `route_react_flow()` in Python, and `stratum_core.route_paths()` in Blood. Edges go around nodes and groups, use ports, and get a place for their label. With `previous`, edges that still fit stay the same. Edges that would share a line run side by side, 8 px apart, or closer where there is less room. The C library has `stratum_route_fixed`. This adds 9.0 KiB to `stratum.wasm`, which is now 67.0 KiB gzipped, and 10.9 KiB to `stratum.fast.wasm`, now 80.8 KiB.
+- `initStratum({ variant: "layout" })` in JS loads the smallest WASM file, `stratum.layout.wasm`: 57.1 KiB gzipped instead of 67.0 KiB. It has every layout, but not `routeEdges()` and `routeReactFlow()`.
 
 ### Changed
 
 - `layout()` and `reactFlow()` in JS, and `layout()` and `layout_compound()` in Python, do less work to convert your data. In Python and Blood, labels go into the engine once. For 1,000 nodes with labels, the time outside the engine goes down by about a third in JS and 39% in Python. Without labels, `layout()` changes little. Positions do not change.
 - The label of an edge into or out of a group stays on its line where it can: outside the group if it fits there, or else inside, below the title. Before, it could end up away from its line. Only labels of such edges move. This adds 1.4 KiB to `stratum.wasm` and 1.7 KiB to `stratum.fast.wasm`.
+- Placing edge labels is much faster in large graphs, because a label only looks at the nodes and labels near it. `layout()` in JS with 10,000 nodes and labels on half of the edges takes 52 ms instead of 342 ms. Layouts do not change. This adds 0.8 KiB to each WASM file.
+- Layouts take 2 to 10% less time in Blood, and finding all paths with `route_edges()` takes 17 to 19% less in Python. `stratum.fast.wasm` gets 5 KiB smaller, and `stratum.wasm` 1.8 KiB larger, labels included.
+- Ports, groups and `route_edges()` with `previous` are faster in Python. With ports and labels, `layout()` needs 41% less work for 1,000 nodes, and a step of a drag 37% less for 400.
 
 ## [0.2.4] - 2026-12-30
 
