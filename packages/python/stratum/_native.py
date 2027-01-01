@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import accumulate, chain
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from stratum.options import LayoutOptions
 
@@ -384,6 +384,11 @@ def _bend_buffer(cap: int) -> Any:
     return (ctypes.c_double * cap)() if cap else None
 
 
+def _list(buf: Any, count: int, code: Literal["d", "I"] = "d") -> list[Any]:
+    """The first ``count`` numbers of a ctypes array. Much faster than ``list(buf)``."""
+    return memoryview(buf).cast("B").cast(code)[:count].tolist() if count else []
+
+
 def _used_bends(buf: Any, total: int) -> array[float]:
     out = array("d")
     if total:
@@ -533,7 +538,7 @@ def run_layout_flat(
             (ctypes.c_double * m).from_buffer(hi_arr) if m else None,
             m,
         )
-        if label_gaps is not None:
+        if label_gaps is not None and label_places is None:
             label_gaps.extend(zip(lo_arr, hi_arr, strict=True))
         if label_places is not None and label_sizes is not None and bounds.status == 0:
             placed = _place_layout_labels(
@@ -616,8 +621,8 @@ def run_layout_flat(
         out_y_arr.tolist(),
         out_bs_arr.tolist(),
         out_bl_arr.tolist(),
-        _used_bends(out_bx, total_bends).tolist(),
-        _used_bends(out_by, total_bends).tolist(),
+        _list(out_bx, total_bends),
+        _list(out_by, total_bends),
         float(bounds.width),
         float(bounds.height),
     )
@@ -653,19 +658,16 @@ def run_layout_compound(
         raise ValueError(f"edge_src ({m}) and edge_tgt ({len(edge_tgt)}) length mismatch")
 
     port_side, port_offset = ports or ([], [])
+    port_sides, port_offsets = _slice("B", port_side), _slice("d", port_offset)
     port_count = len(port_side)
-    c_port_side = (ctypes.c_uint8 * port_count)(*port_side)
-    c_port_offset = (ctypes.c_double * len(port_offset))(*port_offset)
     label_w, label_h = label_sizes or ([], [])
     label_count = len(label_w)
-    c_label_w = (ctypes.c_double * label_count)(*label_w)
-    c_label_h = (ctypes.c_double * len(label_h))(*label_h)
     out_room = (ctypes.c_double * (4 * label_count))()
-    c_w = (ctypes.c_double * n)(*widths)
-    c_h = (ctypes.c_double * n)(*heights)
-    c_parents = (ctypes.c_int32 * n)(*parents)
-    c_src = (ctypes.c_uint32 * m)(*edge_src)
-    c_tgt = (ctypes.c_uint32 * m)(*edge_tgt)
+    c_w, _ = _slice("d", widths)
+    c_h, _ = _slice("d", heights)
+    c_parents, _ = _slice("i", parents)
+    c_src, _ = _slice("I", edge_src)
+    c_tgt, _ = _slice("I", edge_tgt)
     out_x, out_y, out_w, out_h = ((ctypes.c_double * n)() for _ in range(4))
     out_bs = (ctypes.c_uint32 * m)()
     out_bl = (ctypes.c_uint32 * m)()
@@ -701,14 +703,10 @@ def run_layout_compound(
         ctypes.byref(c_opts),
         group_padding,
         group_header_height,
-        c_label_w,
-        label_count,
-        c_label_h,
-        len(label_h),
-        c_port_side,
-        port_count,
-        c_port_offset,
-        len(port_offset),
+        *_slice("d", label_w),
+        *_slice("d", label_h),
+        *port_sides,
+        *port_offsets,
         out_x,
         n,
         out_y,
@@ -746,21 +744,21 @@ def run_layout_compound(
             [(out_bx, bend_cap), (out_by, bend_cap)],
             label_sizes,
             [(out_room, 4 * label_count), (None, 0)],
-            [(c_port_side, port_count), (c_port_offset, port_count)],
+            [port_sides, port_offsets],
             options,
             offset=offset,
             size=(bounds.width, bounds.height),
         )
 
     return CompoundLayoutResult(
-        x=list(out_x),
-        y=list(out_y),
-        width=list(out_w),
-        height=list(out_h),
-        bend_start=list(out_bs),
-        bend_len=list(out_bl),
-        bend_x=_used_bends(out_bx, total_bends).tolist(),
-        bend_y=_used_bends(out_by, total_bends).tolist(),
+        x=_list(out_x, n),
+        y=_list(out_y, n),
+        width=_list(out_w, n),
+        height=_list(out_h, n),
+        bend_start=_list(out_bs, m, "I"),
+        bend_len=_list(out_bl, m, "I"),
+        bend_x=_list(out_bx, total_bends),
+        bend_y=_list(out_by, total_bends),
         total_width=float(bounds.width),
         total_height=float(bounds.height),
         labels=labels,
@@ -799,7 +797,9 @@ def _place_layout_labels(
         count,
     )
     _check_trap(lib)
-    return LabelPlaces(out[:], (canvas.move_x, canvas.move_y), (canvas.width, canvas.height))
+    return LabelPlaces(
+        _list(out, count), (canvas.move_x, canvas.move_y), (canvas.width, canvas.height)
+    )
 
 
 def run_place_labels(
@@ -837,7 +837,7 @@ def run_place_labels(
         len(out),
     )
     _check_trap(lib)
-    return out[:], (canvas.move_x, canvas.move_y, canvas.width, canvas.height)
+    return _list(out, len(out)), (canvas.move_x, canvas.move_y, canvas.width, canvas.height)
 
 
 def run_to_svg(
@@ -907,8 +907,10 @@ def run_routes(
     old_lens, old_out = before or ((), ())
     cap = max(len(nodes) + 24 * m, len(old_out))
     while True:
-        lens = (ctypes.c_uint32 * m)(*old_lens)
-        out = (ctypes.c_double * cap)(*old_out)
+        lens = (ctypes.c_uint32 * m)()
+        out = (ctypes.c_double * cap)()
+        memoryview(lens).cast("B")[: 4 * len(old_lens)] = array("I", old_lens).tobytes()
+        memoryview(out).cast("B")[: 8 * len(old_out)] = array("d", old_out).tobytes()
         total = int(
             lib.stratum_route_fixed(
                 *_slice("d", nodes),
@@ -931,7 +933,7 @@ def run_routes(
         if total < 0:
             raise StratumNativeError(f"stratum_route_fixed failed with status {total}")
         if total <= cap:
-            return list(lens), out[:total]
+            return _list(lens, m, "I"), _list(out, total)
         cap = total
 
 

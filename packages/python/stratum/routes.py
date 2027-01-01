@@ -80,6 +80,9 @@ def _last_routes(
             return None
         # An edge may cross the groups around its ends. If a node joins or leaves one, check all.
         same_groups = ids == state.ids and parents == state.parents
+        if same_groups and edge_ids == state.edge_ids and ends == state.ends:
+            # In a drag, only the places of the nodes are new.
+            return state.lens, state.out
         if same_groups or max(parents + state.parents, default=-1) < 0:
             node_index = {node_id: k for k, node_id in enumerate(state.ids)}
             for i, node_id in enumerate(ids):
@@ -174,7 +177,7 @@ def route_edges(
         [i for pair in ends for i in pair],
         parents,
         edge_port_specs(
-            nodes, edges, ends, [(places[i + 2], places[i + 3]) for i in range(0, len(places), 4)]
+            nodes, edges, [s for s, _ in ends], [t for _, t in ends], places[2::4], places[3::4]
         ),
         direction=settings[0],
         flow_only=settings[1],
