@@ -102,3 +102,59 @@ test "place labels: a group around the whole edge is not in the way, and warm me
     let _ = place_labels(mut ls, nodes, [], lines, labels, points, false, 0.0, 0.0, 400.0, 100.0, 12.0, false, mut out)
     assert out[1] == 102.0 || out[1] == -22.0
 }
+
+// Places one label of an edge from node 0 into group 1, which is 200 wide and has node 2.
+priv fn into_group(group_x: f64, node_x: f64, width: f64) -> [f64; 2] {
+    let nodes = [0.0f64, 80.0, 40.0, 40.0, group_x, 0.0, 200.0, 140.0, node_x, 80.0, 40.0, 40.0]
+    let points = [40.0f64, 100.0, node_x, 100.0]
+    let out = Vec.filled(6, 0.0f64)
+    let ls = label_scratch_new()
+    let _ = place_labels(
+        mut ls, nodes, [-1i32, -1, 1], [0u32, 2, 2], [width, 20.0, 0.0, 0.0, 0.0, 0.0], points,
+        false, 0.0, 0.0, 500.0, 200.0, 12.0, false, mut out,
+    )
+    [out[0], out[1]]
+}
+
+test "place labels: an edge into a group has its label on the line outside the group" {
+    // The middle of the line is at 145, where the border of the group is.
+    assert into_group(150.0, 250.0, 60.0) == [88.0f64, 90.0]
+}
+
+test "place labels: without room outside, the label is on the line inside the group" {
+    // There are only 40 between node 0 and the group.
+    assert into_group(80.0, 230.0, 60.0) == [105.0f64, 90.0]
+    // It keeps off the border too.
+    assert into_group(80.0, 150.0, 60.0) == [82.0f64, 90.0]
+}
+
+test "place labels: a label that fits nowhere on the line is beside it" {
+    assert into_group(70.0, 100.0, 60.0) == [40.0f64, 142.0]
+}
+
+test "place labels: an edge out of a group on a slanted line" {
+    // Group 0 with node 1, and node 2 far below. The middle of the line is at the lower border.
+    let nodes = [0.0f64, 0.0, 200.0, 140.0, 100.0, 80.0, 40.0, 40.0, 300.0, 160.0, 40.0, 40.0]
+    let points = [140.0f64, 100.0, 300.0, 180.0]
+    let out = Vec.filled(6, 0.0f64)
+    let ls = label_scratch_new()
+    let _ = place_labels(
+        mut ls, nodes, [-1i32, 0, -1], [1u32, 2, 2], [40.0f64, 20.0, 0.0, 0.0, 0.0, 0.0], points,
+        false, 0.0, 0.0, 500.0, 200.0, 12.0, false, mut out,
+    )
+    assert out[4] > 160.0 && out[0] >= 202.0 - 1e-6 || out[1] >= 142.0 - 1e-6
+    assert (out[5] - (100.0 + (out[4] - 140.0) * 0.5)).abs() < 1e-6
+}
+
+test "place labels: a label in a group is below the title" {
+    // Node 0 is right above group 1. The topmost node of the group, 3, is beside the line to node 2.
+    let nodes = [40.0f64, -50.0, 40.0, 40.0, 0.0, 0.0, 200.0, 200.0, 40.0, 120.0, 40.0, 40.0, 120.0, 60.0, 40.0, 40.0]
+    let out = Vec.filled(6, 0.0f64)
+    let ls = label_scratch_new()
+    let _ = place_labels(
+        mut ls, nodes, [-1i32, -1, 1, 1], [0u32, 2, 2], [40.0f64, 20.0, 0.0, 0.0, 0.0, 0.0], [60.0f64, -10.0, 60.0, 120.0],
+        true, 0.0, 0.0, 200.0, 200.0, 12.0, false, mut out,
+    )
+    // The middle of the line is at 55, where the title is.
+    assert out[0] == 40.0 && out[1] == 62.0
+}

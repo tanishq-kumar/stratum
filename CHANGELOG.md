@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The label of an edge into or out of a group stays on its line where it can: outside the group if it fits there, or else inside, below the title. Before, it could end up away from its line. Only labels of such edges move. `stratum.wasm` is now 56.2 KiB gzipped, and `stratum.fast.wasm` 74.8 KiB.
+
 ## [0.2.4] - 2026-12-30
 
 Blood places edge labels and draws SVGs itself, and Python and JS use the same code. Layouts with labels are faster in Python. Positions in Python and JS do not change.
