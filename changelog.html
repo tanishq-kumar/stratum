@@ -41,6 +41,8 @@
 <link rel="modulepreload" href="./packages/js/src/wasm.mjs">
 <link rel="modulepreload" href="./packages/js/src/labels.mjs">
 <link rel="modulepreload" href="./packages/js/src/borders.mjs">
+<link rel="modulepreload" href="./packages/js/src/graph.mjs">
+<link rel="modulepreload" href="./packages/js/src/route.mjs">
 <link rel="preload" href="./packages/js/wasm/stratum.fast.wasm" as="fetch" crossorigin>
 <script type="module" src="changelog.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://tanishq-kumar.github.io/stratum/changelog.html#page", "url": "https://tanishq-kumar.github.io/stratum/changelog.html", "name": "Changelog: what is new in Stratum", "description": "What each version of Stratum added, with real examples: a support agent, a pull request, a sales pipeline and a dependency graph.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "primaryImageOfPage": {"@type": "ImageObject", "url": "https://tanishq-kumar.github.io/stratum/card.png"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}, "mainEntity": {"@type": "ItemList", "name": "Versions", "numberOfItems": 5, "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Stratum v0.2.3", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.3", "description": "2026-12-29. SVG exports with arrowheads, curves and your own colors, and a simple layout() for Blood."}, {"@type": "ListItem", "position": 2, "name": "Stratum v0.2.2", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.2", "description": "2026-12-29. Edge labels, ports and self-loops in graphs with groups."}, {"@type": "ListItem", "position": 3, "name": "Stratum v0.2.1", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.1", "description": "2026-12-28. Labels of two-way edges stay on their line. Edges of the elkjs and dagre compatible APIs end on the borders of nodes."}, {"@type": "ListItem", "position": 4, "name": "Stratum v0.2.0", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.2.0", "description": "2026-12-27. `previous` keeps the order of nodes after an edit, and edges go around nodes and groups they do not belong to."}, {"@type": "ListItem", "position": 5, "name": "Stratum v0.1.0", "url": "https://tanishq-kumar.github.io/stratum/changelog.html#v0.1.0", "description": "2026-12-26. The first version, for JavaScript, Python, C and Blood."}]}}, {"@type": "WebSite", "@id": "https://tanishq-kumar.github.io/stratum/#site", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "inLanguage": "en", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}}, {"@type": "SoftwareSourceCode", "@id": "https://tanishq-kumar.github.io/stratum/#stratum", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "description": "A layered (Sugiyama) graph layout engine written in Blood. It takes nodes with sizes and edges, and returns node positions, edge routes and label places. It does not draw anything. Good for workflow and node editors, React Flow auto layout, pipelines, data flows and dependency graphs. Layered is its only layout algorithm today, so it has no force, radial or circular layouts yet.", "image": "https://tanishq-kumar.github.io/stratum/card.png", "codeRepository": "https://github.com/tanishq-kumar/stratum", "programmingLanguage": ["Blood", "JavaScript", "Python"], "runtimePlatform": ["Browsers", "Node.js", "Bun", "Deno", "Python"], "keywords": ["graph layout", "layered layout", "Sugiyama", "React Flow auto layout", "elkjs alternative", "dagre alternative", "WebAssembly", "Blood"], "license": "https://github.com/tanishq-kumar/stratum/blob/main/LICENSE", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "sameAs": ["https://www.npmjs.com/package/stratum-layout", "https://pypi.org/project/strtm/"], "subjectOf": [{"@type": "TechArticle", "name": "Stratum for AI assistants", "url": "https://tanishq-kumar.github.io/stratum/llms.txt"}, {"@type": "TechArticle", "name": "React Flow guide", "url": "https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md"}]}, {"@type": "Person", "@id": "https://tanishq-kumar.github.io/stratum/#author", "name": "Tanishq Kumar", "url": "https://tanishq.life/", "sameAs": ["https://github.com/tanishq-kumar", "https://x.com/tanishqlife", "https://in.linkedin.com/in/-tanishqkumar", "https://bsky.app/profile/tanishq.life"]}]}</script>
@@ -54,9 +56,115 @@
 <main>
   <div class="intro">
     <h1>Changelog</h1>
-    <p>what each version added, with an example for it. the graphs are laid out in your browser, and the code is written for v0.2.4.</p>
+    <p>what each version added, with an example for it. the graphs are laid out in your browser, and the code is written for v0.3.0.</p>
     <p id="problem" hidden></p>
   </div>
+
+  <section class="band" id="v0.3.0" aria-labelledby="h-v030">
+    <div class="rail">
+      <h2 id="h-v030">v0.3.0</h2>
+      <p><time datetime="2027-01-01">january 1, 2027</time></p>
+      <p>drag a box, and the lines find their way.</p>
+      <p><a href="https://github.com/tanishq-kumar/stratum/releases/tag/v0.3.0">all changes in v0.3.0</a></p>
+    </div>
+    <div class="body uses">
+      <ul><li><code>routeEdges()</code> finds new paths while someone drags a box, and no other box moves. also for React Flow, in Python, Blood and C</li><li>big graphs with words on the lines are much faster: 10,000 boxes take 50 to 114 ms in JavaScript, and took 387 to 1,120 ms</li><li><code>createGraph()</code> in JavaScript keeps a graph in the memory of the engine, so nothing is copied</li><li>words on lines into a group stay on their line</li><li>a bigger download: 64 KiB instead of 54.8. without the new paths it is 54.1</li></ul>
+      <p class="try">a movie, from idea to cinema. <span>drag a box.</span></p>
+      <div class="stage" id="shift"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="A movie, from idea to cinema. The arrow keys move the box in focus."></div></div>
+      <div class="head"><p class="result" id="shift-said" role="status"></p><div class="actions"><button id="shift-tour" type="button"><i class="icon arrow"></i>move one for me</button><button id="shift-back" type="button" disabled><i class="icon loop"></i>start over</button></div></div>
+      <!-- code v0.3.0 --><div class="head"><h3>the code</h3><fieldset class="tabs"><legend class="unseen">Language</legend><label><input type="radio" name="lang-v030" value="js" checked>js</label><label><input type="radio" name="lang-v030" value="py">python</label><label><input type="radio" name="lang-v030" value="blood">blood</label></fieldset></div>
+      <pre class="sample" data-lang="js" role="region" aria-label="v0.3.0: js" tabindex="0"><code><i>import</i> { initStratum, layout, routeEdges } <i>from</i> <b>"stratum-layout"</b>;
+
+<i>await</i> initStratum();
+
+<i>const</i> next = {
+  idea: [<b>"script"</b>],
+  script: [<b>"money"</b>, <b>"actors"</b>, <b>"poster"</b>],
+  money: [<b>"film it"</b>],
+  actors: [<b>"film it"</b>],
+  <b>"film it"</b>: [<b>"cut"</b>, <b>"music"</b>],
+  cut: [<b>"cinema"</b>],
+  music: [<b>"cinema"</b>],
+  poster: [<b>"cinema"</b>],
+};
+<i>const</i> names = [...Object.keys(next), <b>"cinema"</b>];
+<i>const</i> edges = Object.entries(next).flatMap(([source, all]) =&gt; all.map((target) =&gt; ({ source, target })));
+
+<i>const</i> { nodes, edges: lines } = layout(
+  names.map((id) =&gt; ({ id, width: 88, height: 34 })),
+  edges,
+  { spacingNodeNode: 34, spacingBetweenLayers: 60 },
+);
+<i>let</i> paths = lines;
+
+<s>// call this at every step of a drag, and once more when the box is let go</s>
+<i>function</i> move(id, x, y, dragging) {
+  Object.assign(nodes.find((n) =&gt; n.id === id), { x, y });
+  paths = routeEdges(nodes, edges, { previous: paths, dragging }).edges;
+  <s>// draw each line: sourcePoint, then bends, then targetPoint</s>
+}</code></pre><pre class="sample" data-lang="py" role="region" aria-label="v0.3.0: python" tabindex="0" hidden><code><i>import</i> stratum
+
+after = {
+    <b>"idea"</b>: [<b>"script"</b>],
+    <b>"script"</b>: [<b>"money"</b>, <b>"actors"</b>, <b>"poster"</b>],
+    <b>"money"</b>: [<b>"film it"</b>],
+    <b>"actors"</b>: [<b>"film it"</b>],
+    <b>"film it"</b>: [<b>"cut"</b>, <b>"music"</b>],
+    <b>"cut"</b>: [<b>"cinema"</b>],
+    <b>"music"</b>: [<b>"cinema"</b>],
+    <b>"poster"</b>: [<b>"cinema"</b>],
+}
+names = [*after, <b>"cinema"</b>]
+edges = [{<b>"source"</b>: a, <b>"target"</b>: b} <i>for</i> a, steps <i>in</i> after.items() <i>for</i> b <i>in</i> steps]
+
+result = stratum.layout(
+    [{<b>"id"</b>: n, <b>"width"</b>: 88, <b>"height"</b>: 34} <i>for</i> n <i>in</i> names],
+    edges,
+    spacing_node_node=34,
+    spacing_node_between_layers=60,
+)
+nodes, paths = result[<b>"nodes"</b>], result[<b>"edges"</b>]
+
+<s># someone moved a box. only the lines change</s>
+cinema = next(n <i>for</i> n <i>in</i> nodes <i>if</i> n[<b>"id"</b>] == <b>"cinema"</b>)
+cinema[<b>"x"</b>] -= 200
+cinema[<b>"y"</b>] += 90
+paths = stratum.route_edges(nodes, edges, previous=paths)
+
+<i>for</i> p <i>in</i> paths:
+    print(p[<b>"source"</b>], <b>"to"</b>, p[<b>"target"</b>], p[<b>"source_point"</b>], p[<b>"bends"</b>], p[<b>"target_point"</b>])</code></pre><pre class="sample" data-lang="blood" role="region" aria-label="v0.3.0: blood" tabindex="0" hidden><code><i>namespace</i> hello
+
+<i>pub</i> <i>fn</i> main() <i>needs</i> { std.sys.Stdio } <i>fails</i> { std.sys.IoError, stratum_core.LayoutError, stratum_core.RouteError } {
+    <i>let</i> names = [<b>"idea"</b>, <b>"script"</b>, <b>"money"</b>, <b>"actors"</b>, <b>"film it"</b>, <b>"cut"</b>, <b>"music"</b>, <b>"poster"</b>, <b>"cinema"</b>]
+    <i>let</i> widths = Vec.filled(names.len(), 88.0f64)
+    <i>let</i> heights = Vec.filled(names.len(), 34.0f64)
+    <i>let</i> from = [0u32, 1, 1, 1, 2, 3, 4, 4, 5, 6, 7]
+    <i>let</i> to = [1u32, 2, 3, 7, 4, 4, 5, 6, 8, 8, 8]
+
+    <i>let</i> options = stratum_core.default_options()
+    options.spacing_node_node = 34.0
+    options.spacing_between_layers = 60.0
+    <i>let</i> result = stratum_core.layout(widths, heights, from, to, options)?
+
+    <s>// someone moved cinema. only the lines change</s>
+    <i>let</i> x = [v <i>for</i> v <i>in</i> result.x]
+    <i>let</i> y = [v <i>for</i> v <i>in</i> result.y]
+    x[8] = x[8] - 200.0
+    y[8] = y[8] + 90.0
+
+    <s>// call it again with the same router after the next move</s>
+    <i>let</i> router = stratum_core.router_new()
+    <i>let</i> paths = stratum_core.route_paths(<i>mut</i> router, x, y, widths, heights, from, to)?
+
+    <i>for</i> e <i>in</i> 0..paths.len() {
+        <i>let</i> points = paths[e]
+        std.sys.Stdio.write_out(<b>"${names[from[e].to_u64()]} to ${names[to[e].to_u64()]}:"</b>)?
+        <i>for</i> p <i>in</i> points { std.sys.Stdio.write_out(<b>" ${p.x},${p.y}"</b>)? }
+        std.sys.Stdio.write_out(<b>"\n"</b>)?
+    }
+}</code></pre><!-- end -->
+    </div>
+  </section>
 
   <section class="band" id="v0.2.4" aria-labelledby="h-v024">
     <div class="rail">

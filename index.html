@@ -41,6 +41,8 @@
 <link rel="modulepreload" href="./packages/js/src/wasm.mjs">
 <link rel="modulepreload" href="./packages/js/src/labels.mjs">
 <link rel="modulepreload" href="./packages/js/src/borders.mjs">
+<link rel="modulepreload" href="./packages/js/src/graph.mjs">
+<link rel="modulepreload" href="./packages/js/src/route.mjs">
 <link rel="preload" href="./packages/js/wasm/stratum.fast.wasm" as="fetch" crossorigin>
 <script type="module" src="demo.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://tanishq-kumar.github.io/stratum/#page", "url": "https://tanishq-kumar.github.io/stratum/", "name": "Stratum: layered graph layout in Blood", "description": "The home page of Stratum, with live demos that run in the browser: stable edits (boxes keep their order when a step is added), wire routing around boxes and groups, and a playground to build a graph by hand or as text and lay out 10,000 nodes. Also has install commands for JavaScript, Python and Blood, and JavaScript code examples.", "inLanguage": "en", "isPartOf": {"@id": "https://tanishq-kumar.github.io/stratum/#site"}, "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "primaryImageOfPage": {"@type": "ImageObject", "url": "https://tanishq-kumar.github.io/stratum/card.png"}, "mainEntity": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}}, {"@type": "WebSite", "@id": "https://tanishq-kumar.github.io/stratum/#site", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "inLanguage": "en", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "about": {"@id": "https://tanishq-kumar.github.io/stratum/#stratum"}}, {"@type": "SoftwareSourceCode", "@id": "https://tanishq-kumar.github.io/stratum/#stratum", "name": "Stratum", "url": "https://tanishq-kumar.github.io/stratum/", "description": "A layered (Sugiyama) graph layout engine written in Blood. It takes nodes with sizes and edges, and returns node positions, edge routes and label places. It does not draw anything. Good for workflow and node editors, React Flow auto layout, pipelines, data flows and dependency graphs. Layered is its only layout algorithm today, so it has no force, radial or circular layouts yet.", "image": "https://tanishq-kumar.github.io/stratum/card.png", "codeRepository": "https://github.com/tanishq-kumar/stratum", "programmingLanguage": ["Blood", "JavaScript", "Python"], "runtimePlatform": ["Browsers", "Node.js", "Bun", "Deno", "Python"], "keywords": ["graph layout", "layered layout", "Sugiyama", "React Flow auto layout", "elkjs alternative", "dagre alternative", "WebAssembly", "Blood"], "license": "https://github.com/tanishq-kumar/stratum/blob/main/LICENSE", "author": {"@id": "https://tanishq-kumar.github.io/stratum/#author"}, "sameAs": ["https://www.npmjs.com/package/stratum-layout", "https://pypi.org/project/strtm/"], "subjectOf": [{"@type": "TechArticle", "name": "Stratum for AI assistants", "url": "https://tanishq-kumar.github.io/stratum/llms.txt"}, {"@type": "TechArticle", "name": "React Flow guide", "url": "https://github.com/tanishq-kumar/stratum/blob/main/docs/react-flow.md"}]}, {"@type": "Person", "@id": "https://tanishq-kumar.github.io/stratum/#author", "name": "Tanishq Kumar", "url": "https://tanishq.life/", "sameAs": ["https://github.com/tanishq-kumar", "https://x.com/tanishqlife", "https://in.linkedin.com/in/-tanishqkumar", "https://bsky.app/profile/tanishq.life"]}]}</script>
@@ -55,16 +57,16 @@
   <section class="hero" aria-labelledby="h-top">
     <h1 id="h-top" class="unseen">Stratum, a layered graph layout engine written in Blood</h1>
     <p class="lead">a layered graph layout engine, written in Blood.<br>
-      <a class="stamp" href="#edits">keeps the order</a> when you edit. <a class="stamp" href="#routing">routes around</a> your boxes.<br>
+      <a class="stamp" href="#edits">keeps the order</a> when you edit. <a class="stamp" href="#drag">finds new paths</a> while you drag.<br>
       lays out <a class="stamp" href="#playground">10,000 nodes</a> in this browser, in milliseconds.</p>
     <fieldset class="tabs"><legend class="unseen">Install with</legend>
       <label><input type="radio" name="install" value="npm install stratum-layout" checked>js</label>
       <label><input type="radio" name="install" value="pip install strtm">python</label>
-      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.2.4 --path packages/stratum_core --caps Scheduler">blood</label>
+      <label><input type="radio" name="install" value="blood pkg add github:tanishq-kumar/stratum@v0.3.0 --path packages/stratum_core --caps Scheduler">blood</label>
       <label><input type="radio" name="install" value="Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first.">agent</label>
     </fieldset>
     <button id="install" class="command" type="button"><code>npm install stratum-layout</code><span role="status">copy</span></button>
-    <p class="note">no dependencies. 54.8 KiB gzipped.</p>
+    <p class="note">no dependencies. 64 KiB gzipped.</p>
     <ul class="links"><li><a href="guide/index.html"><i class="mini"></i>guide</a></li><li><a href="https://github.com/tanishq-kumar/stratum"><i class="mini branch"></i>github</a></li><li><a href="models.html"><i class="mini graph"></i>model graphs</a></li></ul>
     <p id="problem" hidden></p>
   </section>
@@ -95,6 +97,37 @@
     </div>
   </section>
 
+  <section class="band" id="drag" aria-labelledby="h-drag">
+    <div class="rail">
+      <h2 id="h-drag">Drag a box</h2>
+      <p>someone drags a box. the wires find new paths around the others, and no other box moves.</p>
+      <p>wires that still fit stay as they are.</p>
+      <p>new in v0.3.0: <code>routeEdges()</code>. also for React Flow, Python and Blood.</p>
+    </div>
+    <div class="body">
+      <div class="head">
+        <fieldset class="tabs"><legend class="unseen">Wires</legend>
+          <label><input type="radio" name="paths" id="p-new" checked>new paths</label>
+          <label><input type="radio" name="paths" id="p-old">simple wires</label>
+        </fieldset>
+        <div class="actions" role="group" aria-label="Move a box">
+          <button id="tour" type="button"><i class="icon arrow"></i>move one for me</button>
+          <button id="put-back" type="button" disabled><i class="icon loop"></i>start over</button>
+        </div>
+      </div>
+      <p class="try">a podcast, from the microphone to the listener. <span id="drag-hint">drag any box. the arrow keys work too.</span></p>
+      <div class="stage" id="moves"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="A podcast. The arrow keys move the box in focus."></div></div>
+      <p class="result"><strong id="crossed">0 cut</strong> <span id="drag-status">through a box.</span></p>
+      <p class="unseen" id="drag-said" role="status"></p>
+      <pre class="sample" role="region" aria-label="The code for every step of a drag" tabindex="0"><code><s>// at every step of the drag</s>
+paths = routeEdges(nodes, edges, {
+  previous: paths, <s>// wires that still fit stay</s>
+  dragging: <i>true</i>, <s>// every step is quick</s>
+});</code></pre>
+      <p class="note"><a href="guide/drag.html">how to use it</a>, in JavaScript, Python and Blood.</p>
+    </div>
+  </section>
+
   <section class="band" id="routing" aria-labelledby="h-wires">
     <div class="rail">
       <h2 id="h-wires">Wire routing</h2>
@@ -104,13 +137,13 @@
       <div class="head">
         <fieldset class="tabs"><legend class="unseen">Version</legend>
           <label><input type="radio" name="version" id="v-old" checked>v0.1.2</label>
-          <label><input type="radio" name="version" id="v-new">v0.2.4</label>
+          <label><input type="radio" name="version" id="v-new">v0.3.0</label>
         </fieldset>
       </div>
       <p class="try">a web shop, with groups inside groups. <span>compare the two versions.</span></p>
       <div class="stage" id="wires"><canvas aria-hidden="true"></canvas><div class="labels" role="group" aria-label="Web shop"></div></div>
       <p class="result" role="status"><strong id="cut">0</strong> <span>wires cut through a box.</span></p>
-      <p class="note">v0.1.2 is a saved layout. v0.2.4 runs in your browser.</p>
+      <p class="note">v0.1.2 is a saved layout. v0.3.0 runs in your browser.</p>
     </div>
   </section>
 
@@ -272,18 +305,19 @@ result[<b>"nodes"</b>][1][<b>"x"</b>]  <s># nodes have x and y, edges have bends
       <div class="wide stack" role="region" aria-labelledby="h-speed" tabindex="0"><table>
         <thead><tr><td></td><th scope="col">Stratum, elkjs API</th><th scope="col">elkjs</th><th scope="col">Stratum, dagre API</th><th scope="col">dagre</th></tr></thead>
         <tbody>
-          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, elkjs API"><b>3.02 ms</b></td><td data-of="elkjs">206 ms</td><td data-of="Stratum, dagre API"><b>2.23 ms</b></td><td data-of="dagre">343 ms</td></tr>
-          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, elkjs API"><b>7.54 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="Stratum, dagre API"><b>6.58 ms</b></td><td data-of="dagre">2.7 s</td></tr>
-          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, elkjs API"><b>38.6 ms</b></td><td data-of="elkjs">34.7 s</td><td data-of="Stratum, dagre API"><b>37.2 ms</b></td><td data-of="dagre">over 60 s</td></tr>
-          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, elkjs API"><b>132 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="Stratum, dagre API"><b>120 ms</b></td><td data-of="dagre">stack overflow</td></tr>
+          <tr><th scope="row">chain-1k <small>1,000 boxes</small></th><td data-of="Stratum, elkjs API"><b>2.59 ms</b></td><td data-of="elkjs">176 ms</td><td data-of="Stratum, dagre API"><b>2.21 ms</b></td><td data-of="dagre">296 ms</td></tr>
+          <tr><th scope="row">gpt2-10 <small>2,047 boxes</small></th><td data-of="Stratum, elkjs API"><b>7.29 ms</b></td><td data-of="elkjs">1.6 s</td><td data-of="Stratum, dagre API"><b>6.24 ms</b></td><td data-of="dagre">2.6 s</td></tr>
+          <tr><th scope="row">large-dataflow <small>11,695 boxes</small></th><td data-of="Stratum, elkjs API"><b>37.5 ms</b></td><td data-of="elkjs">33.7 s</td><td data-of="Stratum, dagre API"><b>33.4 ms</b></td><td data-of="dagre">over 60 s</td></tr>
+          <tr><th scope="row">transformer-x64 <small>31,590 boxes</small></th><td data-of="Stratum, elkjs API"><b>119 ms</b></td><td data-of="elkjs">stack overflow</td><td data-of="Stratum, dagre API"><b>109 ms</b></td><td data-of="dagre">stack overflow</td></tr>
         </tbody>
       </table></div>
       <p class="note">elkjs 0.12.2 and dagre 3.1.5 in Node 26, with network simplex layers and Brandes-Köpf placement. a run is stopped after 60 s.</p>
       <ul class="facts">
-        <li><b>54.8 KiB</b> the engine in WebAssembly, gzipped. it has one layout: layered.</li>
-        <li><b>69 KiB</b> the faster build, gzipped. this page and the table use it.</li>
+        <li><b>64 KiB</b> the engine in WebAssembly, gzipped. it has one layout: layered.</li>
+        <li><b>54.1 KiB</b> without new paths while you drag, if you only need layouts.</li>
+        <li><b>80.2 KiB</b> the faster build, gzipped. this page and the table use it.</li>
         <li><b>0</b> dependencies, in JavaScript and in Python.</li>
-        <li><b>22.5 ms</b> transformer-x64 in native code. layerd, a layered engine in Rust, takes 19.0 s.</li>
+        <li><b>21.3 ms</b> transformer-x64 in native code. layerd, a layered engine in Rust, takes 18.4 s.</li>
         <li><b>54 MiB</b> peak memory for that graph from Python. layerd needs 2,187 MiB.</li>
       </ul>
     </div>

@@ -9,10 +9,11 @@ Packages: `stratum-layout` on npm, `strtm` on PyPI (imported as `stratum`).
 - Graphs with a direction: workflow and node editors, pipelines, data flows, model graphs, dependency graphs.
 - React Flow auto layout, also with groups (`parentId`), including edges between a node in a group and one outside.
 - Ports, edge labels, self-loops, parallel edges, and edges that go around other nodes.
+- New paths for the edges when someone moves a node, without moving any other node.
 
 Layered is the only layout algorithm today. For graphs without a direction (such as social networks), or for force-directed, radial or circular layouts, use another library for now. Stratum does not draw graphs. It has APIs compatible with common use of elkjs and dagre, but not every option of them.
 
-Size: the WebAssembly engine is 54.8 KiB gzipped (73 KiB for the faster build). No dependencies.
+Size: the WebAssembly engine is 64 KiB gzipped (80.2 KiB for the faster build, 54.1 KiB for the one without `routeEdges()`). No dependencies.
 
 Limits: `previous` and first/last layers are ignored in graphs with groups. The terminal program has no groups, ports, edge labels or `previous`. The full list is on https://tanishq-kumar.github.io/stratum/guide/limits.html
 
@@ -50,6 +51,16 @@ setNodes(next.nodes); // position is relative to the parent, as React Flow expec
 setEdges(next.edges);
 ```
 
+When someone drags a node, keep all positions and ask for new edge paths (`routeReactFlow()` does the same for React Flow nodes and edges):
+
+```js
+import { routeEdges } from "stratum-layout";
+
+let paths = routeEdges(nodes, edges, { direction: "RIGHT" }); // nodes need x, y, width, height
+paths = routeEdges(moved, edges, { direction: "RIGHT", previous: paths, dragging: true }); // every step
+paths = routeEdges(moved, edges, { direction: "RIGHT", previous: paths }); // once after the drop
+```
+
 ## Python
 
 ```bash
@@ -74,7 +85,8 @@ result["nodes"][0]["x"]
 - React Flow draws its own edges. To show Stratum's routes, use a custom edge with `sourcePoint`, `bendPoints` and `targetPoint`: see the React Flow guide.
 - Give a React Flow group its size when you draw it: `style: { ...node.style, ...node.measured }`.
 - With the dev server of Vite 5, 6 or 7, add `optimizeDeps: { exclude: ["stratum-layout"] }` to the Vite config.
-- `previous` keeps the order of nodes after an edit, but only in graphs without groups. Positions can still shift.
+- `previous` keeps the order of nodes after an edit, but only in graphs without groups. Positions can still shift. To keep every position, use `routeEdges()` instead of a new layout.
+- `routeEdges()` and `routeReactFlow()` are not in the smallest build (`variant: "layout"`).
 
 ## Docs
 
@@ -87,6 +99,6 @@ result["nodes"][0]["x"]
 - [TypeScript types](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/packages/js/src/index.d.ts): every option and result
 - [Changelog](https://raw.githubusercontent.com/tanishq-kumar/stratum/main/CHANGELOG.md): every change
 - [Changelog with examples](https://tanishq-kumar.github.io/stratum/changelog.html): a support agent, a pull request, a sales pipeline and a dependency graph
-- [Live demo](https://tanishq-kumar.github.io/stratum/): stable edits, wire routing and a small playground
+- [Live demo](https://tanishq-kumar.github.io/stratum/): stable edits, new paths while you drag, wire routing and a small playground
 - [Playground](https://tanishq-kumar.github.io/stratum/playground.html): draw a graph by hand or as text, with groups, edge labels, ports and line styles, and copy it as JavaScript, Python or Blood code
 - [Model graphs](https://tanishq-kumar.github.io/stratum/models.html): GPT-2, Llama 3, Mixtral, the 2017 Transformer, ResNet-50 and U-Net, laid out in the browser

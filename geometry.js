@@ -5,7 +5,7 @@ export const parents = (r) => new Set(r.nodes.map(parentOf).filter(Boolean));
 const middle = (n) => [n.x + n.width / 2, n.y + n.height / 2];
 
 /** The part of the line from a to b that lies inside a box, as [from, to] in 0..1, or null. */
-function inside(a, b, n) {
+export function inside(a, b, n) {
   let lo = 0;
   let hi = 1;
   for (const [k, from, size] of [[0, n.x, n.width], [1, n.y, n.height]]) {

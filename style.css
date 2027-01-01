@@ -90,6 +90,9 @@ pre { margin-top: 1.6em; color: var(--text); font: inherit; overflow-x: auto; & 
 
 .stage { position: relative; height: 330px; margin: 1.4em 0; overflow: hidden; contain: strict; }
 #wires { height: 400px; }
+/* Boxes that can be dragged. The rest still scrolls the page on a phone. */
+.result + .unseen + .sample { margin-top: 1.4em; }
+#moves, #shift { height: 420px; & .box { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; } &.carrying, &.carrying .box { cursor: grabbing; } & .under { color: transparent; } }
 #model { height: clamp(360px, 46vh, 520px); }
 .stage canvas { display: block; image-rendering: pixelated; }
 .labels { position: absolute; inset: 0; }
@@ -359,7 +362,8 @@ footer {
   .stage#parcel { height: 460px; } .stage#agent, #pipeline { height: 460px; } #pull { height: 380px; }
   .uses, .fit, .fixes li { grid-template-columns: minmax(0, 1fr); }
   .sample { padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #memory, #wires { height: 600px; }
+  #memory, #wires, #moves, #shift { height: 600px; }
+  #drag .result { min-height: 2lh; }
   #model { height: 520px; }
   .bench, .full .bench { height: auto; grid-template: auto auto auto / minmax(0, 1fr); }
   .menu button { padding: 0 6px; font-size: 13px; }

@@ -284,13 +284,13 @@ def text():
 
     (ROOT / "guide.md").write_text(f"""# Stratum guide
 
-Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and Blood and `--svg` in the terminal. Version 0.2.4, MIT license.
+Stratum is a layered (Sugiyama) graph layout engine. It takes boxes with sizes and the lines between them, and returns positions, line routes and label places. Drawing is up to you, except for `to_svg()` in Python and Blood and `--svg` in the terminal. Version 0.3.0, MIT license.
 
 - JavaScript and TypeScript: `{r.INSTALL["js"]}`
 - Python 3.11 or newer: `{r.INSTALL["py"]}`, then `import stratum`
 - Blood: `{r.INSTALL["blood"]}`
 
-Every example below was run with version 0.2.4. Where an example has more than one language, all of them give the same positions.
+Every example below was run with version 0.3.0. Where an example has more than one language, all of them give the same positions.
 
 ## Pick a function
 
@@ -300,7 +300,9 @@ Every example below was run with version 0.2.4. Where an example has more than o
 | boxes inside groups | `layoutCompound()` | `stratum.layout_compound()` |
 | React Flow nodes and edges | `reactFlow()` | `stratum.react_flow()` |
 | an Obsidian .canvas file | `jsonCanvas()` | `stratum.json_canvas()` |
+| a box that someone dragged, and all places should stay | `routeEdges()`, `routeReactFlow()` | `stratum.route_edges()`, `stratum.route_react_flow()` |
 | thousands of boxes, as arrays of numbers | `layoutBuffers()` | `stratum.layout_buffers()` |
+| one big graph that is laid out again and again | `createGraph()` | `stratum.layout_buffers()` |
 | a NetworkX, DOT, PyTorch FX or ONNX graph | - | `from_networkx()`, `dot_layout()`, `from_pytorch_fx()`, `from_onnx()` |
 | a graph without a direction | not supported, use another library | not supported |
 
@@ -310,6 +312,7 @@ Every example below was run with version 0.2.4. Where an example has more than o
 - Give every box a `width` and `height` in pixels, as large as you draw it. Leave out the size of a group: it grows to fit.
 - `x` and `y` are the top left corner. `layout()` and `layoutCompound()` return absolute positions, `reactFlow()` returns positions relative to the parent.
 - After an edit, pass the last result as `previous`, so boxes that share a layer keep their order. It is ignored in graphs with groups, like `layerConstraint`.
+- When someone drags a box, do not lay out again. Call `routeEdges()` with `previous` and `dragging: true` at every step, and once without `dragging` after the drop. No box moves.
 - Do not guess options. The ones that most apps need are all listed here.
 
 ## Options

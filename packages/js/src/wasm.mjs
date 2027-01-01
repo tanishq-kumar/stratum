@@ -72,10 +72,10 @@ export function parseConstraint(v) {
 }
 
 // Sizes of the core's `StratumOptions` and `StratumBounds` C structs.
-const OPTIONS_BYTES = 56;
-const BOUNDS_BYTES = 32;
+export const OPTIONS_BYTES = 56;
+export const BOUNDS_BYTES = 32;
 
-function checkedAlloc(exports, bytes, align) {
+export function checkedAlloc(exports, bytes, align) {
   if (bytes <= 0) return 0;
   const ptr = exports.blood_alloc(bytes, align);
   if (ptr === 0) {
@@ -119,9 +119,21 @@ class WasmArena {
     this.pPs = 0;
     this.pPo = 0;
 
+    // One block for everything that routing reads and writes.
+    this.rCap = 0;
+    this.pRoute = 0;
+
     // `stratum_layout_ex` takes and returns C structs.
     this.pOpts = checkedAlloc(exports, OPTIONS_BYTES, 8);
     this.pBounds = checkedAlloc(exports, BOUNDS_BYTES, 8);
+  }
+
+  ensureRoute(bytes) {
+    if (bytes <= this.rCap) return;
+    if (this.rCap > 0) this.exports.blood_free(this.pRoute, this.rCap);
+    this.rCap = 0;
+    this.pRoute = checkedAlloc(this.exports, bytes, 8);
+    this.rCap = bytes;
   }
 
   ensureEdgeExtras(m) {
@@ -197,36 +209,74 @@ class WasmArena {
   }
 }
 
-let _instance = null;
+let _module = null;
+let _exports = null;
 let _arena = null;
 let _variant = null;
+
+/**
+ * Uses this instance from now on. If a call ever crashes, for example because there is no memory left, the instance
+ * refuses all later calls. So the next `getWasmRuntime()` starts a new one.
+ */
+function use({ exports }) {
+  const own = {};
+  let crashed = false;
+  for (const [name, value] of Object.entries(exports)) {
+    own[name] = typeof value !== "function" ? value : (...args) => {
+      if (crashed) {
+        // Its memory is gone with it.
+        if (name === "blood_free") return undefined;
+        throw new Error("Stratum WASM crashed in an earlier call, and this graph was lost. Create it again.");
+      }
+      try {
+        return value(...args);
+      } catch (error) {
+        // The engine itself never throws.
+        crashed = true;
+        if (_exports === own) _exports = _arena = null;
+        throw error;
+      }
+    };
+  }
+  _arena = new WasmArena(own);
+  _exports = own;
+}
 
 // Bundlers only find files that are written out like this.
 const builtInWasm = (variant) =>
   variant === "fast"
     ? new URL("../wasm/stratum.fast.wasm", import.meta.url)
-    : new URL("../wasm/stratum.wasm", import.meta.url);
+    : variant === "layout"
+      ? new URL("../wasm/stratum.layout.wasm", import.meta.url)
+      : new URL("../wasm/stratum.wasm", import.meta.url);
+
+/** The name of a variant that exists. */
+export const parseVariant = (variant) => (variant === "fast" || variant === "layout" ? variant : "size");
 
 /**
  * Initialize the Stratum Blood WebAssembly engine.
  * Idempotent when called repeatedly with the same variant and no custom source.
  *
- * @param {string | URL | ArrayBuffer | Uint8Array | Response | WebAssembly.Module | { variant?: "size" | "fast", source?: any }} [input]
+ * "size" is the default. "fast" is larger and faster. "layout" is the smallest: it has every layout, but not
+ * `routeEdges()` and `routeReactFlow()`.
+ *
+ * @param {string | URL | ArrayBuffer | Uint8Array | Response | WebAssembly.Module | { variant?: "size" | "fast" | "layout", source?: any }} [input]
  */
 export async function initStratum(input) {
   let variant = "size";
   let source = input;
   if (input && typeof input === "object" && !(input instanceof URL) && !(input instanceof ArrayBuffer) && !ArrayBuffer.isView(input) && !(input instanceof WebAssembly.Module) && typeof input.arrayBuffer !== "function") {
-    variant = input.variant === "fast" ? "fast" : "size";
+    variant = parseVariant(input.variant);
     source = input.source;
   }
 
-  if (_instance && _arena && source === undefined && _variant === variant) {
-    return _instance.exports.stratum_version();
-  }
+  const same = _module && source === undefined && _variant === variant;
+  if (same && _exports) return stratumVersion();
 
   let wasmMod;
-  if (source instanceof WebAssembly.Module) {
+  if (same) {
+    wasmMod = _module;
+  } else if (source instanceof WebAssembly.Module) {
     wasmMod = source;
   } else if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
     wasmMod = await WebAssembly.compile(source);
@@ -247,17 +297,16 @@ export async function initStratum(input) {
     }
   }
 
-  _instance = await WebAssembly.instantiate(wasmMod, {});
-  _arena = new WasmArena(_instance.exports);
+  use(await WebAssembly.instantiate(wasmMod, {}));
+  _module = wasmMod;
   _variant = source === undefined ? variant : null;
-  return _instance.exports.stratum_version();
+  return stratumVersion();
 }
 
 export function getWasmRuntime() {
-  if (!_instance || !_arena) {
-    throw new Error("Stratum WASM is not initialized. Call `await initStratum()` first.");
-  }
-  return { exports: _instance.exports, arena: _arena };
+  if (!_module) throw new Error("Stratum WASM is not initialized. Call `await initStratum()` first.");
+  if (!_exports) use(new WebAssembly.Instance(_module, {}));
+  return { exports: _exports, arena: _arena };
 }
 
 export function stratumVersion() {
@@ -265,9 +314,87 @@ export function stratumVersion() {
 }
 
 /**
- * Zero-copy-style TypedArray layout kernel backed by persistent WASM linear memory.
+ * Runs the flat layout on arrays that are in WASM memory already. `at` has the address of each, and `has` which
+ * of the optional ones to use. Returns the size of the drawing and the number of bends.
+ */
+export function runFlat(exports, at, n, m, bendCap, has, options) {
+  const labelCount = has.labels ? m : 0;
+  const portCount = has.ports ? 2 * m : 0;
+  const view = new DataView(exports.memory.buffer, at.pOpts, OPTIONS_BYTES);
+  view.setUint32(0, parseDirection(options.direction ?? "RIGHT"), true);
+  view.setUint32(4, parseLayering(options.layering ?? "LONGEST_PATH"), true);
+  view.setUint32(8, parsePlacement(options.nodePlacement ?? options.node_placement ?? "SIMPLE"), true);
+  view.setUint32(12, (options.thoroughness ?? options.crossingSweeps ?? 7) | 0, true);
+  view.setFloat64(16, Number(options.spacingNodeNode ?? options.spacing_node_node ?? 20.0), true);
+  const sbl =
+    options.spacingBetweenLayers ?? options.spacingNodeBetweenLayers ?? options.spacing_node_between_layers ?? 20.0;
+  view.setFloat64(24, Number(sbl), true);
+  view.setFloat64(32, Number(options.padding ?? 12.0), true);
+  view.setUint32(40, parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL"), true);
+  view.setBigUint64(48, BigInt((options.randomSeed ?? options.random_seed ?? 1) >>> 0), true);
+  exports.stratum_layout_ex(
+    at.pBounds, // the returned struct
+    at.pW,
+    n,
+    at.pH,
+    n,
+    at.pSrc,
+    m,
+    at.pTgt,
+    m,
+    has.constraints ? at.pC : 0,
+    has.constraints ? n : 0,
+    at.pLw,
+    labelCount,
+    at.pLh,
+    labelCount,
+    at.pPs,
+    portCount,
+    at.pPo,
+    portCount,
+    has.previous ? at.pPrev : 0,
+    has.previous ? n : 0,
+    at.pOpts,
+    at.pOx,
+    n,
+    at.pOy,
+    n,
+    at.pBs,
+    m,
+    at.pBl,
+    m,
+    at.pBx,
+    bendCap,
+    at.pBy,
+    bendCap,
+    at.pLo,
+    labelCount,
+    at.pHi,
+    labelCount,
+  );
+  // The memory may have grown during the layout, so take the buffer again.
+  const bounds = new DataView(exports.memory.buffer, at.pBounds, BOUNDS_BYTES);
+  const status = bounds.getInt32(24, true);
+  if (status !== 0) throw new Error(`stratum_layout_ex failed with status ${status}`);
+  const totalBends = Number(bounds.getBigUint64(16, true));
+  if (totalBends > bendCap) throw new Error(`${totalBends} bends do not fit the buffer of ${bendCap}`);
+  return { width: bounds.getFloat64(0, true), height: bounds.getFloat64(8, true), totalBends };
+}
+
+// The core knows the most bends a graph can need, so one layout pass is always enough. Ports can add 4 to each edge.
+export const maxBends = (exports, at, n, m, hasPorts) =>
+  Math.max(Number(exports.stratum_max_bends(n, at.pSrc, m, at.pTgt, m)) + (hasPorts ? 4 * m : 0), 1);
+
+/**
+ * Layout of typed arrays. They are copied into the memory of the engine, and the results out of it, so these are
+ * yours to keep. `createGraph` does the same without the copies.
  */
 export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
+  return readFlat(widths, heights, edgeSrc, edgeTgt, options, true);
+}
+
+/** `layoutBuffers`. Without `keep`, only the label gaps are copied out, and the next call overwrites the rest. */
+export function readFlat(widths, heights, edgeSrc, edgeTgt, options, keep) {
   const n = widths.length;
   const m = edgeSrc.length;
   if (heights.length !== n) throw new Error(`widths (${n}) and heights (${heights.length}) mismatch`);
@@ -288,163 +415,58 @@ export function layoutBuffers(widths, heights, edgeSrc, edgeTgt, options = {}) {
   }
 
   const { exports, arena } = getWasmRuntime();
-  const dir = parseDirection(options.direction ?? "RIGHT");
-  const layering = parseLayering(options.layering ?? "LONGEST_PATH");
-  const placement = parsePlacement(options.nodePlacement ?? options.node_placement ?? "SIMPLE");
-  const sweeps = (options.thoroughness ?? options.crossingSweeps ?? 7) | 0;
-  const snn = Number(options.spacingNodeNode ?? options.spacing_node_node ?? 20.0);
-  const sbl = Number(
-    options.spacingBetweenLayers ??
-      options.spacingNodeBetweenLayers ??
-      options.spacing_node_between_layers ??
-      20.0,
-  );
-  const padding = Number(options.padding ?? 12.0);
-  const routing = parseRouting(options.edgeRouting ?? options.edge_routing ?? "ORTHOGONAL");
-  const seed = (options.randomSeed ?? options.random_seed ?? 1) >>> 0;
-
-  const constraints = options.constraints ?? null;
-  const hasConstraints = constraints != null && constraints.length === n;
-
-  const labelWidths = options.labelWidths ?? null;
-  const labelHeights = options.labelHeights ?? null;
-  const hasLabels = labelWidths != null || labelHeights != null;
-  if (hasLabels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
+  const { labelWidths, labelHeights, portSides, portOffsets, constraints, previousMiddles: previous } = options;
+  const has = {
+    constraints: constraints?.length === n,
+    labels: labelWidths != null || labelHeights != null,
+    ports: portSides != null || portOffsets != null,
+    previous: previous != null,
+  };
+  if (has.labels && (labelWidths?.length !== m || labelHeights?.length !== m)) {
     throw new Error(`labelWidths and labelHeights must both have one entry per edge (${m})`);
   }
-  const portSides = options.portSides ?? null;
-  const portOffsets = options.portOffsets ?? null;
-  const hasPorts = portSides != null || portOffsets != null;
-  if (hasPorts && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
+  if (has.ports && (portSides?.length !== 2 * m || portOffsets?.length !== 2 * m)) {
     throw new Error(`portSides and portOffsets must both have two entries per edge (${2 * m})`);
   }
-  const previous = options.previousMiddles ?? null;
-  if (previous && previous.length !== n) {
+  if (has.previous && previous.length !== n) {
     throw new Error(`previousMiddles must have one entry per node (${n})`);
   }
-  const labelCount = hasLabels ? m : 0;
-  const portCount = hasPorts ? 2 * m : 0;
 
   arena.ensureNodes(n);
   arena.ensureEdges(m);
-  if (labelCount + portCount > 0) arena.ensureEdgeExtras(m);
-  if (m > 0) {
-    new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
-    new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
-  }
-  // The core knows the most bends this graph can need, so one layout pass is always enough.
-  // Ports can add 4 bends to each edge.
-  const bendCap = Number(exports.stratum_max_bends(n, arena.pSrc, m, arena.pTgt, m)) + 2 * portCount;
-  arena.ensureBends(Math.max(bendCap, 1));
+  if (has.labels || has.ports) arena.ensureEdgeExtras(m);
+  new Uint32Array(exports.memory.buffer, arena.pSrc, m).set(edgeSrc);
+  new Uint32Array(exports.memory.buffer, arena.pTgt, m).set(edgeTgt);
+  const bendCap = maxBends(exports, arena, n, m, has.ports);
+  arena.ensureBends(bendCap);
 
   // Allocating may grow WASM memory, so take the buffer only now.
   const buf = exports.memory.buffer;
   new Float64Array(buf, arena.pW, n).set(widths);
   new Float64Array(buf, arena.pH, n).set(heights);
-  if (hasConstraints) {
-    new Uint8Array(buf, arena.pC, n).set(constraints);
-  }
-
-  if (labelCount > 0) {
+  if (has.constraints) new Uint8Array(buf, arena.pC, n).set(constraints);
+  if (has.previous) new Float64Array(buf, arena.pPrev, n).set(previous);
+  if (has.labels) {
     new Float64Array(buf, arena.pLw, m).set(labelWidths);
     new Float64Array(buf, arena.pLh, m).set(labelHeights);
   }
-  if (previous) new Float64Array(buf, arena.pPrev, n).set(previous);
-  if (portCount > 0) {
-    new Uint8Array(buf, arena.pPs, portCount).set(portSides);
-    new Float64Array(buf, arena.pPo, portCount).set(portOffsets);
-  }
-  const view = new DataView(buf);
-  view.setUint32(arena.pOpts, dir, true);
-  view.setUint32(arena.pOpts + 4, layering, true);
-  view.setUint32(arena.pOpts + 8, placement, true);
-  view.setUint32(arena.pOpts + 12, sweeps, true);
-  view.setFloat64(arena.pOpts + 16, snn, true);
-  view.setFloat64(arena.pOpts + 24, sbl, true);
-  view.setFloat64(arena.pOpts + 32, padding, true);
-  view.setUint32(arena.pOpts + 40, routing, true);
-  view.setBigUint64(arena.pOpts + 48, BigInt(seed), true);
-  exports.stratum_layout_ex(
-    arena.pBounds, // the returned struct
-    arena.pW,
-    n,
-    arena.pH,
-    n,
-    arena.pSrc,
-    m,
-    arena.pTgt,
-    m,
-    hasConstraints ? arena.pC : 0,
-    hasConstraints ? n : 0,
-    arena.pLw,
-    labelCount,
-    arena.pLh,
-    labelCount,
-    arena.pPs,
-    portCount,
-    arena.pPo,
-    portCount,
-    previous ? arena.pPrev : 0,
-    previous ? n : 0,
-    arena.pOpts,
-    arena.pOx,
-    n,
-    arena.pOy,
-    n,
-    arena.pBs,
-    m,
-    arena.pBl,
-    m,
-    arena.pBx,
-    bendCap,
-    arena.pBy,
-    bendCap,
-    arena.pLo,
-    labelCount,
-    arena.pHi,
-    labelCount,
-  );
-  // Re-read memory.buffer in case WASM memory grew during layout!
-  const bounds = new DataView(exports.memory.buffer, arena.pBounds, BOUNDS_BYTES);
-  const res = {
-    width: bounds.getFloat64(0, true),
-    height: bounds.getFloat64(8, true),
-    totalBends: Number(bounds.getBigUint64(16, true)),
-  };
-  const status = bounds.getInt32(24, true);
-  if (status !== 0) {
-    throw new Error(`stratum_layout_ex failed with status ${status}`);
-  }
-  if (res.totalBends > bendCap) {
-    throw new Error(`${res.totalBends} bends do not fit the buffer of ${bendCap}`);
+  if (has.ports) {
+    new Uint8Array(buf, arena.pPs, 2 * m).set(portSides);
+    new Float64Array(buf, arena.pPo, 2 * m).set(portOffsets);
   }
 
-  const outBuf = exports.memory.buffer;
-  const x = new Float64Array(outBuf, arena.pOx, n).slice();
-  const y = new Float64Array(outBuf, arena.pOy, n).slice();
-  const bendStart = new Uint32Array(outBuf, arena.pBs, m).slice();
-  const bendLen = new Uint32Array(outBuf, arena.pBl, m).slice();
-  const bendX = new Float64Array(outBuf, arena.pBx, res.totalBends).slice();
-  const bendY = new Float64Array(outBuf, arena.pBy, res.totalBends).slice();
-
-  const labelGaps = labelCount > 0
-    ? {
-        labelLo: new Float64Array(outBuf, arena.pLo, m).slice(),
-        labelHi: new Float64Array(outBuf, arena.pHi, m).slice(),
-      }
-    : {};
-
+  const res = runFlat(exports, arena, n, m, bendCap, has, options);
+  const copy = (type, at, length) => new type(exports.memory.buffer, at, length).slice();
+  const take = keep ? copy : (type, at, length) => new type(exports.memory.buffer, at, length);
   return {
-    ...labelGaps,
-    x,
-    y,
-    bendStart,
-    bendLen,
-    bendX,
-    bendY,
-    width: res.width,
-    height: res.height,
-    totalBends: res.totalBends,
+    ...(has.labels ? { labelLo: copy(Float64Array, arena.pLo, m), labelHi: copy(Float64Array, arena.pHi, m) } : {}),
+    x: take(Float64Array, arena.pOx, n),
+    y: take(Float64Array, arena.pOy, n),
+    bendStart: take(Uint32Array, arena.pBs, m),
+    bendLen: take(Uint32Array, arena.pBl, m),
+    bendX: take(Float64Array, arena.pBx, res.totalBends),
+    bendY: take(Float64Array, arena.pBy, res.totalBends),
+    ...res,
   };
 }
 
@@ -649,24 +671,80 @@ function runCompound(widths, heights, parentIdx, edgeSrc, edgeTgt, options, rout
 }
 
 /**
- * `stratum_place_labels` of the core, where the format of every input is described. `sizes` is the
- * offset, the size of the canvas and the padding. Returns the places in `out`, and in `canvas` how far
- * the drawing has to move and its new size.
+ * `stratum_place_labels` of the core, where the format of every array is described. `counts` has the length of
+ * each input: nodes, parents, lines, labels and points. `write` gets these arrays in the memory of the engine and
+ * fills them. `sizes` is the offset, the size of the canvas and the padding. With `canMove`, a label may move the
+ * drawing.
+ *
+ * Returns the places of the labels in `out`, and in `canvas` how far the drawing has to move and its new size. Both
+ * are in the memory of the engine too, so they are gone with the next call.
  */
-export function placeLabels(nodes, parents, lines, labels, points, vertical, sizes) {
-  const { exports } = getWasmRuntime();
-  const canvas = new Float64Array(4);
-  const out = new Float64Array(labels.length);
-  const inputs = [Float64Array.from(nodes), Int32Array.from(parents), Uint32Array.from(lines), Float64Array.from(labels), Float64Array.from(points)];
-  const all = [canvas, ...inputs, out];
-  const at = all.map((a) => checkedAlloc(exports, a.byteLength, 8));
-  // Allocating may grow WASM memory, so take the buffer only now, and again after the call.
-  const copy = (a, i) => new a.constructor(exports.memory.buffer, at[i], a.length);
-  inputs.forEach((a, i) => copy(a, i + 1).set(a));
-  const args = all.flatMap((a, i) => [at[i], a.length]);
-  exports.stratum_place_labels(at[0], ...args.slice(2, 12), vertical ? 1 : 0, ...sizes, ...args.slice(12));
-  canvas.set(copy(canvas, 0));
-  out.set(copy(out, 6));
-  all.forEach((a, i) => at[i] && exports.blood_free(at[i], a.byteLength));
-  return { out, canvas };
+export function placeLabels(counts, write, vertical, sizes, canMove) {
+  const { exports, arena } = getWasmRuntime();
+  const types = [Float64Array, Int32Array, Uint32Array, Float64Array, Float64Array];
+  // First the canvas and the result. Every array starts at a multiple of 8.
+  const starts = [32 + 8 * counts[3]];
+  types.forEach((type, i) => starts.push(starts[i] + Math.ceil((counts[i] * type.BYTES_PER_ELEMENT) / 8) * 8));
+  arena.ensureRoute(starts[5]);
+  const at = arena.pRoute;
+  write(...types.map((type, i) => new type(exports.memory.buffer, at + starts[i], counts[i])));
+  const args = counts.flatMap((count, i) => [at + starts[i], count]);
+  exports.stratum_place_labels(at, ...args, vertical ? 1 : 0, ...sizes, canMove ? 1 : 0, at + 32, counts[3]);
+  // The memory may have grown.
+  const { buffer } = exports.memory;
+  return { out: new Float64Array(buffer, at + 32, counts[3]), canvas: new Float64Array(buffer, at, 4) };
+}
+
+/**
+ * Paths for edges between nodes that keep their places, as `route_fixed` in the core. `nodes` holds x, y,
+ * width and height of each node, `edges` the source and target of each edge, and `ports` two sides and
+ * offsets per edge, or null. `before` is an earlier outcome for the same edges, or null.
+ *
+ * Returns `out`, a copy of `nodes` followed by x and y of all points, and `lens`, the number of points of
+ * each edge with the flags of the core.
+ */
+export function runRoutes(nodes, edges, parents, ports, { direction, flowOnly, gap, dragging }, before) {
+  const { exports, arena } = getWasmRuntime();
+  if (!exports.stratum_route_fixed) {
+    throw new Error('the "layout" variant of Stratum cannot route edges. Call `await initStratum()` without it.');
+  }
+  const n = nodes.length;
+  const m = edges.length / 2;
+  const p = ports ? 2 * m : 0;
+  let cap = n + 24 * m;
+  for (;;) {
+    if (before) cap = Math.max(cap, before.out.length);
+    // The parts with the largest numbers come first, so that all of them are aligned.
+    arena.ensureRoute(8 * (n + p + cap) + 4 * (3 * m + parents.length) + p + 8);
+    const pNodes = arena.pRoute;
+    const pOffsets = pNodes + 8 * n;
+    const pOut = pOffsets + 8 * p;
+    const pEdges = pOut + 8 * cap;
+    const pLens = pEdges + 8 * m;
+    const pParents = pLens + 4 * m;
+    const pSides = pParents + 4 * parents.length;
+    const buf = exports.memory.buffer;
+    new Float64Array(buf, pNodes, n).set(nodes);
+    new Uint32Array(buf, pEdges, 2 * m).set(edges);
+    new Int32Array(buf, pParents, parents.length).set(parents);
+    if (ports) {
+      new Float64Array(buf, pOffsets, p).set(ports.offsets);
+      new Uint8Array(buf, pSides, p).set(ports.sides);
+    }
+    if (before) {
+      new Float64Array(buf, pOut, before.out.length).set(before.out);
+      new Uint32Array(buf, pLens, m).set(before.lens);
+    }
+    const total = exports.stratum_route_fixed(
+      pNodes, n, pEdges, 2 * m, pParents, parents.length, pSides, p, pOffsets, p,
+      direction, flowOnly ? 1 : 0, gap, before ? before.out.length : 0, dragging ? 1 : 0, pLens, m, pOut, cap,
+    );
+    if (total < 0) throw new Error(`stratum_route_fixed failed with status ${total}`);
+    if (total <= cap) {
+      // The memory may have grown.
+      const after = exports.memory.buffer;
+      return { lens: new Uint32Array(after, pLens, m).slice(), out: new Float64Array(after, pOut, total).slice() };
+    }
+    cap = total;
+  }
 }

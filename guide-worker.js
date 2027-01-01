@@ -9,6 +9,7 @@ const ready = stratum.initStratum({ variant: "fast" }).then(() => {
     stratum.layout(nodes.slice(1), edges);
     stratum.layoutCompound(nodes, edges);
     stratum.reactFlow(nodes, edges);
+    stratum.routeEdges(stratum.layout(nodes.slice(1), edges).nodes, edges, { dragging: true });
   }
 });
 const Program = (async () => {}).constructor;
@@ -48,7 +49,7 @@ function fromDagre(g) {
 
 /** Any result as { nodes, edges } in absolute coordinates, with text ids. */
 const shape = {
-  layout: (r, [nodes, edges]) => ({ nodes: r.nodes.map((n, i) => ({ ...n, parentId: nodes[i].parentId })), edges: r.edges.map((e, i) => ({ ...e, label: edges[i].label })) }),
+  layout: (r, [nodes, edges]) => ({ nodes: (r.nodes ?? nodes).map((n, i) => ({ ...n, parentId: nodes[i].parentId })), edges: r.edges.map((e, i) => ({ ...e, label: edges[i].label })) }),
   reactFlow(r) {
     const all = new Map(r.nodes.map((n) => [n.id, n]));
     const from = (n) => {
@@ -73,7 +74,7 @@ const shape = {
     }),
   }),
 };
-shape.layoutCompound = shape.layout;
+shape.layoutCompound = shape.routeEdges = shape.layout;
 shape.fromXyflow = shape.reactFlow;
 
 onmessage = async ({ data: { job, code } }) => {
@@ -92,10 +93,24 @@ onmessage = async ({ data: { job, code } }) => {
       const ms = performance.now() - start;
       const options = args.at(-1) ?? {};
       const flow = String(options.direction ?? "RIGHT");
-      keep({ ...plain(r, args), ms, down: flow === "DOWN" || flow === "UP", style: String(options.edgeRouting ?? "ORTHOGONAL").toUpperCase() });
+      keep({ ...plain(r, args), ms, routed: name === "routeEdges", down: flow === "DOWN" || flow === "UP", style: String(options.edgeRouting ?? "ORTHOGONAL").toUpperCase() });
       return r;
     };
   }
+  // A graph that stays in the memory of the engine: every layout of it is one picture.
+  lib.createGraph = (...args) => {
+    const graph = stratum.createGraph(...args);
+    const run = graph.layout.bind(graph);
+    graph.layout = (options = {}) => {
+      const start = performance.now();
+      run(options);
+      const ms = performance.now() - start;
+      const flow = String(options.direction ?? "RIGHT");
+      keep({ ...shape.layoutBuffers(graph, [graph.widths, graph.heights, graph.from, graph.to]), ms, down: flow === "DOWN" || flow === "UP", style: String(options.edgeRouting ?? "ORTHOGONAL").toUpperCase() });
+      return graph;
+    };
+    return graph;
+  };
   const tell = (...things) => said.push(things.map((v) => (typeof v === "string" ? v : JSON.stringify(v))).join(" "));
   try {
     await ready;

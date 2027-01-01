@@ -99,7 +99,7 @@ export class Stage {
   }
 
   /** Shows a layout. With `box`, the part of the graph to fit, the view stays put if it is already that part. `fresh` nodes are stamped, `hot` nodes get a red border, and `cut` edges are drawn in blood. */
-  show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), names = null, flat = false, animate = true, box = null } = {}) {
+  show(result, { hot = new Set(), fresh = new Set(), cut = new Set(), names = null, flat = false, animate = true, glide = false, box = null } = {}) {
     const nodes = byId(result);
     const big = flat || result.nodes.length > 400;
     const groups = parents(result);
@@ -118,17 +118,31 @@ export class Stage {
     const still = !animate || calm.matches || big || !this.next || this.next.big;
     this.from = still ? null : this.now;
     const stay = box && this.next?.box === box;
+    this.paths = this.next?.edges;
     this.next = next;
     this.start = null;
     this.moving = !still;
     this.dirty = true;
     if (!stay) this.view = { z: 1, x: 0, y: 0 };
+    if (glide && !big && !calm.matches) this.glide(next);
     this.live = {};
     this.smoke = new Map();
     this.tag();
     this.spots();
     this.onview?.(this.view);
     this.kick();
+  }
+
+  /** A wire that gets another shape slides into it, while its ends stay on their boxes. `off` is how far it still is from its new path. */
+  glide(next) {
+    const way = (p) => p.slice(1).map((b, i) => Math.sign(Math.round(b[0] - p[i][0])) + 3 * Math.sign(Math.round(b[1] - p[i][1]))).join();
+    for (const [id, e] of next.edges) {
+      const old = this.now?.edges.get(id)?.even;
+      const last = this.paths?.get(id);
+      if (!old) continue;
+      const off = e.even.map((p, i) => { const near = Math.min(i, STEPS - i, 3) / 3; return [(old[i][0] - p[0]) * near, (old[i][1] - p[1]) * near]; });
+      if (last?.off || (last && way(last.path) !== way(e.path)) || off.some(([x, y]) => Math.hypot(x, y) > 20)) e.off = off;
+    }
   }
 
   /** A big graph as plain numbers. */
@@ -370,6 +384,7 @@ export class Stage {
   tick(ms) {
     this.frame = 0;
     if (!this.visible) { this.last = null; return; }
+    this.step = Math.min(ms - (this.last ?? ms), 50);
     if (!calm.matches) this.time += Math.min(ms - (this.last ?? ms), 50) / 1000;
     this.last = ms;
     if (this.moving) {
@@ -480,15 +495,21 @@ export class Stage {
     }
 
     const wire = Math.max(this.wire * k, 1.2);
+    const slow = Math.exp(-(this.step ?? 0) / 55);
     for (const [id, e] of next.edges) {
       const o = from && t < 1 ? from.edges.get(id) : null;
       const [a, b] = this.live.hold ? [e.source, e.target].map((v) => now.nodes.get(v)) : [];
       const pulled = a && [e.source, e.target].includes(this.live.hold.id) ? curve(this.ends(a).from, this.ends(b).to, this.down) : null;
-      const path = pulled ?? (o ? e.even.map((p, i) => [mix(o.even[i][0], p[0], t), mix(o.even[i][1], p[1], t)]) : e.path);
+      if (e.off) {
+        let far = 0;
+        for (const d of e.off) { d[0] *= slow; d[1] *= slow; far = Math.max(far, Math.abs(d[0]), Math.abs(d[1])); }
+        if (far < 0.4) e.off = null; else this.dirty = true;
+      }
+      const path = pulled ?? (e.off ? e.even.map((p, i) => [p[0] + e.off[i][0], p[1] + e.off[i][1]]) : o ? e.even.map((p, i) => [mix(o.even[i][0], p[0], t), mix(o.even[i][1], p[1], t)]) : e.path);
       const heat = pulled ? (this.live.mute ? 0 : 1) : id === this.lit || this.bright?.has(id) ? 1 : o ? mix(o.cut, e.cut, t) : e.cut;
       const r = blood ? wire * (from && t < 1 && !o ? t : 1) * (1 + heat * 0.25) : heat > 0.5 ? wire : 0.5;
       const pulse = blood ? 0.55 : this.drops || heat > 0.5 ? Math.min(k * 1.2, 1) * (from && t < 1 && !o ? t : 1) : 0;
-      now.edges.set(id, { even: pulled ?? (o ? path : e.even), cut: heat });
+      now.edges.set(id, { even: pulled ?? (o || e.off ? path : e.even), cut: heat });
       if (id === this.live.mute) continue;
       let at = 0;
       for (let i = 1; i < path.length; i++) {

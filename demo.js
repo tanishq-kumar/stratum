@@ -1,5 +1,6 @@
 import { initStratum, layout, layoutCompound } from "./packages/js/src/index.mjs";
 import { cutEdges, swapped } from "./geometry.js";
+import { dragging, podcast } from "./drag.js";
 import { playground } from "./playground.js";
 import { install } from "./install.js";
 import { drip } from "./logo.js";
@@ -169,7 +170,29 @@ function memory() {
   reset();
 }
 
-// 2. The same shop, laid out by both versions.
+// 2. Drag a box, and the wires find new paths.
+function moves() {
+  const status = $("#drag-status");
+  const demo = dragging(new Stage($("#moves"), { onpick() {} }), {
+    graph: podcast, narrow,
+    routed: () => $("#p-new").checked,
+    tour: (small) => (small ? { id: "publish", to: [[60, -130], [-20, -190], [-100, -280]] } : { id: "publish", to: [[-190, 40], [-330, 130], [-570, 118]] }),
+    tell({ moved, changed, count, cut, ms, held }) {
+      $("#crossed").textContent = `${cut} cut`;
+      $("#crossed").classList.toggle("stamp", cut > 0);
+      const through = `through a box.`;
+      const kept = moved && $("#p-new").checked ? ` ${changed} of ${count} wires took a new path.${ms === null ? "" : ` ${ms < 0.1 ? "under 0.1" : ms.toFixed(1)} ms for each step.`}` : "";
+      status.textContent = through + kept;
+      $("#put-back").disabled = !moved;
+      if (!held) $("#drag-said").textContent = moved ? `${cut} wires cut ${through}${kept}` : "";
+    },
+  });
+  $("#tour").addEventListener("click", demo.play);
+  $("#put-back").addEventListener("click", () => demo.reset());
+  for (const input of document.querySelectorAll("[name=paths]")) input.addEventListener("change", demo.again);
+}
+
+// 3. The same shop, laid out by both versions.
 async function wires() {
   const stage = new Stage($("#wires"));
   // Phones get the shop from top to bottom. Both v0.1.2 layouts are saved results of that version.
@@ -217,6 +240,7 @@ for (const input of uses) {
 try {
   await initStratum({ variant: "fast" });
   memory();
+  moves();
   const play = playground(narrow, OPTIONS);
   const full = $("#open-full");
   for (const type of ["pointerdown", "focus"]) full.addEventListener(type, () => { full.href = `playground.html${play.asked() === undefined ? "" : play.pack()}`; });

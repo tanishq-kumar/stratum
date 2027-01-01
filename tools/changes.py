@@ -2,6 +2,101 @@
 
 CHANGES = {}
 
+CHANGES["v0.3.0"] = dict(
+    js='''import { initStratum, layout, routeEdges } from "stratum-layout";
+
+await initStratum();
+
+const next = {
+  idea: ["script"],
+  script: ["money", "actors", "poster"],
+  money: ["film it"],
+  actors: ["film it"],
+  "film it": ["cut", "music"],
+  cut: ["cinema"],
+  music: ["cinema"],
+  poster: ["cinema"],
+};
+const names = [...Object.keys(next), "cinema"];
+const edges = Object.entries(next).flatMap(([source, all]) => all.map((target) => ({ source, target })));
+
+const { nodes, edges: lines } = layout(
+  names.map((id) => ({ id, width: 88, height: 34 })),
+  edges,
+  { spacingNodeNode: 34, spacingBetweenLayers: 60 },
+);
+let paths = lines;
+
+// call this at every step of a drag, and once more when the box is let go
+function move(id, x, y, dragging) {
+  Object.assign(nodes.find((n) => n.id === id), { x, y });
+  paths = routeEdges(nodes, edges, { previous: paths, dragging }).edges;
+  // draw each line: sourcePoint, then bends, then targetPoint
+}''',
+    py='''import stratum
+
+after = {
+    "idea": ["script"],
+    "script": ["money", "actors", "poster"],
+    "money": ["film it"],
+    "actors": ["film it"],
+    "film it": ["cut", "music"],
+    "cut": ["cinema"],
+    "music": ["cinema"],
+    "poster": ["cinema"],
+}
+names = [*after, "cinema"]
+edges = [{"source": a, "target": b} for a, steps in after.items() for b in steps]
+
+result = stratum.layout(
+    [{"id": n, "width": 88, "height": 34} for n in names],
+    edges,
+    spacing_node_node=34,
+    spacing_node_between_layers=60,
+)
+nodes, paths = result["nodes"], result["edges"]
+
+# someone moved a box. only the lines change
+cinema = next(n for n in nodes if n["id"] == "cinema")
+cinema["x"] -= 200
+cinema["y"] += 90
+paths = stratum.route_edges(nodes, edges, previous=paths)
+
+for p in paths:
+    print(p["source"], "to", p["target"], p["source_point"], p["bends"], p["target_point"])''',
+    blood='''namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError, stratum_core.RouteError } {
+    let names = ["idea", "script", "money", "actors", "film it", "cut", "music", "poster", "cinema"]
+    let widths = Vec.filled(names.len(), 88.0f64)
+    let heights = Vec.filled(names.len(), 34.0f64)
+    let from = [0u32, 1, 1, 1, 2, 3, 4, 4, 5, 6, 7]
+    let to = [1u32, 2, 3, 7, 4, 4, 5, 6, 8, 8, 8]
+
+    let options = stratum_core.default_options()
+    options.spacing_node_node = 34.0
+    options.spacing_between_layers = 60.0
+    let result = stratum_core.layout(widths, heights, from, to, options)?
+
+    // someone moved cinema. only the lines change
+    let x = [v for v in result.x]
+    let y = [v for v in result.y]
+    x[8] = x[8] - 200.0
+    y[8] = y[8] + 90.0
+
+    // call it again with the same router after the next move
+    let router = stratum_core.router_new()
+    let paths = stratum_core.route_paths(mut router, x, y, widths, heights, from, to)?
+
+    for e in 0..paths.len() {
+        let points = paths[e]
+        std.sys.Stdio.write_out("${names[from[e].to_u64()]} to ${names[to[e].to_u64()]}:")?
+        for p in points { std.sys.Stdio.write_out(" ${p.x},${p.y}")? }
+        std.sys.Stdio.write_out("\\n")?
+    }
+}''',
+)
+
 CHANGES["v0.2.4"] = dict(
     js='''import { initStratum, layout } from "stratum-layout";
 

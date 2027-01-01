@@ -92,7 +92,7 @@ function curve(e, nodes) {
     return [0, 1].map((k) => u ** 3 * p[0][k] + 3 * u * u * t * p[1][k] + 3 * u * t * t * p[2][k] + t ** 3 * p[3][k]);
   });
 }
-function show(frame, before) {
+function show(frame, before, box) {
   if (!frame.ready) {
     frame.ready = true;
     if (frame.style === "SPLINES") { const nodes = new Map(frame.nodes.map((n) => [n.id, n])); for (const e of frame.edges) curve(e, nodes); }
@@ -100,7 +100,7 @@ function show(frame, before) {
   }
   const old = before && new Set(before.nodes.map((n) => n.id));
   shown = frame;
-  draw(stage, frame, { down: frame.down, fresh: new Set(old ? frame.nodes.filter((n) => !old.has(n.id)).map((n) => n.id) : []) });
+  draw(stage, frame, { down: frame.down, ...(box && frame.routed ? { animate: false, glide: true } : {}), box, fresh: new Set(old ? frame.nodes.filter((n) => !old.has(n.id)).map((n) => n.id) : []) });
   for (const n of frame.nodes) if (n.name) { const tag = stage.tags.get(n.id); if (tag) tag.textContent = n.name; }
 }
 /** Shows the layouts one after the other, as they would arrive. */
@@ -120,13 +120,18 @@ function play({ frames: list, said = [], error, svg, saved: from }) {
   if (!list.length) { say("nothing was laid out. call one of the layout functions.", true, out); return; }
   if ($("[name=step]")) { walk(list.at(-1)); return; }
   const last = list.length - 1;
-  const pause = Math.max(140, Math.min(900, 9000 / list.length));
+  // A drag: many small steps, in one view that fits them all.
+  const drag = list.some((f) => f.routed);
+  const all = drag && list.flatMap((f) => f.nodes);
+  const most = (f) => Math.max(...all.map(f));
+  const box = drag ? [-most((n) => -n.x) - 24, -most((n) => -n.y) - 24, most((n) => n.x + n.width) + 24, most((n) => n.y + n.height) + 24] : null;
+  const pause = drag ? 70 : Math.max(140, Math.min(900, 9000 / list.length));
   const names = { py: "Python", sh: "the terminal program", c: "the C program", blood: "the Blood program" };
-  const what = (f) => (from ? `${count(f.nodes.length)}, a saved result of ${names[lang]}` : `${count(f.nodes.length)}, laid out in ${time(f.ms)} in your browser`);
+  const what = (f) => (from ? `${count(f.nodes.length)}, a saved result of ${names[lang]}` : `${count(f.nodes.length)}, ${f.routed ? "new paths" : "laid out"} in ${time(f.ms)} in your browser`);
   const step = (i) => {
-    show(list[i], i && !from ? list[i - 1] : null);
+    show(list[i], i && !from ? list[i - 1] : null, box);
     say(last ? `${i + 1} of ${last + 1}: ${what(list[i])}` : what(list[i]), false, i === last ? out : "");
-    if (i < last) timer = setTimeout(step, pause, i + 1);
+    if (i < last) timer = setTimeout(step, drag && !i ? 900 : pause, i + 1);
   };
   step(calm.matches ? last : 0);
 }

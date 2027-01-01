@@ -1,4 +1,4 @@
-import { layout, layoutCompound } from "./packages/js/src/index.mjs";
+import { layout, layoutCompound, routeEdges } from "./packages/js/src/index.mjs";
 import { bezier, curves } from "./geometry.js";
 import { id, read, write } from "./graph-text.js";
 import { draw } from "./notes.js";
@@ -50,7 +50,7 @@ function tenThousand(seed) {
   return { nodes, edges: [...edges.values()] };
 }
 /** Keeps every box where it is, or where `at` puts it, and draws the wires again only where a box moved. */
-function hold({ nodes, edges, labels, groups }, last, at, { down, style, redo, view }) {
+function hold({ nodes, edges, labels, groups }, last, at, { down, style, redo, view, dragging = false }) {
   const old = new Map(last.nodes.map((n) => [n.id, n]));
   const put = new Map();
   let box = last.box;
@@ -96,8 +96,17 @@ function hold({ nodes, edges, labels, groups }, last, at, { down, style, redo, v
   for (const [group, members] of groups) for (const m of members) (round.get(m) ?? put.get(m)).parentId = group;
   const same = (id) => { const [a, b] = [old.get(id), put.get(id)]; return a && a.x === b.x && a.y === b.y && a.width === b.width; };
   const wires = new Map(last.edges.map((e) => [e.id, e]));
+  const all = [...[...round.values()].reverse(), ...put.values()];
+  // With square corners, the engine finds a path around the boxes for every wire.
+  if (style === "ORTHOGONAL") {
+    const placed = all.map((n) => (n.ports ? { ...n, ports: n.ports.map((p) => ({ id: p.id, side: p.side, offset: p.side === "EAST" || p.side === "WEST" ? p.y - n.y : p.x - n.x })) } : n));
+    const plug = (n, key) => put.get(n).ports?.find((p) => p.id === key)?.id;
+    const asked = edges.map(([a, b]) => { const key = `${a}>${b}`; return { id: key, source: a, target: b, label: labels.get(key), sourcePort: plug(a, `${key}/s`), targetPort: plug(b, `${key}/t`) }; });
+    const r = routeEdges(placed, asked, { direction: down ? "DOWN" : "RIGHT", previous: redo ? undefined : last, dragging });
+    return { byHand: true, box, nodes: all, edges: r.edges.map((e, i) => ({ ...e, label: asked[i].label })) };
+  }
   return {
-    byHand: true, box, nodes: [...[...round.values()].reverse(), ...put.values()],
+    byHand: true, box, nodes: all,
     edges: edges.map(([a, b]) => {
       const key = `${a}>${b}`;
       const kept = wires.get(key);
@@ -614,6 +623,7 @@ export function playground(narrow, OPTIONS, onchange) {
     const grip = self ? [start[0] - box.x, start[1] - box.y] : [box.width / 2, box.height / 2];
     let ghost = null;
     let moving = false;
+    let trail = null; // the last step of a box that moves freely
     const aim = (ev) => {
       const p = place(ev);
       if (!within(p)) return null;
@@ -656,6 +666,16 @@ export function playground(narrow, OPTIONS, onchange) {
         const at = stage.root.getBoundingClientRect();
         const [gx, gy] = goal?.node ? [at.left + (here.x + box.width / 2) * stage.s + stage.ox, at.top + (here.y + box.height / 2) * stage.s + stage.oy] : [ev.clientX, ev.clientY];
         if (ghost) ghost.style.transform = `translate(${gx}px, ${gy}px) translate(-50%, -50%) scale(${goal ? stage.s : 1})`;
+        if (self && free.checked) {
+          // The box moves for real, and its wires find new paths at every step.
+          const r = hold(graph, trail ?? shown, { [self]: { x: here.x, y: here.y } }, { down: down(), style: knob.wires, redo: false, view: [-Infinity, -Infinity, Infinity, Infinity], dragging: true });
+          r.box = shown.box;
+          trail = r;
+          paper(r, { box: shown.box, animate: false, glide: true });
+          stage.point({ node: self, edges: graph.edges.filter((o) => o.includes(self)).map(id) });
+          $("#own-hint").textContent = "let go to leave it here.";
+          return;
+        }
         const live = { hold: self ? here : null, links: [] };
         const smoke = new Map();
         if (goal?.edge) {

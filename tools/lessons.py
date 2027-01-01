@@ -1002,6 +1002,121 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
 }''',
 ),
 dict(
+    id="drag",
+    group="real time",
+    name="someone drags a box",
+    title="When someone drags a box",
+    lead="a new layout would move boxes that somebody put in place. this only finds new paths for the lines, and every box stays where it is.",
+    scene=("a greenhouse that waters itself. one box is dragged away.", "click a red word in the code."),
+    points=[
+        ("places go in", "<code>routeEdges()</code> takes boxes with their <code>x</code> and <code>y</code>, for example from your last layout. it gives back only lines."),
+        ("the last paths", "hand them in as <code>previous</code>. lines that still fit stay as they are, so the picture stays calm."),
+        ("while it moves", "<code>dragging</code> keeps every step about equally quick. call it once more without it when the box is let go, and hard lines get their best path too. over 1,000 boxes that last call <a href=\"limits.html\">can be slow</a>."),
+        ("with groups", "give a box its <code>parentId</code>. all positions are absolute, also in groups. lines go around groups they do not belong to."),
+        ("in React Flow", "<code>routeReactFlow(nodes, edges, { previous })</code> does the same in <code>onNodesChange</code>. it sees by itself which box is being dragged."),
+        ("try it", "there is a graph to drag on <a href=\"../index.html#drag\">the main page</a>, and free move in <a href=\"../playground.html\">the playground</a> uses it too."),
+    ],
+    js=r'''import { initStratum, layout, routeEdges } from "stratum-layout";
+
+await initStratum();
+
+const edges = [
+  { source: "soil sensor", target: "decide" },
+  { source: "forecast", target: "decide" },
+  { source: "decide", target: "pump" },
+  { source: "decide", target: "phone" },
+  { source: "pump", target: "log" },
+  { source: "phone", target: "log" },
+];
+const names = ["soil sensor", "forecast", "decide", "pump", "phone", "log"];
+
+let { nodes, edges: paths } = layout(
+  names.map((id) => ({ id, width: 108, height: 36 })),
+  edges,
+  { direction: "«dir:RIGHT|DOWN»", spacingNodeNode: 50, spacingBetweenLayers: 60 },
+);
+
+// someone drags a box, a bit further at every step
+for (let step = 0; step < 16; step++) {
+  nodes = nodes.map((n) => (n.id === "«who:decide|pump»" ? { ...n, «dir:y: n.y|x: n.x» + 10 } : n));
+  paths = routeEdges(nodes, edges, {
+    direction: "«dir:RIGHT|DOWN»",
+    previous: paths,
+    dragging: true,
+  }).edges;
+}
+
+// and lets it go
+paths = routeEdges(nodes, edges, { direction: "«dir:RIGHT|DOWN»", previous: paths }).edges;''',
+    py=r'''import stratum
+
+edges = [
+    {"source": "soil sensor", "target": "decide"},
+    {"source": "forecast", "target": "decide"},
+    {"source": "decide", "target": "pump"},
+    {"source": "decide", "target": "phone"},
+    {"source": "pump", "target": "log"},
+    {"source": "phone", "target": "log"},
+]
+names = ["soil sensor", "forecast", "decide", "pump", "phone", "log"]
+
+result = stratum.layout(
+    [{"id": n, "width": 108, "height": 36} for n in names],
+    edges,
+    direction="«dir:RIGHT|DOWN»",
+    spacing_node_node=50,
+    spacing_node_between_layers=60,
+)
+nodes, paths = result["nodes"], result["edges"]
+
+# someone drags a box, a bit further at every step
+box = next(n for n in nodes if n["id"] == "«who:decide|pump»")
+for step in range(16):
+    box["«dir:y|x»"] += 10
+    paths = stratum.route_edges(
+        nodes, edges, direction="«dir:RIGHT|DOWN»", previous=paths, dragging=True
+    )
+
+# and lets it go
+paths = stratum.route_edges(nodes, edges, direction="«dir:RIGHT|DOWN»", previous=paths)''',
+    blood=r'''namespace hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.LayoutError, stratum_core.RouteError } {
+    let names = ["soil sensor", "forecast", "decide", "pump", "phone", "log"]
+    let widths = Vec.filled(names.len(), 108.0f64)
+    let heights = Vec.filled(names.len(), 36.0f64)
+    let from = [0u32, 1, 2, 2, 3, 4]
+    let to = [2u32, 2, 3, 4, 5, 5]
+
+    let options = stratum_core.default_options()
+    options.direction = «dir:0|2» // 0 right, 2 down
+    options.spacing_node_node = 50.0
+    options.spacing_between_layers = 60.0
+
+    let result = stratum_core.layout(widths, heights, from, to, options)?
+    let x = [v for v in result.x]
+    let y = [v for v in result.y]
+
+    // the router remembers the last paths by itself
+    let router = stratum_core.router_new()
+
+    // someone drags a box, a bit further at every step
+    for step in 0..16 {
+        «dir:y|x»[«who:2|3»] = «dir:y|x»[«who:2|3»] + 10.0
+        let moving = stratum_core.route_paths(
+            mut router, x, y, widths, heights, from, to, direction: «dir:0|2», dragging: true,
+        )?
+    }
+
+    // and lets it go
+    let paths = stratum_core.route_paths(mut router, x, y, widths, heights, from, to, direction: «dir:0|2»)?
+    for e in 0..paths.len() {
+        std.sys.Stdio.write_out("${names[from[e].to_u64()]} to ${names[to[e].to_u64()]}: ${paths[e].len()} points\n")?
+    }
+}''',
+    phone={"dir": 1},
+),
+dict(
     id="react-flow",
     group="your app",
     name="react flow",
@@ -1282,6 +1397,43 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, stratum_core.Layo
 
     std.sys.Stdio.write_out("the last box: ${result.x[count - 1]}, ${result.y[count - 1]}\n")?
 }''',
+),
+dict(
+    id="memory",
+    group="your app",
+    name="lay out again, no copies",
+    title="Lay out the same graph again and again",
+    lead="a slider, a live size, a growing box: when you lay out one big graph many times, keep it in the memory of the engine. nothing is copied in or out.",
+    scene=("the same boxes with more and more space.", "click a red word in the code."),
+    points=[
+        ("write into it", "<code>createGraph()</code> gives you empty arrays for the sizes and lines. fill them once, and later change only what changed."),
+        ("read from it", "after <code>layout()</code>, the places are in <code>graph.x</code> and <code>graph.y</code>. they stay until the next layout of this graph."),
+        ("always ask the graph", "write <code>graph.x[i]</code>, and do not keep <code>const x = graph.x</code>. when the memory grows, old arrays are empty."),
+        ("give it back", "<code>graph.free()</code> when you no longer need it. JavaScript does not clean up this memory for you."),
+        ("when it is worth it", "for 10,000 boxes, work around the layout takes 0.03 ms instead of 1.9 ms with <code>layout()</code>. for small graphs, <code>layout()</code> is easier and just as good."),
+        ("only in JavaScript", "Blood has nothing to copy, and Python reads your arrays directly with <code>layout_buffers()</code>. groups do not work here yet."),
+    ],
+    js=r'''import { initStratum, createGraph } from "stratum-layout";
+
+await initStratum();
+
+const count = «count:60|2000»;
+const graph = createGraph(count, count - 1);
+graph.widths.fill(60);
+graph.heights.fill(24);
+
+// a tree: each box leads to two more
+for (let i = 1; i < count; i++) {
+  graph.from[i - 1] = (i - 1) >> 1;
+  graph.to[i - 1] = i;
+}
+
+for (const space of [10, 20, 30, 40, 50]) {
+  graph.layout({ direction: "«dir:RIGHT|DOWN»", spacingBetweenLayers: space });
+}
+console.log("the last box is at", graph.x[count - 1], graph.y[count - 1]);
+
+graph.free(); // when you no longer need it''',
 ),
 dict(
     id="elkjs",
@@ -1641,7 +1793,7 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
 ),
 ]
 
-INSTALL = {"js": "npm install stratum-layout", "py": "pip install strtm", "blood": "blood pkg add github:tanishq-kumar/stratum@v0.2.4 --path packages/stratum_core --caps Scheduler", "agent": "Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first."}
+INSTALL = {"js": "npm install stratum-layout", "py": "pip install strtm", "blood": "blood pkg add github:tanishq-kumar/stratum@v0.3.0 --path packages/stratum_core --caps Scheduler", "agent": "Set up Stratum in this project. Read https://tanishq-kumar.github.io/stratum/guide.md first."}
 
 # Every option, for the page with the control panel. `values` are (JavaScript, Python, Blood), the default first.
 # An option without values has no button. The ones with groups=True need layout_compound().
@@ -1707,7 +1859,12 @@ RESULT = [
 ]
 # Options of single functions: (JavaScript, Python, Blood), what it is.
 MORE = [
-    (("initStratum({ variant })", "", ""), '"fast" loads a build that is a bit bigger and quicker. "size" is the default'),
+    (("initStratum({ variant })", "", ""), '"size" is the default. "fast" is a bit bigger and quicker. "layout" is the smallest, without routeEdges()'),
+    (("routeEdges({ direction })", "route_edges(direction)", "route_paths(direction)"), "where most lines go. a line starts and ends on the sides that fit it"),
+    (("routeEdges({ previous })", "route_edges(previous)", "the router"), "the last paths. lines that still fit stay as they are"),
+    (("routeEdges({ dragging })", "route_edges(dragging)", "route_paths(dragging)"), "for every step of a drag: each call takes about the same time. leave it out once the box is let go"),
+    (("routeEdges({ flowOnly })", "route_edges(flow_only)", "route_paths(flow_only)"), "lines only leave and enter on the two sides of the direction"),
+    (("routeEdges({ spacingEdgeNode })", "route_edges(spacing_edge_node)", "route_paths(spacing_edge_node)"), "pixels that lines keep from boxes where there is room. 10 by default"),
     (("reactFlow({ defaultWidth, defaultHeight })", "react_flow(default_width, default_height)", ""), "the size for boxes that have none yet"),
     (("layoutCompound({ relativeChildren })", "layout_compound(relative_children)", ""), "positions start at the corner of the group instead of the whole graph"),
     (("layoutCompound({ parentKey })", "layout_compound(parent_key)", ""), "the field with the group, if yours has another name"),
@@ -1727,7 +1884,7 @@ reactFlow(nodes, edges); // for React Flow"""), "groups"),
     ("the lines look different in React Flow", "React Flow draws its own lines. draw them with a custom edge, from these three.", ("js", "const { sourcePoint, bendPoints, targetPoint } = edge;"), "react-flow"),
     ("a group in React Flow has no size", "give it the size that came back.", ("js", "style: { ...node.style, ...node.measured }"), "react-flow"),
     ("the WASM file is not found in Vite 5, 6 or 7", "add one line to vite.config.js. Vite 8 does not need it.", ("js", 'optimizeDeps: { exclude: ["stratum-layout"] }'), None),
-    ("boxes still move a little with previous", "it keeps their order, not their exact place. they shift to make room.", None, "limits"),
+    ("boxes still move a little with previous", "it keeps their order, not their exact place. to keep every place, find new paths for the lines instead.", ("js", "const { edges: paths } = routeEdges(nodes, edges, { previous: last });"), "drag"),
     ("my graph has no direction", "Stratum only does layers for now. for friends of friends, use another library.", None, "limits"),
 ]
 
@@ -1743,6 +1900,7 @@ WHERE = (
         ("room for edge labels", True, True, True, True, False),
         ("places edge labels for you", True, True, True, True, False),
         ("previous", True, True, True, True, False),
+        ("new paths while you drag", True, True, True, True, False),
         ("draws an SVG", False, True, True, True, True),
     ],
 )
@@ -1757,9 +1915,12 @@ LIMITS = [
         ("straight lines and curves", "they can cross other boxes. corners go around every box."),
     ]),
     ("After an edit", [
-        ("previous keeps the order, not the place", "boxes that share a layer do not swap. they can still move a little to make room."),
+        ("previous keeps the order, not the place", "boxes that share a layer do not swap. they can still move a little to make room. to keep every place, <a href='drag.html'>find new paths</a> instead of a new layout."),
+        ("new paths are corners only", "straight lines and curves only come from a layout."),
+        ("very tight places", "lines that share a way run side by side. where there is almost no room, they can still share a part. if boxes lie on top of each other, some lines have to cross a box."),
     ]),
     ("Very big graphs", [
+        ("letting go of a box in a big graph", "every step of a drag is quick, but the call after it looks at all lines again. for 1,000 boxes it takes 0.1 to 0.4 seconds, and for 2,000 up to 3 seconds if many lines are long. there, keep <code>dragging</code> on, or make that call in a worker."),
         ("long lines over 2,048 boxes", "the engine then stops saving room for every long line. those lines still go around the boxes, but some take a detour past the outside."),
     ]),
     ("Next to elkjs and dagre", [

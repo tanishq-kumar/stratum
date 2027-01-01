@@ -1,4 +1,5 @@
 import { initStratum, layout, layoutCompound } from "./packages/js/src/index.mjs";
+import { dragging } from "./drag.js";
 import { swapped } from "./geometry.js";
 import { drip } from "./logo.js";
 import { draw, ends } from "./notes.js";
@@ -10,6 +11,24 @@ const box = (id, more) => ({ id, width: Math.max(56, id.length * 8 + 24), height
 const options = () => ({ direction: narrow.matches ? "DOWN" : "RIGHT", spacingNodeNode: narrow.matches ? 16 : 24, spacingBetweenLayers: 32 });
 
 const named = (r, edges) => ({ ...r, edges: r.edges.map((e, i) => ({ ...e, label: edges[i].label })) });
+
+// v0.3.0: a movie. Its boxes can be dragged.
+function movie(stage) {
+  const edges = "idea>script script>money script>actors script>poster money>film_it actors>film_it film_it>cut film_it>music cut>cinema music>cinema poster>cinema"
+    .split(" ").map((e) => e.replaceAll("_", " ")).map((id) => { const [source, target] = id.split(">"); return { id, source, target }; });
+  const names = ["idea", "script", "money", "actors", "film it", "cut", "music", "poster", "cinema"];
+  const demo = dragging(stage, {
+    narrow,
+    graph: (small) => ({ edges, nodes: names.map((id) => ({ id, width: small ? 80 : 88, height: 34 })), options: { direction: small ? "DOWN" : "RIGHT", spacingNodeNode: 34, spacingBetweenLayers: small ? 44 : 60 } }),
+    tour: (small) => (small ? { id: "cinema", to: [[90, -120], [-100, -330]] } : { id: "cinema", to: [[-120, 110], [-400, 120]] }),
+    tell({ moved, changed, count, ms, held }) {
+      $("#shift-back").disabled = !moved;
+      if (!held) $("#shift-said").textContent = moved ? `${changed} of ${count} lines took a new path.${ms === null ? "" : ` ${ms < 0.1 ? "under 0.1" : ms.toFixed(1)} ms for each step.`}` : "nothing moved yet.";
+    },
+  });
+  $("#shift-tour").addEventListener("click", demo.play);
+  $("#shift-back").addEventListener("click", () => demo.reset());
+}
 
 // v0.2.4: a parcel.
 function parcel(stage) {
@@ -93,6 +112,7 @@ for (const input of document.querySelectorAll("[name^=lang-]")) {
 
 try {
   await initStratum({ variant: "fast" });
+  movie(new Stage($("#shift"), { onpick() {} }));
   const show = [["#parcel", parcel], ["#agent", agent], ["#pull", pull], ["#pipeline", pipeline]].map(([id, f]) => { const stage = new Stage($(id)); return () => f(stage); });
   for (const f of show) f();
   narrow.addEventListener("change", () => { for (const f of show) f(); });
