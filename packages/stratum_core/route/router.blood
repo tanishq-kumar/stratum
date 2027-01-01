@@ -1,0 +1,145 @@
+namespace stratum_core
+
+// The simple way to find paths for edges between nodes that keep their places:
+//
+//     let router = stratum_core.router_new()
+//     let paths = stratum_core.route_paths(mut router, x, y, w, h, from, to)?
+//     // Someone moves a node.
+//     x[3] = x[3] + 25.0
+//     let next = stratum_core.route_paths(mut router, x, y, w, h, from, to)?
+//
+// Paths that still fit stay the same from one call to the next. `route_fixed` does the same without any
+// allocation, in memory that you prepare.
+
+// What only some graphs need. Name it in the call, and leave out the rest.
+pub struct RouteExtras {
+    // Where most edges go: 0 right, 1 left, 2 down, 3 up.
+    pub direction: u32 = 0
+    // The space that edges leave around nodes where there is room.
+    pub spacing_edge_node: f64 = 10.0
+    // Ends without a port only use the sides that fit `direction`.
+    pub flow_only: bool = false
+    // For every step of a drag, so that a call always takes about the same time. If that is not enough for
+    // a difficult edge, it may cross a node until the first call without `dragging`.
+    pub dragging: bool = false
+    // The group of each node as its place in the list, or -1. All positions are absolute.
+    pub parents: [i32] = []
+    // Two ports per edge, as for `layout`.
+    pub port_sides: [u8] = []
+    pub port_offsets: [f64] = []
+}
+
+// Names the input that does not fit the others.
+@derive(Copy, Eq, Show)
+pub enum RouteError {
+    // `y`, `w` and `h` need one entry per node, as `x`. All have to be real numbers.
+    Nodes
+    // `from` and `to` need one entry per edge, each the place of a node in the list.
+    Edges
+    // `parents` needs one entry per node.
+    Parents
+    // `port_sides` and `port_offsets` need two entries per edge.
+    Ports
+}
+
+// Remembers the last paths.
+pub struct Router {
+    ws: FixedScratch
+    nodes: Vec<f64>
+    edges: Vec<u32>
+    parents: Vec<i32>
+    lens: Vec<u32>
+    out: Vec<f64>
+    used: u64
+    direction: u32
+    flow_only: bool
+    spacing: f64
+}
+
+pub fn router_new() -> Router {
+    Router {
+        ws: fixed_scratch_new(),
+        nodes: Vec.new<f64>(),
+        edges: Vec.new<u32>(),
+        parents: Vec.new<i32>(),
+        lens: Vec.new<u32>(),
+        out: Vec.new<f64>(),
+        used: 0,
+        direction: 0,
+        flow_only: false,
+        spacing: 0.0,
+    }
+}
+
+// All points of each path, from the border of the source to the border of the target.
+pub fn route_paths(
+    mut router: Router,
+    x: [f64],
+    y: [f64],
+    w: [f64],
+    h: [f64],
+    from: [u32],
+    to: [u32],
+    extras: RouteExtras = .{},
+) -> Vec<Vec<Point>> fails { RouteError } {
+    let n = x.len()
+    let m = from.len()
+    if y.len() != n || w.len() != n || h.len() != n { fail .Nodes }
+    if to.len() != m { fail .Edges }
+    if extras.parents.len() > 0 && extras.parents.len() != n { fail .Parents }
+    let has_ports = extras.port_sides.len() > 0 || extras.port_offsets.len() > 0
+    if has_ports && (extras.port_sides.len() != 2 * m || extras.port_offsets.len() != 2 * m) { fail .Ports }
+
+    // The last paths only help if they are for the same edges and settings.
+    let same = router.nodes.len() == 4 * n && router.lens.len() == m && router.parents.len() == extras.parents.len() && router.direction == extras.direction && router.flow_only == extras.flow_only && router.spacing == extras.spacing_edge_node
+    for e in 0..m {
+        if same && (router.edges[2 * e] != from[e] || router.edges[2 * e + 1] != to[e]) { same = false }
+    }
+    for i in 0..extras.parents.len() {
+        if same && router.parents[i] != extras.parents[i] { same = false }
+    }
+    if !same {
+        router.used = 0
+        router.direction = extras.direction
+        router.flow_only = extras.flow_only
+        router.spacing = extras.spacing_edge_node
+        router.lens = Vec.filled(m, 0u32)
+        router.edges = [if i % 2 == 0 { from[i / 2] } else { to[i / 2] } for i in 0..2 * m]
+        router.parents = [p for p in extras.parents]
+    }
+    router.nodes.clear()
+    for i in 0..n {
+        router.nodes.push(x[i])
+        router.nodes.push(y[i])
+        router.nodes.push(w[i])
+        router.nodes.push(h[i])
+    }
+
+    let total = 4 * n + 24 * m
+    loop {
+        if router.out.len() < total { router.out.reserve(total - router.out.len()) }
+        while router.out.len() < total { router.out.push(0.0) }
+        // If the result does not fit, the last paths are still there for the next round.
+        let status = route_fixed(
+            mut router.ws, router.nodes, router.edges, router.parents, extras.port_sides, extras.port_offsets,
+            extras.direction, extras.flow_only, extras.spacing_edge_node, router.used, extras.dragging,
+            mut router.lens, mut router.out,
+        )
+        if status == -2 { fail .Edges }
+        if status < 0 { fail .Nodes }
+        total = status.to_u64()
+        if total <= router.out.len() {
+            router.used = total
+            break
+        }
+    }
+
+    let paths = Vec.with_capacity<Vec<Point>>(m)
+    let at = 4 * n
+    for e in 0..m {
+        let count = (router.lens[e] & ROUTE_POINTS).to_u64()
+        paths.push([Point { x: router.out[at + 2 * i], y: router.out[at + 2 * i + 1] } for i in 0..count])
+        at = at + 2 * count
+    }
+    paths
+}

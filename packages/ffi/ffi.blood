@@ -339,6 +339,33 @@ pub fn stratum_place_labels(
     )
 }
 
+// Paths for edges between nodes that keep their places, as `route_fixed` in the core. `out` receives a copy of
+// `nodes` and then the points of all paths, and `lens` the number of points of each edge plus flags. Both can hold
+// the result before, and `used` is what that call returned, or 0. If the result is
+// larger than `out`, both stay as they were.
+// With `dragging` the time of a call is limited, and the first call without it finishes what is left.
+@export("stratum_route_fixed")
+pub fn stratum_route_fixed(
+    nodes: [f64],
+    edges: [u32],
+    parent: [i32],
+    port_side: [u8],
+    port_offset: [f64],
+    direction: u32,
+    flow_only: u32,
+    gap: f64,
+    used: u32,
+    dragging: u32,
+    mut lens: [u32],
+    mut out: [f64],
+) -> i32 {
+    let ws = stratum_core.fixed_scratch_new()
+    stratum_core.route_fixed(
+        mut ws, nodes, edges, parent, port_side, port_offset, direction, flow_only != 0u32, gap, used.to_u64(), dragging != 0u32,
+        mut lens, mut out,
+    )
+}
+
 @export("stratum_layout_compound_routed_wasm")
 pub fn stratum_layout_compound_routed_wasm(
     node_w: [f64],

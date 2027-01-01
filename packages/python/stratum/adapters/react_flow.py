@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any, TypedDict
 
@@ -9,6 +10,7 @@ from stratum.compound import layout_compound
 from stratum.layout import layout
 from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
 from stratum.ports import PortSpec
+from stratum.routes import RoutedEdges, route_edges
 
 # What ``react_flow`` writes on edges. Not every layout gives all of them.
 _EDGE_KEYS = (
@@ -220,30 +222,86 @@ def react_flow(
             ]
         out_nodes.append(out)
 
-    out_edges: list[dict[str, Any]] = []
-    for idx, e in enumerate(edges):
-        eid = str(e.get("id", f"e{idx}"))
-        out = {k: v for k, v in e.items() if k not in _EDGE_KEYS}
-        res_e = edge_by_id.get(eid)
-        bends = res_e["bends"] if res_e is not None else []
-        if bends:
-            out["bends"] = bends
-            out["bendPoints"] = [{"x": bx, "y": by} for bx, by in bends]
-        if res_e is not None:
-            if "source_point" in res_e:
-                sx, sy = res_e["source_point"]
-                out["sourcePoint"] = {"x": sx, "y": sy}
-            if "target_point" in res_e:
-                tx, ty = res_e["target_point"]
-                out["targetPoint"] = {"x": tx, "y": ty}
-            if "label_position" in res_e:
-                lp = res_e["label_position"]
-                out["labelX"] = lp["cx"]
-                out["labelY"] = lp["cy"]
-                out["labelPosition"] = lp
-        out_edges.append(out)
-
+    out_edges = [
+        _with_route(e, edge_by_id.get(str(e.get("id", f"e{idx}")))) for idx, e in enumerate(edges)
+    ]
     return out_nodes, out_edges
+
+
+def _with_route(edge: Mapping[str, Any], routed: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Return a copy of a React Flow edge with the path and label place of ``routed``."""
+    out = {k: v for k, v in edge.items() if k not in _EDGE_KEYS}
+    if routed is None:
+        return out
+    if routed["bends"]:
+        out["bends"] = routed["bends"]
+        out["bendPoints"] = [{"x": bx, "y": by} for bx, by in routed["bends"]]
+    if "source_point" in routed:
+        sx, sy = routed["source_point"]
+        out["sourcePoint"] = {"x": sx, "y": sy}
+    if "target_point" in routed:
+        tx, ty = routed["target_point"]
+        out["targetPoint"] = {"x": tx, "y": ty}
+    if "label_position" in routed:
+        lp = routed["label_position"]
+        out["labelX"] = lp["cx"]
+        out["labelY"] = lp["cy"]
+        out["labelPosition"] = lp
+    return out
+
+
+def route_react_flow(
+    nodes: Sequence[Mapping[str, Any]],
+    edges: Sequence[Mapping[str, Any]],
+    *,
+    direction: str | Direction = Direction.RIGHT,
+    previous: Sequence[Mapping[str, Any]] | None = None,
+    dragging: bool | None = None,
+    flow_only: bool = False,
+    spacing_edge_node: float = 10.0,
+    default_width: float = 100.0,
+    default_height: float = 40.0,
+) -> list[dict[str, Any]]:
+    """Find new paths for React Flow edges, and leave all nodes where they are.
+
+    Returns copies of the edges, with the same fields as ``react_flow`` writes. ``previous`` takes
+    the edges of the last call. Without ``dragging`` it is on while React Flow says that a node is
+    dragged or resized. See ``route_edges`` for the other options.
+    """
+    by_id = {str(n["id"]): n for n in nodes}
+    boxes: list[dict[str, Any]] = []
+    for n in nodes:
+        width, height = _node_size(n, default_width, default_height)
+        box: dict[str, Any] = {"id": n["id"], "width": width, "height": height}
+        box["parent_id"] = n.get("parentId")
+        if n.get("ports"):
+            box["ports"] = n["ports"]
+        # React Flow keeps positions relative to the parent.
+        x = y = 0.0
+        seen: set[str] = set()
+        node: Mapping[str, Any] | None = n
+        while node is not None and str(node["id"]) not in seen:
+            seen.add(str(node["id"]))
+            position = node.get("position") or {}
+            x += float(position.get("x", math.nan))
+            y += float(position.get("y", math.nan))
+            parent = node.get("parentId")
+            node = None if parent is None else by_id.get(str(parent))
+        boxes.append({**box, "x": x, "y": y})
+    if dragging is None:
+        dragging = any(n.get("dragging") or n.get("resizing") for n in nodes)
+    routed = route_edges(
+        boxes,
+        edges,
+        direction=direction,
+        previous=previous,
+        dragging=dragging,
+        flow_only=flow_only,
+        spacing_edge_node=spacing_edge_node,
+    )
+    out = RoutedEdges(_with_route(e, path) for e, path in zip(edges, routed, strict=True))
+    out._state = routed._state
+    return out
 
 
 from_xyflow = react_flow

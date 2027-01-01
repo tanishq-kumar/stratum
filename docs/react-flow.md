@@ -150,6 +150,48 @@ With the dev server of Vite 5, 6 or 7, also add this to `vite.config.js`, so tha
 export default defineConfig({ optimizeDeps: { exclude: ["stratum-layout"] } });
 ```
 
+## New paths while someone drags a node
+
+`routeReactFlow()` finds new paths for the edges, and moves no node. This hook calls it whenever nodes or edges change:
+
+```jsx
+import { useEffect, useMemo, useRef } from "react";
+import { routeReactFlow } from "stratum-layout";
+
+function useRoutes(nodes, edges) {
+  const last = useRef(null);
+  const routed = useMemo(
+    () => routeReactFlow(nodes, edges, { direction: "RIGHT", previous: last.current }).edges,
+    [nodes, edges],
+  );
+  useEffect(() => { last.current = routed; }, [routed]);
+  return routed;
+}
+```
+
+In the example, replace `routed` and `setRouted` with it:
+
+```jsx
+const routedEdges = useRoutes(nodes, edges);
+const drawnEdges = useMemo(() => routedEdges.map(drawOnce), [routedEdges]);
+```
+
+An edge without a change stays the same object. `drawOnce` keeps what it draws for each edge, so React skips the edges that did not change:
+
+```js
+const drawings = new WeakMap();
+function drawOnce(edge) {
+  if (!drawings.has(edge)) drawings.set(edge, drawEdge(edge));
+  return drawings.get(edge);
+}
+```
+
+- **When a drag ends**: there is nothing to do. During a drag every call has a time limit, so a difficult edge may cross a node for a moment. React Flow sends one more change when the drag ends, and that call finishes all edges and removes detours that are no longer needed. If your nodes do not have React Flow's `dragging` field, set the option `dragging` yourself during a drag.
+- **Groups**: edges go around groups, and into them only for their own nodes. Give groups a size with `style`, or let React Flow measure them.
+- **Ports** need `side` and `offset`, as `reactFlow()` returns them. Without ports, an edge starts and ends at the side that fits best. With `flowOnly: true` it only uses the sides that fit `direction`.
+- **Edges close together**: edges that would share a line run side by side, 8 px apart, or closer where there is less room. Edges from the same point stay together until they split. While someone drags a node, only edges with a new path change their place.
+- **What it does not do**: in very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node. Graphs with 1,000 nodes or more, or with many nodes on top of each other, take longer, so there it can be better to call it only when the drag ends.
+
 ## Laying out again
 
 You can pass the returned nodes and edges to `reactFlow()` again, after an edit or with another direction:
