@@ -275,16 +275,15 @@ Every engine uses network simplex layering and Brandes–Köpf placement. This c
 
 The engine works on plain arrays of numbers, so `layout()` has to convert your objects or dicts on the way in and out. This is the time outside the engine, and its share of the whole call:
 
-| Nodes | JS, objects | JS, typed arrays | Python, dicts |
-|---:|---:|---:|---:|
-| 300 | 0.08 ms (3%) | 0.02 ms (1%) | 0.8 ms (29%) |
-| 1,000 | 0.3 ms (10%) | 0.03 ms (1%) | 3.3 ms (69%) |
-| 10,000 | 2.2 ms (19%) | 0.09 ms (1%) | 33 ms (76%) |
+| Nodes | JS, objects | JS, typed arrays | JS, `createGraph()` | Python, dicts |
+|---:|---:|---:|---:|---:|
+| 300 | 0.08 ms (3%) | 0.02 ms (1%) | 0.003 ms (0%) | 0.6 ms (30%) |
+| 1,000 | 0.24 ms (11%) | 0.06 ms (3%) | 0.005 ms (0%) | 2.7 ms (62%) |
+| 10,000 | 1.9 ms (17%) | 0.07 ms (1%) | 0.035 ms (0%) | 27 ms (75%) |
 
 For very large graphs, `layoutBuffers()` in JavaScript and `layout_buffers()` in Python skip nearly all of it. In Blood there is nothing to convert. [Where the time goes, and which way to use](docs/data-conversion.md)
 
-> [!NOTE]
-> **The next release will have a zero-copy way in JavaScript**, and the conversion will get cheaper in JavaScript and Python. Follow [#61](https://github.com/tanishq-kumar/stratum/issues/61).
+To convert nothing in JavaScript, use [`createGraph()`](docs/data-conversion.md#no-copy-in-javascript): your graph is in the memory of the engine from the start, and so is the result.
 
 <p align="center"><img src="docs/media/drip.png" width="800" alt=""></p>
 

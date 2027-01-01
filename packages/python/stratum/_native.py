@@ -7,13 +7,25 @@ import sys
 from array import array
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import accumulate
+from itertools import accumulate, chain
 from pathlib import Path
 from typing import Any
 
 from stratum.options import LayoutOptions
 
 BufferLike = Any
+
+
+@dataclass(frozen=True, slots=True)
+class LabelPlaces:
+    """Six values per edge: x, y, width, height and center of its label, or NaN without one.
+
+    Then how far the drawing has to move, and its new size.
+    """
+
+    boxes: list[float]
+    move: tuple[float, float]
+    size: tuple[float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,8 +42,8 @@ class CompoundLayoutResult:
     bend_y: list[float]
     total_width: float
     total_height: float
-    # Four values per edge with label sizes: see `stratum_layout_compound_ex`.
-    label_room: list[float]
+    # With label sizes.
+    labels: LabelPlaces | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,6 +306,26 @@ def _load_lib() -> ctypes.CDLL:
         ctypes.c_size_t,  # out
     ]
     lib.stratum_place_labels.restype = _LabelCanvasC
+    doubles: list[Any] = [c_dbl_p, ctypes.c_size_t]
+    numbers: list[Any] = [c_u32_p, ctypes.c_size_t]
+    lib.stratum_place_layout_labels.argtypes = [
+        *doubles * 4,  # x, y, width and height of each node
+        ctypes.POINTER(ctypes.c_int32),
+        ctypes.c_size_t,  # parents
+        *numbers * 4,  # source, target, bend_start, bend_len
+        *doubles * 6,  # bend_x, bend_y, label_w, label_h, room_lo, room_hi
+        c_u8_p,
+        ctypes.c_size_t,  # port_side
+        c_dbl_p,
+        ctypes.c_size_t,  # port_offset
+        ctypes.c_uint32,  # whole
+        ctypes.c_uint32,  # vertical
+        *[ctypes.c_double] * 5,  # offset, size, padding
+        ctypes.c_uint32,  # can_move
+        c_dbl_p,
+        ctypes.c_size_t,  # out
+    ]
+    lib.stratum_place_layout_labels.restype = _LabelCanvasC
     lib.stratum_to_svg.argtypes = [
         ctypes.c_double,
         ctypes.c_double,  # width, height
@@ -377,6 +409,8 @@ def run_layout_flat(
     label_gaps: list[tuple[float, float]] | None = None,
     ports: tuple[list[int], list[float]] | None = None,
     previous: list[float] | None = None,
+    label_places: list[LabelPlaces] | None = None,
+    offset: tuple[float, float] = (0.0, 0.0),
 ) -> tuple[
     list[float],
     list[float],
@@ -391,6 +425,8 @@ def run_layout_flat(
 
     ``label_sizes`` holds one label width and height per edge. The core then widens the layer
     gaps to fit them, and ``label_gaps`` receives the flow-axis bounds of each edge's gap.
+    ``label_places`` receives the places of the labels in a drawing with this ``offset``. An edge
+    without a label then needs NaN as its label width.
 
     ``ports`` holds the side codes and offsets of the ports at both ends of each edge, two entries
     per edge with the source end first. The core uses them to order nodes with fewer crossings, and
@@ -499,6 +535,21 @@ def run_layout_flat(
         )
         if label_gaps is not None:
             label_gaps.extend(zip(lo_arr, hi_arr, strict=True))
+        if label_places is not None and label_sizes is not None and bounds.status == 0:
+            placed = _place_layout_labels(
+                lib,
+                [(out_x, n), (out_y, n), (c_w, n), (c_h, n)],
+                (None, 0),
+                [(c_src, m), (c_tgt, m), (out_bs, m), (out_bl, m)],
+                [(out_bx, bend_cap), (out_by, bend_cap)],
+                label_sizes,
+                [_slice("d", lo_arr), _slice("d", hi_arr)],
+                [_slice("B", ps_arr), _slice("d", po_arr)],
+                options,
+                offset=offset,
+                size=(bounds.width, bounds.height),
+            )
+            label_places.append(placed)
     elif use_constrained:
         bounds = lib.stratum_layout_constrained(
             c_w,
@@ -584,10 +635,12 @@ def run_layout_compound(
     group_header_height: float,
     label_sizes: tuple[list[float], list[float]] | None = None,
     ports: tuple[list[int], list[float]] | None = None,
+    offset: tuple[float, float] = (0.0, 0.0),
 ) -> CompoundLayoutResult:
     """Lay out nested containers and route every edge. ``parents`` holds -1 for the top level.
 
-    ``label_sizes`` holds the widths and heights of the edge labels, one of each per edge.
+    ``label_sizes`` holds the widths and heights of the edge labels, one of each per edge, with NaN
+    as the width of an edge without one. Only the places of labels have the ``offset`` in them.
     ``ports`` holds side codes and offsets, two of each per edge, the source end first. A negative
     offset is a share of the side: -0.5 is its middle.
     """
@@ -683,6 +736,22 @@ def run_layout_compound(
     if total_bends > bend_cap:
         raise StratumNativeError(f"{total_bends} bends do not fit the buffer of {bend_cap}")
 
+    labels = None
+    if label_sizes is not None:
+        labels = _place_layout_labels(
+            lib,
+            [(out_x, n), (out_y, n), (out_w, n), (out_h, n)],
+            (c_parents, n),
+            [(c_src, m), (c_tgt, m), (out_bs, m), (out_bl, m)],
+            [(out_bx, bend_cap), (out_by, bend_cap)],
+            label_sizes,
+            [(out_room, 4 * label_count), (None, 0)],
+            [(c_port_side, port_count), (c_port_offset, port_count)],
+            options,
+            offset=offset,
+            size=(bounds.width, bounds.height),
+        )
+
     return CompoundLayoutResult(
         x=list(out_x),
         y=list(out_y),
@@ -694,8 +763,43 @@ def run_layout_compound(
         bend_y=_used_bends(out_by, total_bends).tolist(),
         total_width=float(bounds.width),
         total_height=float(bounds.height),
-        label_room=list(out_room),
+        labels=labels,
     )
+
+
+def _place_layout_labels(
+    lib: ctypes.CDLL,
+    boxes: Sequence[tuple[Any, int]],
+    parents: tuple[Any, int],
+    ends: Sequence[tuple[Any, int]],
+    bends: Sequence[tuple[Any, int]],
+    label_sizes: tuple[Sequence[float], Sequence[float]],
+    rooms: Sequence[tuple[Any, int]],
+    ports: Sequence[tuple[Any, int]],
+    options: LayoutOptions,
+    *,
+    offset: tuple[float, float],
+    size: tuple[float, float],
+) -> LabelPlaces:
+    """Place the labels of a layout from the arrays that it got and wrote, each with its length."""
+    count = 6 * len(label_sizes[0])
+    out = (ctypes.c_double * count)()
+    canvas = lib.stratum_place_layout_labels(
+        *chain(*boxes, parents, *ends, *bends),
+        *_slice("d", label_sizes[0]),
+        *_slice("d", label_sizes[1]),
+        *chain(*rooms, *ports),
+        int(parents[1] > 0 and int(options.edge_routing) == 0),
+        int(int(options.direction) >= 2),
+        *offset,
+        *size,
+        options.padding,
+        1,
+        out,
+        count,
+    )
+    _check_trap(lib)
+    return LabelPlaces(out[:], (canvas.move_x, canvas.move_y), (canvas.width, canvas.height))
 
 
 def run_place_labels(

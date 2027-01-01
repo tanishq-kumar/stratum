@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from stratum._native import run_layout_compound
 from stratum._nodes import check_unique_ids
-from stratum.labels import add_labels, label_size, label_text
+from stratum.labels import label_position, label_size, label_text, shifted
 from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
 from stratum.ports import edge_port_ids, edge_port_specs, resolve_node_ports
 
@@ -99,22 +100,33 @@ def layout_compound(
         group_padding=group_padding,
         group_header_height=group_header_height,
         label_sizes=(
-            ([s[0] if s else 0.0 for s in label_sizes], [s[1] if s else 0.0 for s in label_sizes])
+            (
+                [s[0] if s else math.nan for s in label_sizes],
+                [s[1] if s else 0.0 for s in label_sizes],
+            )
             if has_labels
             else None
         ),
         ports=ports,
+        offset=offset,
     )
 
-    ox, oy = offset
+    width, height = (
+        result.labels.size if result.labels else (result.total_width, result.total_height)
+    )
+    xs, ys, bend_x, bend_y = result.x, result.y, result.bend_x, result.bend_y
+    for dx, dy in (offset, result.labels.move if result.labels else (0.0, 0.0)):
+        xs, bend_x = shifted(xs, dx), shifted(bend_x, dx)
+        ys, bend_y = shifted(ys, dy), shifted(bend_y, dy)
+    all_points = list(zip(bend_x, bend_y, strict=True))
     positioned_nodes: list[dict[str, Any]] = []
     for i, nid in enumerate(all_ids):
         p = parents[i]
         positioned_nodes.append(
             {
                 "id": nid,
-                "x": result.x[i] + ox,
-                "y": result.y[i] + oy,
+                "x": xs[i],
+                "y": ys[i],
                 "width": result.width[i],
                 "height": result.height[i],
                 "parent_id": all_ids[p] if p >= 0 else None,
@@ -133,10 +145,7 @@ def layout_compound(
     positioned_edges: list[dict[str, Any]] = []
     for idx, e in enumerate(edges):
         start = result.bend_start[idx]
-        points = [
-            (result.bend_x[j] + ox, result.bend_y[j] + oy)
-            for j in range(start, start + result.bend_len[idx])
-        ]
+        points = all_points[start : start + result.bend_len[idx]]
         edge_out: dict[str, Any] = {
             "id": str(e.get("id", f"e{idx}")),
             "source": str(e["source"]),
@@ -157,25 +166,9 @@ def layout_compound(
         text = label_text(e.get("label"))
         if text is not None:
             edge_out["label"] = text
+        if result.labels and label_sizes[idx] and max(ends[idx]) < count:
+            edge_out["label_position"] = label_position(result.labels.boxes, idx)
         positioned_edges.append(edge_out)
-
-    width, height = result.total_width, result.total_height
-    labeled = {
-        i: s for i, s in enumerate(label_sizes) if s and sources[i] < count and targets[i] < count
-    }
-    if labeled:
-        width, height = add_labels(
-            positioned_nodes,
-            positioned_edges,
-            ends,
-            labeled,
-            {i: result.label_room[4 * i : 4 * i + 4] for i in labeled},
-            size=(width, height),
-            offset=offset,
-            padding=effective_opts.padding,
-            vertical=effective_opts.direction in (Direction.DOWN, Direction.UP),
-            parents=parents,
-        )
 
     if relative_children:
         for i, p in enumerate(parents):

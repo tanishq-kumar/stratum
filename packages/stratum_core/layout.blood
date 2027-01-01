@@ -115,143 +115,83 @@ pub fn layout(
 
     let x = Vec.filled(n, 0.0f64)
     let y = Vec.filled(n, 0.0f64)
+    let w = [v for v in widths]
+    let h = [v for v in heights]
     let bend_start = Vec.filled(m, 0u32)
     let bend_len = Vec.filled(m, 0u32)
+    // Ports can add 6 bends to each edge in a graph with groups, or 4.
+    let more = if !has_ports { 0u64 } else if nested { 6 * m } else { 4 * m }
+    let cap = more + if nested { max_bend_count_compound(extras.parents, from, to) } else { max_bend_count(n, from, to) }
+    let bend_x = Vec.filled(cap, 0.0f64)
+    let bend_y = Vec.filled(cap, 0.0f64)
+    // The gap of each label, or in a graph with groups all four values of its room in `lo`.
     let labels = if has_labels { m } else { 0 }
+    let lo = Vec.filled(if nested { 4 * labels } else { labels }, 0.0f64)
+    let hi = Vec.filled(if nested { 0 } else { labels }, 0.0f64)
     let ws = workspace_new()
-
-    let result = if nested {
-        let cap = max_bend_count_compound(extras.parents, from, to) + if has_ports { 6 * m } else { 0 }
-        let bend_x = Vec.filled(cap, 0.0f64)
-        let bend_y = Vec.filled(cap, 0.0f64)
-        let w = Vec.filled(n, 0.0f64)
-        let h = Vec.filled(n, 0.0f64)
-        let room = Vec.filled(4 * labels, 0.0f64)
-        let size = layout_compound_ex_with_workspace(
+    let size = if nested {
+        layout_compound_ex_with_workspace(
             mut ws, widths, heights, extras.parents, from, to, options, extras.group_padding, extras.group_header_height,
             extras.label_widths, extras.label_heights, extras.port_sides, extras.port_offsets,
-            mut x, mut y, mut w, mut h, mut bend_start, mut bend_len, mut bend_x, mut bend_y, mut room,
+            mut x, mut y, mut w, mut h, mut bend_start, mut bend_len, mut bend_x, mut bend_y, mut lo,
         )
-        Layout {
-            width: size.width,
-            height: size.height,
-            x, y, w, h,
-            bends: collect_bends(bend_start, bend_len, bend_x, bend_y),
-            label_rooms: [
-                LabelRoom { from: room[4 * e], to: room[4 * e + 1], side_from: room[4 * e + 2], side_to: room[4 * e + 3] }
-                for e in 0..labels
-            ],
-            labels: [],
-        }
     } else {
-        let cap = max_bend_count(n, from, to) + if has_ports { 4 * m } else { 0 }
-        let bend_x = Vec.filled(cap, 0.0f64)
-        let bend_y = Vec.filled(cap, 0.0f64)
-        let lo = Vec.filled(labels, 0.0f64)
-        let hi = Vec.filled(labels, 0.0f64)
-        let size = layout_flat_ex_with_workspace(
+        layout_flat_ex_with_workspace(
             mut ws, widths, heights, from, to, extras.constraints,
             extras.label_widths, extras.label_heights, extras.port_sides, extras.port_offsets, extras.previous, options,
             mut x, mut y, mut bend_start, mut bend_len, mut bend_x, mut bend_y, mut lo, mut hi,
         )
-        Layout {
-            width: size.width,
-            height: size.height,
-            x, y,
-            w: [v for v in widths],
-            h: [v for v in heights],
-            bends: collect_bends(bend_start, bend_len, bend_x, bend_y),
-            label_rooms: [LabelRoom { from: lo[e], to: hi[e], side_from: 0.0, side_to: 0.0 } for e in 0..labels],
-            labels: [],
-        }
-    }
-    if has_labels { add_labels(mut result, from, to, options, extras) }
-    result
-}
-
-// The end of an edge on node `u`: its port, or the middle of the node.
-priv fn end_point(l: Layout, u: u64, port: PortEnd) -> Point {
-    if port.side == PORT_NONE { return Point { x: l.x[u] + l.w[u] * 0.5, y: l.y[u] + l.h[u] * 0.5 } }
-    let size = if port.side == PORT_NORTH || port.side == PORT_SOUTH { l.w[u] } else { l.h[u] }
-    // In a graph with groups, a negative offset is a share of the side.
-    let offset = if port.offset < 0.0 { -port.offset * size } else { port.offset }
-    let at = port_offset_on(PortEnd { side: port.side, offset }, l.w[u], l.h[u])
-    Point {
-        x: l.x[u] + if port.side == PORT_WEST { 0.0 } else if port.side == PORT_EAST { l.w[u] } else { at },
-        y: l.y[u] + if port.side == PORT_NORTH { 0.0 } else if port.side == PORT_SOUTH { l.h[u] } else { at },
-    }
-}
-
-// Places the labels, and moves everything if one is too far to the left or top.
-priv fn add_labels(mut l: Layout, from: [u32], to: [u32], options: StratumOptions, extras: Extras) {
-    let nested = extras.parents.len() > 0
-    let nodes: Vec<f64> = []
-    for i in 0..l.x.len() {
-        for v in [l.x[i], l.y[i], l.w[i], l.h[i]] { nodes.push(v) }
-    }
-    // Only the edges that have a label.
-    let edges: Vec<u64> = []
-    let labels: Vec<f64> = []
-    let points: Vec<f64> = []
-    let lines: Vec<u32> = []
-    for e in 0..from.len() {
-        let width = sanitize_non_neg(extras.label_widths[e], 0.0)
-        let height = sanitize_non_neg(extras.label_heights[e], 0.0)
-        l.labels.push(Label { x: 0.0, y: 0.0, width, height })
-        if width == 0.0 && height == 0.0 { continue }
-        edges.push(e)
-        let room = l.label_rooms[e]
-        for v in [width, height, room.from, room.to, room.side_from, room.side_to] { labels.push(v) }
-
-        // The orthogonal routes of graphs with groups have both ends already.
-        let whole = nested && options.edge_routing == 0 && l.bends[e].len() > 1
-        let line: Vec<Point> = []
-        if !whole { line.push(end_point(l, from[e].to_u64(), port_end(extras.port_sides, extras.port_offsets, e, 0))) }
-        for p in l.bends[e] { line.push(p) }
-        if !whole { line.push(end_point(l, to[e].to_u64(), port_end(extras.port_sides, extras.port_offsets, e, 1))) }
-        for p in line {
-            points.push(p.x)
-            points.push(p.y)
-        }
-        for v in [from[e], to[e], (points.len() / 2).to_u32()] { lines.push(v) }
     }
 
+    // The labels, and how far everything moves if one is too far to the left or top.
     let vertical = options.direction >= 2
-    let out = Vec.filled(6 * edges.len(), 0.0f64)
-    let ls = label_scratch_new()
-    let canvas = place_labels(
-        mut ls, nodes, extras.parents, lines, labels, points, vertical,
-        0.0, 0.0, l.width, l.height, options.padding, true, mut out,
-    )
-    for k in 0..edges.len() {
-        l.labels[edges[k]].x = out[6 * k]
-        l.labels[edges[k]].y = out[6 * k + 1]
-    }
-    l.width = canvas.width
-    l.height = canvas.height
-    if canvas.move_x == 0.0 && canvas.move_y == 0.0 { return }
-    for i in 0..l.x.len() {
-        l.x[i] = l.x[i] + canvas.move_x
-        l.y[i] = l.y[i] + canvas.move_y
+    let canvas = LabelCanvas { move_x: 0.0, move_y: 0.0, width: size.width, height: size.height }
+    let places = Vec.filled(6 * labels, 0.0f64)
+    if has_labels {
+        let label_w = [
+            if sanitize_non_neg(extras.label_widths[e], 0.0) == 0.0 && sanitize_non_neg(extras.label_heights[e], 0.0) == 0.0 { std.f64.NAN } else { sanitize_non_neg(extras.label_widths[e], 0.0) }
+            for e in 0..m
+        ]
+        let ls = label_scratch_new()
+        canvas = place_layout_labels(
+            mut ls, x, y, w, h, extras.parents, from, to, bend_start, bend_len, bend_x, bend_y,
+            label_w, extras.label_heights, lo, hi, extras.port_sides, extras.port_offsets,
+            nested && options.edge_routing == 0, vertical, 0.0, 0.0, size.width, size.height, options.padding, true, mut places,
+        )
     }
     let along = if vertical { canvas.move_y } else { canvas.move_x }
     let across = if vertical { canvas.move_x } else { canvas.move_y }
-    for e in 0..l.bends.len() {
-        l.bends[e] = [Point { x: p.x + canvas.move_x, y: p.y + canvas.move_y } for p in l.bends[e]]
-        let room = l.label_rooms[e]
-        if room.to > room.from { l.label_rooms[e] = LabelRoom { from: room.from + along, to: room.to + along, side_from: room.side_from, side_to: room.side_to } }
-        if room.side_to > room.side_from {
-            l.label_rooms[e].side_from = room.side_from + across
-            l.label_rooms[e].side_to = room.side_to + across
-        }
+    Layout {
+        width: canvas.width,
+        height: canvas.height,
+        x: [v + canvas.move_x for v in x],
+        y: [v + canvas.move_y for v in y],
+        w,
+        h,
+        bends: collect_bends(bend_start, bend_len, bend_x, bend_y, canvas),
+        label_rooms: [
+            if nested { moved_room(lo[4 * e], lo[4 * e + 1], lo[4 * e + 2], lo[4 * e + 3], along, across) } else { moved_room(lo[e], hi[e], 0.0, 0.0, along, across) }
+            for e in 0..labels
+        ],
+        labels: [
+            if places[6 * e] == places[6 * e] { Label { x: places[6 * e], y: places[6 * e + 1], width: places[6 * e + 2], height: places[6 * e + 3] } } else { Label { x: 0.0, y: 0.0, width: 0.0, height: 0.0 } }
+            for e in 0..labels
+        ],
     }
 }
 
-priv fn collect_bends(start: [u32], len: [u32], x: [f64], y: [f64]) -> Vec<Vec<Point>> {
+// A room after the drawing moved. A range of 0..0 is not a place, so it stays.
+priv fn moved_room(from: f64, to: f64, side_from: f64, side_to: f64, along: f64, across: f64) -> LabelRoom {
+    let a = if to > from { along } else { 0.0 }
+    let b = if side_to > side_from { across } else { 0.0 }
+    LabelRoom { from: from + a, to: to + a, side_from: side_from + b, side_to: side_to + b }
+}
+
+priv fn collect_bends(start: [u32], len: [u32], x: [f64], y: [f64], canvas: LabelCanvas) -> Vec<Vec<Point>> {
     let all = Vec.with_capacity<Vec<Point>>(start.len())
     for e in 0..start.len() {
         let first = start[e].to_u64()
-        all.push([Point { x: x[i], y: y[i] } for i in first..first + len[e].to_u64()])
+        all.push([Point { x: x[i] + canvas.move_x, y: y[i] + canvas.move_y } for i in first..first + len[e].to_u64()])
     }
     all
 }

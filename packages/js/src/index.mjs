@@ -10,9 +10,11 @@ import {
   parseConstraint,
   parseDirection,
   parseRouting,
+  readFlat,
   stratumVersion,
 } from "./wasm.mjs";
 import { addLabels, labelSize } from "./labels.mjs";
+import { createGraph } from "./graph.mjs";
 import { routeEdges, routeReactFlow } from "./route.mjs";
 import {
   REACT_FLOW_EDGE_KEYS,
@@ -24,6 +26,7 @@ import {
 } from "./shared.mjs";
 
 export {
+  createGraph,
   initStratum,
   layoutBuffers,
   layoutCompoundBuffers,
@@ -101,7 +104,8 @@ export function layout(nodes, edges, options = {}) {
   const direction = parseDirection(options.direction ?? "RIGHT");
   const vertical = direction === 2 || direction === 3;
   const ports = edgePortSpecs(nodes, edges, edgeSrc, edgeTgt, widths, heights);
-  const res = layoutBuffers(widths, heights, edgeSrc, edgeTgt, {
+  // Everything but the label gaps is read before the next call into the engine.
+  const res = readFlat(widths, heights, edgeSrc, edgeTgt, {
     ...options,
     previousMiddles: options.previous ? previousMiddles(options.previous, ids, vertical) : null,
     portSides: ports?.sides ?? null,
@@ -109,7 +113,7 @@ export function layout(nodes, edges, options = {}) {
     constraints: hasConstraints ? constraints : null,
     labelWidths: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[0] ?? 0) : null,
     labelHeights: hasLabels ? Float64Array.from(labelSizes, (s) => s?.[1] ?? 0) : null,
-  });
+  }, false);
 
   const [ox, oy] = options.offset ?? [0, 0];
   const outNodes = new Array(n);
@@ -363,11 +367,9 @@ export function reactFlow(nodes, edges, options = {}) {
   const res = hasParents
     ? layoutCompound(genericNodes, genericEdges, { ...options, relativeChildren: true })
     : layout(genericNodes, genericEdges, options);
-  const posById = new Map(res.nodes.map((n) => [n.id, n]));
-  const edgeById = new Map(res.edges.map((e) => [e.id, e]));
-
-  const outNodes = nodes.map((n) => {
-    const p = posById.get(String(n.id));
+  // The result has the nodes and edges in the same order.
+  const outNodes = nodes.map((n, idx) => {
+    const p = res.nodes[idx];
     const out = {
       ...n,
       position: { x: p.x, y: p.y },
@@ -380,9 +382,8 @@ export function reactFlow(nodes, edges, options = {}) {
   // Removing keys is slow, so only do it when an earlier layout wrote some.
   const again = edges.some((e) => REACT_FLOW_EDGE_KEYS.some((key) => key in e));
   const outEdges = edges.map((e, idx) => {
-    const eid = String(e.id ?? `e${idx}`);
-    const re = edgeById.get(eid);
-    const bends = re ? re.bends : [];
+    const re = res.edges[idx];
+    const { bends } = re;
     if (again) {
       e = { ...e };
       for (const key of REACT_FLOW_EDGE_KEYS) delete e[key];
@@ -395,9 +396,9 @@ export function reactFlow(nodes, edges, options = {}) {
             bendPoints: bends.map(([x, y]) => ({ x, y })),
           }
         : { ...e };
-    if (re?.sourcePoint) out.sourcePoint = { x: re.sourcePoint[0], y: re.sourcePoint[1] };
-    if (re?.targetPoint) out.targetPoint = { x: re.targetPoint[0], y: re.targetPoint[1] };
-    if (re?.labelPosition) {
+    if (re.sourcePoint) out.sourcePoint = { x: re.sourcePoint[0], y: re.sourcePoint[1] };
+    if (re.targetPoint) out.targetPoint = { x: re.targetPoint[0], y: re.targetPoint[1] };
+    if (re.labelPosition) {
       out.labelX = re.labelPosition.cx;
       out.labelY = re.labelPosition.cy;
       out.labelPosition = re.labelPosition;
@@ -430,12 +431,11 @@ export function jsonCanvas(canvas, options = {}) {
   }));
 
   const res = layout(genericNodes, genericEdges, options);
-  const posById = new Map(res.nodes.map((n) => [n.id, n]));
 
   return {
     ...canvas,
-    nodes: rawNodes.map((n) => {
-      const p = posById.get(String(n.id));
+    nodes: rawNodes.map((n, idx) => {
+      const p = res.nodes[idx];
       return { ...n, x: Math.round(p.x), y: Math.round(p.y) };
     }),
     edges: rawEdges.map((e) => ({ ...e })),

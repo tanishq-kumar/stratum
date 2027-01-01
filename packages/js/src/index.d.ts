@@ -187,6 +187,57 @@ export function layoutBuffers(
   }
 ): BufferLayoutResult;
 
+export interface GraphExtras {
+  /** Adds `labelWidths` and `labelHeights`; layer gaps grow to fit them. */
+  labels?: boolean;
+  /** Adds `portSides` and `portOffsets`. */
+  ports?: boolean;
+  /** Adds `constraints`. */
+  constraints?: boolean;
+  /** Adds `previousMiddles`. */
+  previous?: boolean;
+}
+
+/**
+ * A graph in the memory of the engine. Take its arrays from it each time you use them: an array that you keep in a
+ * variable is empty after that memory grew, which any call of the package can do.
+ */
+export interface Graph {
+  readonly nodeCount: number;
+  readonly edgeCount: number;
+  /** Write the size of each node here. */
+  readonly widths: Float64Array;
+  readonly heights: Float64Array;
+  /** Edge e goes from node `from[e]` to node `to[e]`. */
+  readonly from: Uint32Array;
+  readonly to: Uint32Array;
+  /** As the options of `layoutBuffers`, or null without the extra. */
+  readonly labelWidths: Float64Array | null;
+  readonly labelHeights: Float64Array | null;
+  readonly portSides: Uint8Array | null;
+  readonly portOffsets: Float64Array | null;
+  readonly constraints: Uint8Array | null;
+  readonly previousMiddles: Float64Array | null;
+  /** The result. It stays until the next `layout()` or `free()` of this graph. */
+  readonly x: Float64Array;
+  readonly y: Float64Array;
+  readonly bendStart: Uint32Array;
+  readonly bendLen: Uint32Array;
+  readonly bendX: Float64Array;
+  readonly bendY: Float64Array;
+  readonly labelLo: Float64Array | null;
+  readonly labelHi: Float64Array | null;
+  readonly width: number;
+  readonly height: number;
+  readonly totalBends: number;
+  layout(options?: LayoutOptions): this;
+  /** Gives the memory back. Do not use the arrays of this graph after it. */
+  free(): void;
+}
+
+/** Memory for a graph that the engine reads and writes without a copy. */
+export function createGraph(nodeCount: number, edgeCount: number, extras?: GraphExtras): Graph;
+
 /** `parentIdx` holds the index of each node's container, or -1 for the top level. */
 export function layoutCompoundBuffers(
   widths: Float64Array,

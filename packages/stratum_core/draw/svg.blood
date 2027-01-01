@@ -314,6 +314,12 @@ priv fn rect_of(values: [f64], at: u64) -> str {
     "x=\"${fmt1(values[at])}\" y=\"${fmt1(values[at + 1])}\" width=\"${fmt1(values[at + 2])}\" height=\"${fmt1(values[at + 3])}\""
 }
 
+// The end of an edge on node `u`.
+priv fn node_end(l: Layout, u: u64, port: PortEnd) -> Point {
+    let p = end_point(l.x[u], l.y[u], l.w[u], l.h[u], port)
+    Point { x: p[0], y: p[1] }
+}
+
 // Draws the result of `layout`. `names` has the text of each node. `from`, `to`, `options` and `extras` are
 // those of the layout, and `label_texts` has the text of each edge label, or is empty.
 pub fn to_svg(
@@ -349,14 +355,14 @@ pub fn to_svg(
             let stop = port_end(extras.port_sides, extras.port_offsets, e, 1)
             if start.side != PORT_NONE {
                 ends = LINE_STARTS
-                let p = end_point(l, from[e].to_u64(), start)
+                let p = node_end(l, from[e].to_u64(), start)
                 points.push(p.x)
                 points.push(p.y)
             }
             for p in l.bends[e] { points.push(p.x); points.push(p.y) }
             if stop.side != PORT_NONE {
                 ends = ends | LINE_ENDS
-                let p = end_point(l, to[e].to_u64(), stop)
+                let p = node_end(l, to[e].to_u64(), stop)
                 points.push(p.x)
                 points.push(p.y)
             }
@@ -375,7 +381,7 @@ pub fn to_svg(
                 let node = if end % 2 == 0 { from[e] } else { to[e] }
                 let port = port_end(extras.port_sides, extras.port_offsets, e, end % 2)
                 if node.to_u64() != i || port.side == PORT_NONE { continue }
-                let p = end_point(l, i, port)
+                let p = node_end(l, i, port)
                 for v in [i.to_f64(), p.x, p.y] { ports.push(v) }
             }
         }

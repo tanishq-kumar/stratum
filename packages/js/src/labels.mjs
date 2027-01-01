@@ -41,21 +41,46 @@ export function labelSize(label, width, height) {
  * Returns the canvas `[width, height]`.
  */
 export function addLabels(nodes, edges, { sizes, roomOf, parents = [], edgeSrc, edgeTgt, vertical, offset = [0, 0], size = [0, 0], padding, canMove = true }) {
-  const [lines, labels, points] = [[], [], []];
-  const labeled = edges.filter((_, i) => sizes[i]);
-  const center = (p) => [p.x + p.width * 0.5, p.y + p.height * 0.5];
+  let [count, pointCount] = [0, 0];
   edges.forEach((e, i) => {
     if (!sizes[i]) return;
-    const [u, v] = [edgeSrc[i], edgeTgt[i]];
-    for (const [x, y] of [e.sourcePoint ?? center(nodes[u]), ...e.bends, e.targetPoint ?? center(nodes[v])]) points.push(x, y);
-    labels.push(...sizes[i], ...roomOf(i));
-    lines.push(u, v, points.length / 2);
+    count++;
+    pointCount += e.bends.length + 2;
   });
-  const boxes = nodes.flatMap((p) => [p.x, p.y, p.width, p.height]);
-  const { out, canvas } = placeLabels(boxes, parents, lines, labels, points, vertical, [...offset, ...size, Number(padding ?? 12.0)], canMove);
-  labeled.forEach((e, k) => {
-    const [x, y, width, height, cx, cy] = out.subarray(6 * k);
-    e.labelPosition = { x, y, width, height, cx, cy };
+  const counts = [4 * nodes.length, parents.length, 3 * count, 6 * count, 2 * pointCount];
+  const write = (boxes, groups, lines, labels, points) => {
+    nodes.forEach((p, i) => {
+      boxes[4 * i] = p.x;
+      boxes[4 * i + 1] = p.y;
+      boxes[4 * i + 2] = p.width;
+      boxes[4 * i + 3] = p.height;
+    });
+    groups.set(parents);
+    let [k, at] = [0, 0];
+    const put = (point) => {
+      points[at++] = point[0];
+      points[at++] = point[1];
+    };
+    const center = (p) => [p.x + p.width * 0.5, p.y + p.height * 0.5];
+    edges.forEach((e, i) => {
+      if (!sizes[i]) return;
+      put(e.sourcePoint ?? center(nodes[edgeSrc[i]]));
+      e.bends.forEach(put);
+      put(e.targetPoint ?? center(nodes[edgeTgt[i]]));
+      labels.set(sizes[i], 6 * k);
+      labels.set(roomOf(i), 6 * k + 2);
+      lines[3 * k] = edgeSrc[i];
+      lines[3 * k + 1] = edgeTgt[i];
+      lines[3 * k + 2] = at / 2;
+      k++;
+    });
+  };
+  const { out, canvas } = placeLabels(counts, write, vertical, [...offset, ...size, Number(padding ?? 12.0)], canMove);
+  let k = 0;
+  edges.forEach((e, i) => {
+    if (!sizes[i]) return;
+    e.labelPosition = { x: out[k], y: out[k + 1], width: out[k + 2], height: out[k + 3], cx: out[k + 4], cy: out[k + 5] };
+    k += 6;
   });
 
   const [dx, dy, width, height] = canvas;
