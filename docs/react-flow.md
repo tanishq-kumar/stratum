@@ -198,11 +198,11 @@ Time of one `routeReactFlow()` call for each step of dragging one node, with `st
 
 | Nodes | Median | 95% are under | Slowest | When the drag ends |
 |---:|---:|---:|---:|---:|
-| 100 | 0.29 ms | 0.71 ms | 2.7 ms | 2.0 ms |
-| 300 | 0.59 ms | 0.96 ms | 7.5 ms | 6.8 ms |
-| 1,000 | 1.5 ms | 2.5 ms | 9.5 ms | 34 ms |
+| 100 | 0.29 ms | 0.72 ms | 2.2 ms | 2.0 ms |
+| 300 | 0.61 ms | 1.0 ms | 9.2 ms | 6.9 ms |
+| 1,000 | 1.4 ms | 2.4 ms | 11 ms | 34 ms |
 
-A frame at 60 fps has 16.7 ms, and React Flow needs a part of it to draw. The first call, without `previous`, finds all paths: that takes 19 ms for 300 nodes and 117 ms for 1,000.
+A frame at 60 fps has 16.7 ms, and React Flow needs a part of it to draw. The first call, without `previous`, finds all paths: that takes 19 ms for 300 nodes and 122 ms for 1,000.
 
 These are random graphs with 1.4 edges per node, without labels, groups or ports. Each number is the median of 5 rounds, and "slowest" is the slowest step of all rounds. Node 26 on an Intel i5-11300H.
 

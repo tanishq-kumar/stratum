@@ -70,7 +70,7 @@ Edges that still fit stay the same. All positions are absolute, also in groups (
 
 Edges that would share a line run side by side, 8 px apart, or closer where there is less room. Edges from the same point stay together until they split. In very narrow or crowded places, edges can still share a part of a line. If nodes lie on top of each other, some edges have to cross a node.
 
-With `dragging=True`, a step of a drag takes 2.0 ms for 300 nodes and 7.8 ms for 1,000, on an Intel i5-11300H.
+With `dragging=True`, a step of a drag takes 1.2 ms for 300 nodes and 4.6 ms for 1,000, on an Intel i5-11300H.
 
 ## Large graphs
 
