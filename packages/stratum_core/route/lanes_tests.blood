@@ -64,6 +64,70 @@ test "lanes: in a narrow gap, edges come closer to each other but not to a node"
     for i in split + 1..all { assert nodes_on_line(nodes, out, 12 + i) == 0 }
 }
 
+test "lanes: after a move, only edges next to a new path look for a better place" {
+    // Edges 0 and 1 share a line, and far away edges 2 and 3 do too.
+    let ws = fixed_scratch_new()
+    let nodes: Vec<f64> = []
+    for far in [0.0f64, 2000.0] {
+        for place in [[0.0f64, 0.0], [200.0, 200.0], [0.0, 100.0], [200.0, 300.0]] {
+            for value in [place[0] + far, place[1], 40.0, 40.0] { nodes.push(value) }
+        }
+    }
+    let edges = [0u32, 1, 2, 3, 4, 5, 6, 7]
+    let lens = [0u32, 0, 0, 0]
+    let out = Vec.filled(100, 0.0f64)
+    assert route_fixed(mut ws, nodes, edges, [], [], [], 0u32, true, 10.0, 0u64, false, mut lens, mut out) == 64
+    assert lens == [4u32, 4, 4, 4]
+    // Put edge 3 on top of edge 2, and edge 1 to where edge 0 goes next.
+    out[58] = out[50]
+    out[60] = out[50]
+    out[42] = 120.0
+    out[44] = 120.0
+    let before = out.clone()
+    nodes[5] = 210.0
+    assert route_fixed(mut ws, nodes, edges, [], [], [], 0u32, true, 10.0, 64u64, false, mut lens, mut out) == 64
+    assert on_top(out[32..48], [0u64, 4], [4u64, 8]) == 0.0
+    assert out[48..64] == before[48..64]
+}
+
+// Moves paths apart, of which the ones from edge `first` on are new. No node is close to them. Returns how long
+// edges `a` and `b` run on top of each other then.
+priv fn on_top_after(paths: [f64], lens: [u32], first: u64, a: u64, b: u64) -> f64 {
+    let ws = fixed_scratch_new()
+    let nodes: Vec<f64> = []
+    let edges: Vec<u32> = []
+    for e in 0..lens.len() {
+        for k in 0..2 {
+            edges.push((2 * e + k).to_u32())
+            for value in [9000.0 + 100.0 * (2 * e + k).to_f64(), 9000.0, 40.0, 40.0] { nodes.push(value) }
+        }
+    }
+    let all = nodes.clone()
+    for i in 0..paths.len() { all.push(paths[i]) }
+    assert read_graph(mut ws, nodes, edges, [], all.len(), lens, all) == 0
+    let since = ws.place[first].to_u64()
+    spread_paths(mut ws, edges, 10.0, since, lens)
+    let at = [ws.place[a].to_u64() / 2, ws.place[b].to_u64() / 2]
+    on_top(ws.found, [at[0], at[0] + lens[a].to_u64()], [at[1], at[1] + lens[b].to_u64()])
+}
+
+test "lanes: an old edge that makes room for a new one does not stay on another old one" {
+    // The next part of edge 0 gets longer, and then reaches edge 1.
+    assert on_top_after([0.0f64, 0.0, 100.0, 0.0, 100.0, 100.0, 108.0, 100.0, 108.0, 200.0, 50.0, 150.0, 50.0, 100.0, 99.0, 100.0, 99.0, 150.0, 100.0, 0.0, 100.0, 90.0, 200.0, 90.0], [5u32, 4, 3], 2, 0, 1) == 0.0
+}
+
+test "lanes: an old edge looks again when the new ones are gone" {
+    assert on_top_after([92.0f64, 0.0, 100.0, 0.0, 100.0, 100.0, 116.0, 100.0, 120.0, 10.0, 108.0, 10.0, 108.0, 20.0, 120.0, 20.0, 0.0, 10.0, 100.0, 10.0, 100.0, 90.0, 0.0, 90.0, 0.0, 12.0, 100.0, 12.0, 100.0, 88.0, 0.0, 88.0, 0.0, 14.0, 100.0, 14.0, 100.0, 86.0, 0.0, 86.0], [4u32, 4, 4, 4, 4], 2, 0, 1) == 0.0
+}
+
+test "lanes: an old edge looks again after one of its parts made room for another" {
+    assert on_top_after([92.0f64, 0.0, 100.0, 0.0, 100.0, 100.0, 108.0, 100.0, 108.0, 200.0, 200.0, 200.0, 100.0, 0.0, 100.0, 50.0, 100.0, 100.0, 108.0, 100.0, 108.0, 150.0, 108.0, 200.0], [6u32, 3, 3], 1, 0, 1) == 0.0
+}
+
+test "lanes: an old edge looks again after a new one made room for it" {
+    assert on_top_after([92.0f64, 0.0, 100.0, 0.0, 100.0, 100.0, 112.0, 100.0, 100.0, 0.0, 100.0, 10.0, 200.0, 10.0, 200.0, 20.0, 104.0, 20.0, 104.0, 80.0, 200.0, 80.0], [4u32, 3, 4], 1, 0, 1) == 0.0
+}
+
 test "property: lanes cross no node, keep both ends in place, and stay when nothing moves" (seed: u64, mut random: std.Tape) {
     let nodes = scattered_nodes(15, mut random)
     let edges = random_edges(15, 12, mut random)

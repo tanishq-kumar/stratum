@@ -110,6 +110,8 @@ pub struct FixedScratch {
     place: Vec<u32>
     // For each part of another edge close by: where it is in `found`, and where its path starts and ends.
     lanes: Vec<u32>
+    // The edges with a new path in this call.
+    fresh: Vec<u32>
     // The edges close to this one. For each edge the area it was in so far, and when it last moved to another lane
     // and was last looked at.
     close_by: Vec<u32>
@@ -153,6 +155,7 @@ pub fn fixed_scratch_new() -> FixedScratch {
         lanes: Vec.new<u32>(),
         close_by: Vec.new<u32>(),
         areas: Vec.new<f64>(),
+        fresh: Vec.new<u32>(),
         turns: Vec.new<u32>(),
         before: Vec.new<u32>(),
         old_lens: Vec.new<u32>(),

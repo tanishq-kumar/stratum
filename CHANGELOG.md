@@ -5,6 +5,12 @@ All notable changes to Stratum will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The `routeEdges()` call after a drag, the first one without `dragging`, is much faster in large graphs (#71). Before, every edge looked for a better place next to the others again. Now only new paths do, and edges right next to them. In random graphs in JS with `stratum.fast.wasm`, where edges connect nodes close to each other, it takes 2 ms instead of 24 ms for 1,000 nodes, and 4 ms instead of 96 ms for 2,000. If many edges go across the whole graph, it takes 9 ms instead of 250 ms for 1,000 nodes, and 1 s instead of 2.1 s for 2,000. With 2,000 edges at one node, it takes 18 ms instead of 187 ms. Paths of a first call, without `previous`, do not change.
+
 ## [0.3.0] - 2027-01-01
 
 Edges find new paths while someone drags a node, and nothing else moves. Labels are much faster in large graphs, and JS has a way to lay out a graph without copying it.
