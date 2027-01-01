@@ -17,12 +17,7 @@ from stratum.options import (
     LayoutOptions,
     NodePlacement,
 )
-from stratum.ports import (
-    PositionedPort,
-    edge_port_ids,
-    edge_port_specs,
-    resolve_node_ports,
-)
+from stratum.ports import PortPlace, edge_port_ids, edge_port_specs, placed_ports
 
 
 def _previous_middles(
@@ -85,31 +80,42 @@ def layout(
         random_seed=random_seed,
     )
 
+    inf = math.inf
     id_to_idx: dict[str | int, int] = {}
     idx_to_str: list[str] = []
     widths: list[float] = []
     heights: list[float] = []
-    constraints: list[int] = []
-    has_constraints = False
+    constrained: dict[int, int] = {}
+    any_ports = False
+    only_strings = True
 
     for idx, node in enumerate(nodes):
         raw_id = node["id"]
         id_to_idx[raw_id] = idx
-        idx_to_str.append(raw_id if isinstance(raw_id, str) else str(raw_id))
-        widths.append(node_size(node.get("width", 100.0)))
-        heights.append(node_size(node.get("height", 40.0)))
+        if isinstance(raw_id, str):
+            idx_to_str.append(raw_id)
+        else:
+            idx_to_str.append(str(raw_id))
+            only_strings = False
+        width = node.get("width", 100.0)
+        height = node.get("height", 40.0)
+        # Most sizes are fine as they are.
+        widths.append(width if type(width) is float and 0.0 <= width < inf else node_size(width))
+        heights.append(
+            height if type(height) is float and 0.0 <= height < inf else node_size(height)
+        )
+        if node.get("ports"):
+            any_ports = True
         raw_lc = node.get("layer_constraint")
         if raw_lc is None:
             raw_lc = node.get("layerConstraint")
-        if raw_lc is None:
-            constraints.append(0)
-        else:
+        if raw_lc is not None:
             lc = LayerConstraint.parse(raw_lc)
-            constraints.append(int(lc))
             if lc is not LayerConstraint.NONE:
-                has_constraints = True
+                constrained[idx] = int(lc)
 
-    check_unique_ids(idx_to_str)
+    if not only_strings or len(id_to_idx) != len(idx_to_str):
+        check_unique_ids(idx_to_str)
 
     edge_src: list[int] = []
     edge_tgt: list[int] = []
@@ -156,6 +162,8 @@ def layout(
     label_places: list[LabelPlaces] = []
     none = (math.nan, 0.0)
 
+    port_places: dict[int, dict[str, PortPlace]] = {}
+
     vertical = effective_opts.direction in (Direction.DOWN, Direction.UP)
     xs, ys, bend_start, bend_len, bend_x, bend_y, total_w, total_h = run_layout_flat(
         widths,
@@ -164,7 +172,7 @@ def layout(
         edge_tgt,
         effective_opts,
         parallel=parallel,
-        constraints=constraints if has_constraints else None,
+        constraints=([constrained.get(i, 0) for i in range(len(widths))] if constrained else None),
         label_sizes=(
             (
                 [label_sizes.get(i, none)[0] for i in range(len(edge_ids))],
@@ -174,11 +182,10 @@ def layout(
             else None
         ),
         label_gaps=label_gaps,
-        ports=edge_port_specs(
-            nodes,
-            edges,
-            list(zip(edge_src, edge_tgt, strict=True)),
-            list(zip(widths, heights, strict=True)),
+        ports=(
+            edge_port_specs(nodes, edges, edge_src, edge_tgt, widths, heights, places=port_places)
+            if any_ports
+            else None
         ),
         previous=(
             _previous_middles(previous, idx_to_str, vertical=vertical)
@@ -192,7 +199,7 @@ def layout(
 
     if label_places:
         total_w, total_h = label_places[0].size
-    for dx, dy in (offset, *(places.move for places in label_places)):
+    for dx, dy in (offset, *(placed.move for placed in label_places)):
         xs, bend_x = shifted(xs, dx), shifted(bend_x, dx)
         ys, bend_y = shifted(ys, dy), shifted(bend_y, dy)
     points = list(zip(bend_x, bend_y, strict=True))
@@ -201,22 +208,14 @@ def layout(
         {"id": node_id, "x": x, "y": y, "width": width, "height": height}
         for node_id, x, y, width, height in zip(idx_to_str, xs, ys, widths, heights, strict=True)
     ]
-    ports_by_node: dict[str, dict[str, PositionedPort]] = {}
-    for node, node_out in zip(nodes, positioned_nodes, strict=True):
-        nid_str = node_out["id"]
-        if has_fixed and nid_str in fixed and nid_str in pinned:
-            node_out["x"], node_out["y"] = pinned[nid_str]
-        raw_ports = node.get("ports")
-        if raw_ports:
-            resolved_ports = resolve_node_ports(
-                node_out["x"], node_out["y"], node_out["width"], node_out["height"], raw_ports
-            )
-            ports_by_node[nid_str] = {p.id: p for p in resolved_ports}
-            node_out["ports"] = [
-                {"id": p.id, "side": str(p.side), "x": p.x, "y": p.y} for p in resolved_ports
-            ]
-
-    has_ports = bool(ports_by_node)
+    if has_fixed:
+        for node_out in positioned_nodes:
+            nid_str = node_out["id"]
+            if nid_str in fixed and nid_str in pinned:
+                node_out["x"], node_out["y"] = pinned[nid_str]
+    for idx, places in port_places.items():
+        node_out = positioned_nodes[idx]
+        node_out["ports"] = placed_ports(places, nodes[idx]["ports"], node_out["x"], node_out["y"])
     positioned_edges: list[dict[str, Any]] = [
         {
             "id": edge_id,
@@ -229,18 +228,22 @@ def layout(
         )
     ]
     label_rooms: dict[int, tuple[float, float, float, float]] = {}
-    for idx, edge_out in enumerate(positioned_edges) if has_ports or has_any_label else ():
-        src_id, tgt_id = edge_out["source"], edge_out["target"]
+    for idx, edge_out in enumerate(positioned_edges) if port_places or has_any_label else ():
         raw_edge = edges[idx]
-        if has_ports:
-            sp_id, tp_id = edge_port_ids(raw_edge)
-            src_port = ports_by_node.get(src_id, {}).get(str(sp_id)) if sp_id is not None else None
-            tgt_port = ports_by_node.get(tgt_id, {}).get(str(tp_id)) if tp_id is not None else None
+        if port_places:
             # The bends already lead from port to port.
-            if src_port is not None:
-                edge_out["source_point"] = (src_port.x, src_port.y)
-            if tgt_port is not None:
-                edge_out["target_point"] = (tgt_port.x, tgt_port.y)
+            for key, node_idx, port_id in zip(
+                ("source_point", "target_point"),
+                (edge_src[idx], edge_tgt[idx]),
+                edge_port_ids(raw_edge),
+                strict=True,
+            ):
+                if port_id is None or node_idx not in port_places:
+                    continue
+                place = port_places[node_idx].get(str(port_id))
+                if place is not None:
+                    node_out = positioned_nodes[node_idx]
+                    edge_out[key] = (node_out["x"] + place[1], node_out["y"] + place[2])
 
         if idx in label_sizes:
             text = label_text(raw_edge.get("label"))
@@ -251,7 +254,8 @@ def layout(
                 continue
             lo, hi = label_gaps[idx]
             # A pinned node was moved after layout, so the gap no longer describes its edges.
-            moved = any(i in fixed and i in pinned for i in (src_id, tgt_id))
+            ends = (edge_out["source"], edge_out["target"])
+            moved = any(i in fixed and i in pinned for i in ends)
             label_rooms[idx] = (0.0, 0.0, 0.0, 0.0) if moved else (lo, hi, 0.0, 0.0)
 
     if label_sizes and has_fixed:

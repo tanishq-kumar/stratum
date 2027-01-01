@@ -10,7 +10,13 @@ from stratum._native import run_layout_compound
 from stratum._nodes import check_unique_ids
 from stratum.labels import label_position, label_size, label_text, shifted
 from stratum.options import Direction, EdgeRouting, Layering, LayoutOptions, NodePlacement
-from stratum.ports import edge_port_ids, edge_port_specs, resolve_node_ports
+from stratum.ports import (
+    PortPlace,
+    edge_port_ids,
+    edge_port_specs,
+    placed_ports,
+    port_places,
+)
 
 
 def layout_compound(
@@ -78,17 +84,20 @@ def layout_compound(
         p = index_of.get(str(raw_p), -1) if raw_p is not None else -1
         parents.append(p if p != i else -1)
 
-    label_sizes = [_label_size(e) for e in edges]
+    label_sizes = [
+        _label_size(e) if "label" in e or "label_width" in e or "labelWidth" in e else None
+        for e in edges
+    ]
     has_labels = any(label_sizes)
 
     # An unknown endpoint gets an index out of range: the core skips that edge.
     sources = [index_of.get(str(e["source"]), count) for e in edges]
     targets = [index_of.get(str(e["target"]), count) for e in edges]
-    ends = list(zip(sources, targets, strict=True))
     widths = [float(n.get("width", 100.0)) for n in nodes]
     heights = [float(n.get("height", 40.0)) for n in nodes]
+    places: dict[int, dict[str, PortPlace]] = {}
     ports = edge_port_specs(
-        nodes, edges, ends, list(zip(widths, heights, strict=True)), frozenset(parents)
+        nodes, edges, sources, targets, widths, heights, frozenset(parents), places
     )
     result = run_layout_compound(
         widths,
@@ -132,14 +141,12 @@ def layout_compound(
                 "parent_id": all_ids[p] if p >= 0 else None,
             }
         )
-        if nodes[i].get("ports"):
-            positioned_nodes[i]["ports"] = _placed_ports(positioned_nodes[i], nodes[i]["ports"])
-
-    port_points: dict[tuple[int, str], tuple[float, float]] = {}
-    if ports:
-        for i, node in enumerate(positioned_nodes):
-            for port in node.get("ports", ()):
-                port_points[i, port["id"]] = (port["x"], port["y"])
+        raw_ports = nodes[i].get("ports")
+        if raw_ports:
+            # Groups get their size from the layout, and a size that is not a number becomes 0.
+            if i not in places or (widths[i], heights[i]) != (result.width[i], result.height[i]):
+                places[i] = port_places(raw_ports, result.width[i], result.height[i])
+            positioned_nodes[i]["ports"] = placed_ports(places[i], raw_ports, xs[i], ys[i])
 
     orthogonal = effective_opts.edge_routing == EdgeRouting.ORTHOGONAL
     positioned_edges: list[dict[str, Any]] = []
@@ -158,15 +165,18 @@ def layout_compound(
             edge_out["target_point"] = points[-1]
         if ports:
             for key, end, port_id in zip(
-                ("source_point", "target_point"), ends[idx], edge_port_ids(e), strict=True
+                ("source_point", "target_point"),
+                (sources[idx], targets[idx]),
+                edge_port_ids(e),
+                strict=True,
             ):
-                point = port_points.get((end, str(port_id)))
-                if point is not None:
-                    edge_out[key] = point
+                place = places[end].get(str(port_id)) if end in places else None
+                if place is not None:
+                    edge_out[key] = (xs[end] + place[1], ys[end] + place[2])
         text = label_text(e.get("label"))
         if text is not None:
             edge_out["label"] = text
-        if result.labels and label_sizes[idx] and max(ends[idx]) < count:
+        if result.labels and label_sizes[idx] and max(sources[idx], targets[idx]) < count:
             edge_out["label_position"] = label_position(result.labels.boxes, idx)
         positioned_edges.append(edge_out)
 
@@ -175,10 +185,9 @@ def layout_compound(
             if p >= 0:
                 positioned_nodes[i]["x"] = result.x[i] - result.x[p]
                 positioned_nodes[i]["y"] = result.y[i] - result.y[p]
-                if "ports" in positioned_nodes[i]:
-                    positioned_nodes[i]["ports"] = _placed_ports(
-                        positioned_nodes[i], nodes[i]["ports"]
-                    )
+                if i in places:
+                    node = positioned_nodes[i]
+                    node["ports"] = placed_ports(places[i], nodes[i]["ports"], node["x"], node["y"])
 
     return {
         "nodes": positioned_nodes,
@@ -187,11 +196,6 @@ def layout_compound(
         "height": height,
         "edge_routing": effective_opts.edge_routing.name,
     }
-
-
-def _placed_ports(node: Mapping[str, Any], raw_ports: Sequence[Any]) -> list[dict[str, Any]]:
-    placed = resolve_node_ports(node["x"], node["y"], node["width"], node["height"], raw_ports)
-    return [{"id": p.id, "side": p.side.value, "x": p.x, "y": p.y} for p in placed]
 
 
 def _label_size(edge: Mapping[str, Any]) -> tuple[float, float] | None:

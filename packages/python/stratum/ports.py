@@ -20,24 +20,10 @@ class PortSide(StrEnum):
     def parse(cls, value: str | PortSide) -> PortSide:
         if isinstance(value, cls):
             return value
-        norm = value.strip().upper()
-        aliases = {
-            "N": cls.NORTH,
-            "TOP": cls.NORTH,
-            "NORTH": cls.NORTH,
-            "S": cls.SOUTH,
-            "BOTTOM": cls.SOUTH,
-            "SOUTH": cls.SOUTH,
-            "E": cls.EAST,
-            "RIGHT": cls.EAST,
-            "EAST": cls.EAST,
-            "W": cls.WEST,
-            "LEFT": cls.WEST,
-            "WEST": cls.WEST,
-        }
-        if norm not in aliases:
+        side = _SIDES.get(value.strip().upper())
+        if side is None:
             raise ValueError(f"unknown port side: {value!r}")
-        return aliases[norm]
+        return side
 
     def normal(self) -> tuple[float, float]:
         """Outward unit normal vector for this side."""
@@ -48,6 +34,29 @@ class PortSide(StrEnum):
         if self is PortSide.EAST:
             return (1.0, 0.0)
         return (-1.0, 0.0)
+
+
+_SIDES = {
+    "N": PortSide.NORTH,
+    "TOP": PortSide.NORTH,
+    "NORTH": PortSide.NORTH,
+    "S": PortSide.SOUTH,
+    "BOTTOM": PortSide.SOUTH,
+    "SOUTH": PortSide.SOUTH,
+    "E": PortSide.EAST,
+    "RIGHT": PortSide.EAST,
+    "EAST": PortSide.EAST,
+    "W": PortSide.WEST,
+    "LEFT": PortSide.WEST,
+    "WEST": PortSide.WEST,
+}
+
+# Codes of the sides in the native core. 0 means no port.
+_SIDE_CODES = {PortSide.NORTH: 1, PortSide.SOUTH: 2, PortSide.EAST: 3, PortSide.WEST: 4}
+_SIDE_NAMES = ("", "NORTH", "SOUTH", "EAST", "WEST")
+
+# A port on its node: the code of its side, and x and y from the top left corner of the node.
+PortPlace = tuple[int, float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +88,61 @@ def _parse_port(raw: PortSpec | Mapping[str, Any]) -> PortSpec:
     return PortSpec(id=pid, side=side, offset=offset)
 
 
+def port_places(
+    raw_ports: Sequence[PortSpec | Mapping[str, Any]], width: float, height: float
+) -> dict[str, PortPlace]:
+    """Where the ports of a node of this size are, by id. Ports without an offset share a side."""
+    specs: list[tuple[str, int, float | None]] = []
+    counts = [0, 0, 0, 0, 0]
+    for raw in raw_ports:
+        if isinstance(raw, PortSpec):
+            port_id, side, offset = raw.id, raw.side, raw.offset
+        else:
+            port_id, side, offset = str(raw["id"]), raw.get("side", "EAST"), raw.get("offset")
+        # A side has the same hash as its name.
+        code = _SIDE_CODES.get(side) or _SIDE_CODES[PortSide.parse(side)]
+        counts[code] += 1
+        specs.append((port_id, code, None if offset is None else float(offset)))
+
+    places: dict[str, PortPlace] = {}
+    seen = [0, 0, 0, 0, 0]
+    for port_id, code, offset in specs:
+        span = width if code <= 2 else height
+        seen[code] += 1
+        at = span * seen[code] / (counts[code] + 1) if offset is None else offset
+        at = max(0.0, min(span, at))
+        old = places.get(port_id)
+        if old is not None and old[0] > code:
+            continue
+        if code == 1:
+            places[port_id] = (1, at, 0.0)
+        elif code == 2:
+            places[port_id] = (2, at, height)
+        elif code == 3:
+            places[port_id] = (3, width, at)
+        else:
+            places[port_id] = (4, 0.0, at)
+    return places
+
+
+def placed_ports(
+    places: Mapping[str, PortPlace],
+    raw_ports: Sequence[PortSpec | Mapping[str, Any]],
+    x: float,
+    y: float,
+) -> list[dict[str, Any]]:
+    """The ports of a node at this place, as in layout results."""
+    ids = (
+        places
+        if len(places) == len(raw_ports)
+        else [p.id if isinstance(p, PortSpec) else str(p["id"]) for p in raw_ports]
+    )
+    return [
+        {"id": i, "side": _SIDE_NAMES[code], "x": x + px, "y": y + py}
+        for i, (code, px, py) in ((i, places[i]) for i in ids)
+    ]
+
+
 def resolve_node_ports(
     node_x: float,
     node_y: float,
@@ -87,43 +151,10 @@ def resolve_node_ports(
     raw_ports: Sequence[PortSpec | Mapping[str, Any]],
 ) -> list[PositionedPort]:
     """Compute absolute (x, y) anchor coordinates for all ports on a single node."""
-    parsed = [_parse_port(p) for p in raw_ports]
-    if not parsed:
-        return []
-
-    by_side: dict[PortSide, list[PortSpec]] = {
-        PortSide.NORTH: [],
-        PortSide.SOUTH: [],
-        PortSide.EAST: [],
-        PortSide.WEST: [],
-    }
-    for spec in parsed:
-        by_side[spec.side].append(spec)
-
-    resolved: dict[str, PositionedPort] = {}
-    for side, specs in by_side.items():
-        count = len(specs)
-        if count == 0:
-            continue
-        span = node_w if side in (PortSide.NORTH, PortSide.SOUTH) else node_h
-        for idx, spec in enumerate(specs):
-            pos = spec.offset if spec.offset is not None else span * (idx + 1) / (count + 1)
-            clamped = max(0.0, min(span, pos))
-            if side is PortSide.NORTH:
-                px, py = node_x + clamped, node_y
-            elif side is PortSide.SOUTH:
-                px, py = node_x + clamped, node_y + node_h
-            elif side is PortSide.EAST:
-                px, py = node_x + node_w, node_y + clamped
-            else:
-                px, py = node_x, node_y + clamped
-            resolved[spec.id] = PositionedPort(id=spec.id, side=side, x=px, y=py)
-
-    return [resolved[spec.id] for spec in parsed]
-
-
-# Codes of the sides in the native core. 0 means no port.
-_SIDE_CODES = {PortSide.NORTH: 1, PortSide.SOUTH: 2, PortSide.EAST: 3, PortSide.WEST: 4}
+    return [
+        PositionedPort(id=p["id"], side=PortSide(p["side"]), x=p["x"], y=p["y"])
+        for p in placed_ports(port_places(raw_ports, node_w, node_h), raw_ports, node_x, node_y)
+    ]
 
 
 def edge_port_ids(edge: Mapping[str, Any]) -> tuple[Any, Any]:
@@ -137,48 +168,56 @@ def edge_port_ids(edge: Mapping[str, Any]) -> tuple[Any, Any]:
 def _ports_on_any_size(
     raw_ports: Sequence[PortSpec | Mapping[str, Any]],
 ) -> dict[str, tuple[int, float]]:
+    places = port_places(raw_ports, 1.0, 1.0)
     out: dict[str, tuple[int, float]] = {}
-    specs = [_parse_port(p) for p in raw_ports]
-    for spec, placed in zip(specs, resolve_node_ports(0.0, 0.0, 1.0, 1.0, specs), strict=True):
-        share = placed.x if placed.side in (PortSide.NORTH, PortSide.SOUTH) else placed.y
-        offset = max(0.0, spec.offset) if spec.offset is not None else -share
-        out[spec.id] = (_SIDE_CODES[placed.side], offset)
+    for spec in map(_parse_port, raw_ports):
+        code, x, y = places[spec.id]
+        share = x if code <= 2 else y
+        out[spec.id] = (code, max(0.0, spec.offset) if spec.offset is not None else -share)
     return out
 
 
 def edge_port_specs(
     nodes: Sequence[Mapping[str, Any]],
     edges: Sequence[Mapping[str, Any]],
-    ends: Sequence[tuple[int, int]],
-    sizes: Sequence[tuple[float, float]],
+    sources: Sequence[int],
+    targets: Sequence[int],
+    widths: Sequence[float],
+    heights: Sequence[float],
     grows: Container[int] = (),
+    places: dict[int, dict[str, PortPlace]] | None = None,
 ) -> tuple[list[int], list[float]] | None:
     """Side codes and offsets of the ports at both ends of every edge, or None if there are none.
 
-    ``ends`` holds the node indices of each edge. Both lists have two entries per edge, the source
-    end first. A node in ``grows`` gets its size from the layout, so a port there without an offset
-    is given as a share of its side, which the core takes as a negative number.
+    ``sources`` and ``targets`` hold the node index of both ends of each edge. Both lists have two
+    entries per edge, the source end first. A node in ``grows`` gets its size from the layout, so a
+    port there without an offset is given as a share of its side, which the core takes as a negative
+    number. ``places`` receives the ports of all other nodes, by the index of the node.
     """
     by_node: dict[int, dict[str, tuple[int, float]]] = {}
     for idx, node in enumerate(nodes):
         raw_ports = node.get("ports")
-        if raw_ports and idx in grows:
+        if not raw_ports:
+            continue
+        if idx in grows:
             by_node[idx] = _ports_on_any_size(raw_ports)
-        elif raw_ports:
-            by_node[idx] = {
-                p.id: (
-                    _SIDE_CODES[p.side],
-                    p.x if p.side in (PortSide.NORTH, PortSide.SOUTH) else p.y,
-                )
-                for p in resolve_node_ports(0.0, 0.0, *sizes[idx], raw_ports)
-            }
+            continue
+        own = port_places(raw_ports, widths[idx], heights[idx])
+        if places is not None:
+            places[idx] = own
+        by_node[idx] = {i: (code, x if code <= 2 else y) for i, (code, x, y) in own.items()}
     if not by_node:
         return None
     sides: list[int] = []
     offsets: list[float] = []
-    for edge, end_nodes in zip(edges, ends, strict=True):
-        for node_idx, port_id in zip(end_nodes, edge_port_ids(edge), strict=True):
-            side, offset = by_node.get(node_idx, {}).get(str(port_id), (0, 0.0))
-            sides.append(side)
-            offsets.append(offset)
+    no_ports: dict[str, tuple[int, float]] = {}
+    no_port = (0, 0.0)
+    for edge, source, target in zip(edges, sources, targets, strict=True):
+        source_id, target_id = edge_port_ids(edge)
+        side, offset = by_node.get(source, no_ports).get(str(source_id), no_port)
+        sides.append(side)
+        offsets.append(offset)
+        side, offset = by_node.get(target, no_ports).get(str(target_id), no_port)
+        sides.append(side)
+        offsets.append(offset)
     return (sides, offsets) if any(sides) else None

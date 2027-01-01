@@ -143,32 +143,27 @@ pub fn workspace_new() -> LayoutWorkspace {
     }
 }
 
-pub fn reset_fill_u32(mut v: Vec<u32>, len: u64, val: u32) {
-    v.clear()
-    v.reserve(len)
-    let i: u64 = 0u64
-    while i < len {
-        v.push(val)
-        i = i + 1u64
-    }
-}
+// Makes `v` hold `len` times `val`. Takes new memory only if there is not enough yet. These are kept out of
+// line, because most layouts call them far more than 100 times.
+@inline(never)
+pub fn reset_fill_u32(mut v: Vec<u32>, len: u64, val: u32) { refill(mut v, len, val) }
 
-pub fn reset_fill_u8(mut v: Vec<u8>, len: u64, val: u8) {
-    v.clear()
-    v.reserve(len)
-    let i: u64 = 0u64
-    while i < len {
-        v.push(val)
-        i = i + 1u64
-    }
-}
+@inline(never)
+pub fn reset_fill_u8(mut v: Vec<u8>, len: u64, val: u8) { refill(mut v, len, val) }
 
-pub fn reset_fill_f64(mut v: Vec<f64>, len: u64, val: f64) {
-    v.clear()
-    v.reserve(len)
-    let i: u64 = 0u64
-    while i < len {
-        v.push(val)
-        i = i + 1u64
+@inline(never)
+pub fn reset_fill_f64(mut v: Vec<f64>, len: u64, val: f64) { refill(mut v, len, val) }
+
+@inline(never)
+pub fn reset_fill_i64(mut v: Vec<i64>, len: u64, val: i64) { refill(mut v, len, val) }
+
+priv fn refill<T: std.Copy>(mut v: Vec<T>, len: u64, val: T) {
+    if len > v.cap() {
+        v = Vec.filled(len, val.clone())
+        return
     }
+    v.truncate(len)
+    v.items.fill(val)
+    // `push` would bring the code to grow the list, which is large.
+    while v.len() < len { let _ = v.items.try_push(val.clone()) }
 }

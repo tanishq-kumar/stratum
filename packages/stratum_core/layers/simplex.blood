@@ -97,16 +97,6 @@ pub fn simplex_scratch_new() -> SimplexScratch {
     }
 }
 
-priv fn fill_i64(mut v: Vec<i64>, len: u64) {
-    v.clear()
-    v.reserve(len)
-    let i: u64 = 0u64
-    while i < len {
-        v.push(0i64)
-        i = i + 1u64
-    }
-}
-
 priv fn link_edge(mut s: SimplexScratch, e: u32) {
     let k = e.to_u64()
     let u = s.from[k].to_u64()
@@ -522,7 +512,7 @@ priv fn pivot(mut s: SimplexScratch, x: u64, mark: u32) -> u64 {
 // Needs a topological order of all nodes in `ws.queue`.
 pub fn span_is_shortest(mut ws: LayoutWorkspace, n: u64) -> bool {
     if ws.queue.len() != n { return false }
-    fill_i64(mut ws.simplex.flow, n)
+    reset_fill_i64(mut ws.simplex.flow, n, 0i64)
     let i = n
     while i > 0u64 {
         i = i - 1u64
@@ -597,7 +587,7 @@ priv fn solve(
     reduce_graph(mut s, n)
 
     // Flat edge lists for the core. Removed nodes get empty ones.
-    fill_i64(mut s.y, n)
+    reset_fill_i64(mut s.y, n, 0i64)
     s.core.clear()
     s.core.reserve(n)
     s.adj_off.clear()
@@ -633,8 +623,8 @@ priv fn solve(
     reset_fill_u32(mut s.next_child, n, NONE)
     reset_fill_u32(mut s.prev_child, n, NONE)
     reset_fill_u32(mut s.inside, n, NONE)
-    fill_i64(mut s.flow, n)
-    fill_i64(mut s.shift, n)
+    reset_fill_i64(mut s.flow, n, 0i64)
+    reset_fill_i64(mut s.shift, n, 0i64)
     s.joined.clear()
     s.joined.reserve(core_n)
     s.subtree.clear()

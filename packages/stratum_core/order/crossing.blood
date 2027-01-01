@@ -2,9 +2,14 @@ namespace stratum_core
 
 // Phase 3: Crossing Minimization via alternating two-sided barycenter sweeps from several
 // starting orders, keeping the best one, and a greedy adjacent-swap transpose post-pass.
+//
+// The functions with `@overflow(wrap)` are the hottest part of most layouts. Nothing in them can overflow: they
+// only add up 32-bit numbers and count edges, in 64 bits, and subtract where the left side is checked to be
+// larger. Every index is still checked.
 
 // Exact crossings between neighbouring layers, in O(E log W) with a Fenwick tree over the positions
 // of the lower layer. Stops early once the total reaches `limit`.
+@overflow(wrap)
 pub fn count_crossings_up_to(mut ws: LayoutWorkspace, num_layers: u64, limit: u64) -> u64 {
     if has_ports(ws) { return count_port_crossings_up_to(mut ws, num_layers, limit) }
     let total: u64 = 0u64
@@ -57,6 +62,7 @@ pub fn count_crossings_up_to(mut ws: LayoutWorkspace, num_layers: u64, limit: u6
     total
 }
 
+@overflow(wrap)
 priv fn barycenter_sweep(mut ws: LayoutWorkspace, num_layers: u64, go_forward: bool) {
     let ports = has_ports(ws)
     if go_forward {
@@ -289,6 +295,7 @@ pub fn minimize_crossings(
 
 // Counts exact crossings between adjacent nodes `left` and `right` in the same layer
 // across both incoming (from layer l-1) and outgoing (to layer l+1) edges.
+@overflow(wrap)
 pub fn pair_crossings(ws: LayoutWorkspace, left: u64, right: u64) -> u64 {
     if has_ports(ws) {
         return pair_port_crossings(ws, left, right, true) + pair_port_crossings(ws, left, right, false)
@@ -338,6 +345,7 @@ pub fn pair_crossings(ws: LayoutWorkspace, left: u64, right: u64) -> u64 {
     cross
 }
 
+@overflow(wrap)
 priv fn transpose_layers(mut ws: LayoutWorkspace, num_layers: u64, passes: u64) {
     let pass: u64 = 0u64
     while pass < passes {
@@ -416,6 +424,7 @@ priv fn heap_sort_slice(mut layer_nodes: Vec<u32>, start: u64, end_l: u64, bary:
 
 // Sorts one layer by barycenter, then by node id, so the result does not depend on the method.
 // Insertion sort is the fastest for small and nearly sorted layers, but quadratic for wide ones.
+@overflow(wrap)
 pub fn sort_layer_slice(
     mut layer_nodes: Vec<u32>,
     start: u64,

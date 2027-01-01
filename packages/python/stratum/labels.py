@@ -69,7 +69,7 @@ def _number_text(value: numbers.Real) -> str:
 
 def label_text(label: object) -> str | None:
     """Return the text of a label. Only strings and numbers are labels; booleans are not."""
-    if isinstance(label, str):
+    if label is None or isinstance(label, str):
         return label
     if isinstance(label, numbers.Real) and not isinstance(label, bool):
         return _number_text(label)
